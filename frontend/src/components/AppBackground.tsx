@@ -1,4 +1,7 @@
+import { useSyncExternalStore } from "react"
 import { Box } from "@chakra-ui/react"
+import { SITE_DESIGN } from "../designFlagsSite"
+import { subscribeWallpaper, wallpaperRequested } from "./wallpaper"
 
 /* ──────────────────────────────────────────────────────────────────────────
    AppBackground — the faint four-suit card art behind the whole app.
@@ -47,6 +50,8 @@ import { Box } from "@chakra-ui/react"
    ────────────────────────────────────────────────────────────────────── */
 
 export default function AppBackground() {
+    const requested = useSyncExternalStore(subscribeWallpaper, wallpaperRequested, wallpaperRequested)
+    if (SITE_DESIGN.wallpaperHomeOnly && !requested) return null
     return (
         <Box
             aria-hidden="true"

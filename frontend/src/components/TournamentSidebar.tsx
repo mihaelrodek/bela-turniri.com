@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import { Badge, Box, chakra, Flex, Heading, HStack, Text } from "@chakra-ui/react"
 import { useTranslation } from "../i18n"
+import { SITE_DESIGN } from "../designFlagsSite"
 import { CONTENT_STICKY_TOP, NAVBAR_H, SITE_FOOTER_H } from "./navChrome"
 import { StickyHeaderStrip, StickyPageHeader } from "./StickyPageHeader"
 
@@ -116,7 +117,7 @@ function SidebarNavItem({
             textAlign="left"
             px="3"
             py="2"
-            rounded="lg"
+            rounded="l2" /* was lg */
             fontSize="sm"
             fontWeight={active ? "bold" : "medium"}
             colorPalette="brand"
@@ -195,17 +196,22 @@ export function TournamentSidebar({
                     bg="bg.panel"
                     borderWidth="1px"
                     borderColor="border"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     shadow="card"
                     p="3"
                 >
                     {topSlot && <Box mb="2">{topSlot}</Box>}
+                    {/* 2026-10-14, art-director pass (critique T2): the
+                        tournament name was `size="sm"` = 14 px, body size for
+                        the most important word on the page. `title` style at
+                        20 px — the 244 px column cannot carry its full 30 —
+                        with balanced wrapping instead of a smaller font. */}
                     <Heading
                         as="h1"
-                        size="sm"
+                        {...(SITE_DESIGN.typeScale
+                            ? { textStyle: "title", fontSize: "xl", lineHeight: "1.2", letterSpacing: "-0.02em", textWrap: "balance" } as const
+                            : { size: "sm", lineHeight: "1.3", letterSpacing: "-0.015em" } as const)}
                         px="1"
-                        lineHeight="1.3"
-                        letterSpacing="-0.015em"
                         lineClamp={3}
                     >
                         {name}
@@ -282,11 +288,14 @@ export function TournamentMobileBar({
         <StickyPageHeader data-tournament-band display={{ base: "block", lg: "none" }}>
             <HStack align="flex-start" gap="2" mb="2.5">
                 <Box flex="1" minW="0">
+                    {/* 2026-10-14, art-director pass: 14/16 px → `title` at
+                        20 px; a long name wraps (balanced, two lines) rather
+                        than shrinking. Was `size={name.length > 34 ? "sm" : "md"}`. */}
                     <Heading
                         as="h1"
-                        size={name.length > 34 ? "sm" : "md"}
-                        lineHeight="1.25"
-                        letterSpacing="-0.015em"
+                        {...(SITE_DESIGN.typeScale
+                            ? { textStyle: "title", fontSize: "xl", lineHeight: "1.2", letterSpacing: "-0.02em", textWrap: "balance" } as const
+                            : { size: name.length > 34 ? "sm" : "md", lineHeight: "1.25", letterSpacing: "-0.015em" } as const)}
                         lineClamp={2}
                     >
                         {name}

@@ -4,6 +4,8 @@ import { FiAward, FiBookOpen, FiClock, FiEdit2, FiLink, FiSave, FiX } from "reac
 
 import MatchBillButton from "../../../components/MatchBillButton"
 import { useTranslation } from "../../../i18n"
+import Plocica from "../../../components/Plocica"
+import { SITE_DESIGN } from "../../../designFlagsSite"
 import {
     MATCH_ACTION_COL_W_OWNER,
     MATCH_ACTION_COL_W_OWNER_PHONE,
@@ -19,6 +21,14 @@ import {
 } from "../../../utils/tournamentMatch"
 import type { OrganiserBlokLink } from "../../../api/blokLink"
 import type { PairShort } from "../../../types/pairs"
+
+/** Motif 1 on the phone layout: the score column sits behind one vertical
+ *  rule shared by both rows, like the paper blok's MI | ONI line. */
+const SCORE_RULE_PHONE = {
+    pl: "2",
+    borderLeftWidth: "1px",
+    borderColor: "border.emphasized",
+} as const
 
 export type MatchRowProps = {
     /** Only the id and the completed flag are read — passing the whole round
@@ -106,7 +116,7 @@ function MatchRow({
         borderColor: palette ? `${palette}.muted` : "border.emphasized",
         borderLeftWidth: "3px",
         borderLeftColor: palette ? `${palette}.solid` : "border.emphasized",
-        rounded: "md",
+        rounded: "l2", // was "md"
         bg: "bg.panel",
     } as const
 
@@ -289,11 +299,24 @@ function MatchRow({
         </Box>
     )
 
+    /* 2026-10-14, art-director pass (motif 3, `SITE_DESIGN.motifs`): the
+       table number is a "pločica" — STOL over the number in mono — instead of
+       a grey "Stol 7" badge. Same column width, so the row geometry holds. */
+    const tableTile = SITE_DESIGN.motifs ? (
+        <Plocica
+            label={tr("tournament.tableLabel")}
+            value={m.tableNo}
+            w="full"
+            aria-label={tr("tournament.table", { n: m.tableNo })}
+        />
+    ) : (
+        <Badge variant="subtle" colorPalette="gray" size="sm" w="full" justifyContent="center">
+            {tr("tournament.table", { n: m.tableNo })}
+        </Badge>
+    )
     const tableBadge = (
         <Box w={MATCH_TABLE_COL_W} flexShrink={0}>
-            <Badge variant="subtle" colorPalette="gray" size="sm" w="full" justifyContent="center">
-                {tr("tournament.table", { n: m.tableNo })}
-            </Badge>
+            {tableTile}
         </Box>
     )
 
@@ -413,13 +436,20 @@ function MatchRow({
                     {tableBadge}
                     {actionSlot}
                 </HStack>
+                {/* Motif 1 (2026-10-14, `SITE_DESIGN.motifs`): the two
+                    score boxes stand in one column behind a vertical rule,
+                    the way the paper blok sets MI | ONI. */}
                 <HStack gap="2">
                     <Box flex="1" minW="0">{pairCell(a, !!aIsWinner, "start")}</Box>
-                    {scoreBox("A", m._score1 ?? "", "sm", "56px", "36px")}
+                    <Box {...(SITE_DESIGN.motifs ? SCORE_RULE_PHONE : undefined)}>
+                        {scoreBox("A", m._score1 ?? "", "sm", "56px", "36px")}
+                    </Box>
                 </HStack>
                 <HStack gap="2">
                     <Box flex="1" minW="0">{pairCell(b, !!bIsWinner, "start")}</Box>
-                    {scoreBox("B", m._score2 ?? "", "sm", "56px", "36px")}
+                    <Box {...(SITE_DESIGN.motifs ? SCORE_RULE_PHONE : undefined)}>
+                        {scoreBox("B", m._score2 ?? "", "sm", "56px", "36px")}
+                    </Box>
                 </HStack>
             </Box>
 
@@ -433,15 +463,25 @@ function MatchRow({
                 alignItems="center"
                 gap="2"
             >
-                <Badge variant="subtle" colorPalette="gray" size="sm" w="full" justifyContent="center" justifySelf="stretch">
-                    {tr("tournament.table", { n: m.tableNo })}
-                </Badge>
+                {SITE_DESIGN.motifs ? (
+                    <Box justifySelf="stretch">{tableTile}</Box>
+                ) : (
+                    <Badge variant="subtle" colorPalette="gray" size="sm" w="full" justifyContent="center" justifySelf="stretch">
+                        {tr("tournament.table", { n: m.tableNo })}
+                    </Badge>
+                )}
 
                 {pairCell(a, !!aIsWinner, "start")}
 
                 <HStack gap="1.5" justify="center" flexShrink={0}>
                     {scoreBox("A", m._score1 ?? "", "sm", "48px")}
-                    <Text fontSize="sm" fontWeight="bold" color="fg.subtle">:</Text>
+                    {/* Motif 1: MI | ONI — a hairline column rule, not a
+                        colon (was <Text … color="fg.subtle">:</Text>). */}
+                    {SITE_DESIGN.motifs ? (
+                        <Box w="1px" alignSelf="stretch" minH="24px" bg="border.emphasized" mx="1" aria-hidden="true" />
+                    ) : (
+                        <Text fontSize="sm" fontWeight="bold" color="fg.subtle">:</Text>
+                    )}
                     {scoreBox("B", m._score2 ?? "", "sm", "48px")}
                 </HStack>
 
@@ -468,7 +508,7 @@ function MatchRow({
                         <Box color="blue.fg" flexShrink={0} aria-hidden>
                             <FiLink size={12} />
                         </Box>
-                        <Text fontSize="2xs" color="fg.muted" truncate>
+                        <Text fontSize="11px" /* was 2xs */ color="fg.muted" truncate>
                             {tr("tournament.blokLinks.linkedBadge", { name: blokLink.requestedByName })}
                         </Text>
                     </HStack>

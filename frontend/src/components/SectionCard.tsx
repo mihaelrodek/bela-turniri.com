@@ -28,7 +28,10 @@ export default function SectionCard({
     children: ReactNode
 }) {
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm" bg="bg.panel">
+        // 2026-10-14, art-director pass (critique S3): one edge per surface —
+        // THEME card = `--bd` + `--sh-card`, not Chakra's stock `sm` shadow on
+        // an emphasized border. Was rounded="xl" borderColor="border.emphasized" shadow="sm".
+        <Card.Root variant="outline" rounded="l3" borderColor="border" shadow="card" bg="bg.panel">
             <Card.Header pb="2" pt="4" px={{ base: "4", md: "5" }}>
                 <HStack justify="space-between" align="start" gap="2">
                     <Box>
@@ -38,7 +41,7 @@ export default function SectionCard({
                                     {icon}
                                 </Box>
                             )}
-                            <Card.Title fontSize="md" fontFamily="heading" fontWeight="semibold" letterSpacing="-0.015em">{title}</Card.Title>
+                            <Card.Title textStyle="heading">{title}</Card.Title>{/* was fontSize="md" fontFamily="heading" fontWeight="semibold" letterSpacing="-0.015em" — same values, now the `heading` text style */}
                         </HStack>
                         {description && (
                             <Card.Description fontSize="sm" color="fg.muted" mt="1">

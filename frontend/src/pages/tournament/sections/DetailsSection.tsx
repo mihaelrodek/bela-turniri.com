@@ -28,6 +28,7 @@ import { useTranslation } from "../../../i18n"
 import { formatAmount, formatDate, formatTime } from "../../../utils/format"
 import { DETAIL_POSTER_SIZES, posterSrcSet } from "../../../utils/imageUrl"
 import type { TournamentDetails } from "../../../types/tournaments"
+import { SITE_DESIGN } from "../../../designFlagsSite"
 
 /** Terse euro amount with an em-dash placeholder — the tiles never render blank. */
 const fmtMoney = (n?: number | null) => formatAmount(n) ?? "—"
@@ -131,7 +132,7 @@ export default function DetailsSection({
             {t.bannerUrl && (
                 <Box
                     gridArea="poster"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     overflow="hidden"
                     borderWidth="1px"
                     borderColor="border.subtle"
@@ -177,6 +178,9 @@ export default function DetailsSection({
             </Box>
 
             {/* ── Informacije ── */}
+            {SITE_DESIGN.factList ? (
+                <DetailsFactList t={t} pairCount={pairCount} rewardPlaces={rewardPlaces} />
+            ) : (
             <VStack gridArea="info" align="stretch" gap="3" minW="0">
                 {/* Identity row — who is running it and how to reach them.
                     Two equal tiles with the brand stripe. */}
@@ -265,21 +269,21 @@ export default function DetailsSection({
                     />
                     {typeof t.entryPrice === "number" && (
                         <DetailTile
-                            icon={<FiDollarSign size={13} />}
+                            icon={SITE_DESIGN.typeScale ? undefined : <FiDollarSign size={13} />} /* was <FiDollarSign size={13} /> — no dollar sign next to euros */
                             label={tr("tournament.tile.entryPrice")}
                             value={fmtMoney(t.entryPrice)}
                         />
                     )}
                     {typeof t.repassagePrice === "number" && (
                         <DetailTile
-                            icon={<FiDollarSign size={13} />}
+                            icon={SITE_DESIGN.typeScale ? undefined : <FiDollarSign size={13} />} /* was <FiDollarSign size={13} /> — no dollar sign next to euros */
                             label={tr("tournament.tile.repassage")}
                             value={fmtMoney(t.repassagePrice)}
                         />
                     )}
                     {typeof t.repassageSecondPrice === "number" && (
                         <DetailTile
-                            icon={<FiDollarSign size={13} />}
+                            icon={SITE_DESIGN.typeScale ? undefined : <FiDollarSign size={13} />} /* was <FiDollarSign size={13} /> — no dollar sign next to euros */
                             label={tr("tournament.tile.repassageSecond")}
                             value={fmtMoney(t.repassageSecondPrice)}
                         />
@@ -316,7 +320,7 @@ export default function DetailsSection({
                         bg="bg.panel"
                         borderWidth="1px"
                         borderColor="border.subtle"
-                        rounded="xl"
+                        rounded="l3" /* was xl */
                         shadow="card"
                         p="4"
                         display="flex"
@@ -329,7 +333,7 @@ export default function DetailsSection({
                             <Flex
                                 w="36px"
                                 h="36px"
-                                rounded="lg"
+                                rounded="l2" /* was lg */
                                 bg="bg.subtle"
                                 align="center"
                                 justify="center"
@@ -340,7 +344,7 @@ export default function DetailsSection({
                             </Flex>
                             <Box minW="0">
                                 <Text
-                                    fontSize="2xs"
+                                    fontSize="11px" /* was 2xs */
                                     fontWeight="semibold"
                                     color="fg.muted"
                                     letterSpacing="wider"
@@ -407,7 +411,7 @@ export default function DetailsSection({
                                             key={p.place}
                                             gap="2"
                                             p="2"
-                                            rounded="md"
+                                            rounded="l2" /* was md */
                                             bg="bg.muted"
                                             minW="0"
                                         >
@@ -415,7 +419,7 @@ export default function DetailsSection({
                                                 <FaTrophy size={20} />
                                             </Box>
                                             <Box minW="0">
-                                                <Text fontSize="2xs" color="fg.muted" letterSpacing="wide" textTransform="uppercase">
+                                                <Text fontSize="11px" /* was 2xs */ color="fg.muted" letterSpacing="wide" textTransform="uppercase">
                                                     {p.place}
                                                 </Text>
                                                 <Text fontWeight="semibold" lineHeight="short">
@@ -446,7 +450,239 @@ export default function DetailsSection({
                     />
                 )}
             </VStack>
+            )}
         </Box>
+    )
+}
+
+/* ── Fact list (2026-10-14, art-director pass, critique P1) ─────────────────
+   `SITE_DESIGN.factList`: the 10–14 equal tiles (icon + VERZAL label + value,
+   four with a brand stripe) gave the organiser's phone the same weight as
+   the date. Now: one `title`-sized line for WHEN (date · time, mono), the
+   venue under it with the map action, then a `<dl>` — label left in
+   `fg.muted`, value right, mono for numbers and money, hairline
+   `border.subtle` between rows, no icons, no stripes. Every fact the tiles
+   carried is still here; the contact moves to the last row, as a call link.
+   The free-text description and the prize breakdown follow as plain blocks
+   under their own caption. */
+
+type RewardPlaces = {
+    isPercent: boolean
+    places: { place: string; color: string; value: string }[]
+} | null
+
+function FactRow({ label, children, numeric }: { label: string; children: ReactNode; numeric?: boolean }) {
+    return (
+        <Flex
+            as="div"
+            justify="space-between"
+            align="baseline"
+            gap="4"
+            py="2.5"
+            borderBottomWidth="1px"
+            borderColor="border.subtle"
+            minW="0"
+        >
+            <Text as="dt" fontSize="sm" color="fg.muted" flexShrink={0}>
+                {label}
+            </Text>
+            <Box
+                as="dd"
+                minW="0"
+                textAlign="end"
+                color="fg.ink"
+                {...(numeric
+                    ? { textStyle: "numericSm", fontSize: "sm" } as const
+                    : { fontSize: "sm", fontWeight: "medium" } as const)}
+            >
+                {children}
+            </Box>
+        </Flex>
+    )
+}
+
+function DetailsFactList({
+    t,
+    pairCount,
+    rewardPlaces,
+}: {
+    t: TournamentDetails
+    pairCount: number
+    rewardPlaces: RewardPlaces
+}) {
+    const { t: tr } = useTranslation()
+    const declarationsOn = t.declarationsEnabled !== false
+    const belaOn = t.allowBela !== false
+    const direction = t.dealDirection === "left" ? "left" : "right"
+    const repassageUntil =
+        t.repassageUntil === "FINALS"
+            ? tr("tournament.repassageUntil.FINALS")
+            : t.repassageUntil === "SEMIFINALS"
+                ? tr("tournament.repassageUntil.SEMIFINALS")
+                : t.repassageUntil === "FIRST_ROUND"
+                    ? tr("tournament.repassageUntil.FIRST_ROUND")
+                    : "—"
+
+    return (
+        <VStack gridArea="info" align="stretch" gap={{ base: "5", md: "6" }} minW="0">
+            {/* WHEN — the one fact everyone came for, at title weight. The
+                labels stay for screen readers. */}
+            <Box>
+                <Text
+                    fontFamily="mono"
+                    fontVariantNumeric="tabular-nums"
+                    fontWeight="semibold"
+                    fontSize={{ base: "xl", md: "2xl" }}
+                    lineHeight="1.15"
+                    letterSpacing="-0.02em"
+                    color="fg.ink"
+                >
+                    <chakra.span srOnly>{tr("tournament.tile.date")}: </chakra.span>
+                    {formatDate(t.startAt)}
+                    <chakra.span color="fg.subtle" aria-hidden="true">{" · "}</chakra.span>
+                    <chakra.span srOnly>{tr("tournament.tile.startTime")}: </chakra.span>
+                    {formatTime(t.startAt)}
+                </Text>
+                {t.location && (
+                    <Flex
+                        mt="2"
+                        gap="3"
+                        align={{ base: "stretch", sm: "center" }}
+                        direction={{ base: "column", sm: "row" }}
+                        justify="space-between"
+                    >
+                        <Text fontSize="md" color="fg.soft" minW="0">
+                            <chakra.span srOnly>{tr("tournament.tile.location")}: </chakra.span>
+                            {t.location}
+                        </Text>
+                        <Button asChild size="sm" variant="outline" colorPalette="blue" flexShrink={0}>
+                            <chakra.a
+                                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.location)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={tr("tournament.openInGoogleMaps")}
+                            >
+                                <FiExternalLink /> {tr("tournament.openInMaps")}
+                            </chakra.a>
+                        </Button>
+                    </Flex>
+                )}
+            </Box>
+
+            <chakra.dl borderTopWidth="1px" borderColor="border.subtle" m="0">
+                <FactRow label={tr("tournament.tile.createdBy")}>
+                    <Text lineClamp={1}>{t.createdByName || tr("tournament.tile.notSpecified")}</Text>
+                </FactRow>
+                <FactRow label={tr("tournament.tile.pairs")} numeric>
+                    {`${pairCount} / ${typeof t.maxPairs === "number" ? t.maxPairs : "∞"}`}
+                </FactRow>
+                {typeof t.entryPrice === "number" && (
+                    <FactRow label={tr("tournament.tile.entryPrice")} numeric>
+                        {fmtMoney(t.entryPrice)}
+                    </FactRow>
+                )}
+                {typeof t.repassagePrice === "number" && (
+                    <FactRow label={tr("tournament.tile.repassage")} numeric>
+                        {fmtMoney(t.repassagePrice)}
+                    </FactRow>
+                )}
+                {typeof t.repassageSecondPrice === "number" && (
+                    <FactRow label={tr("tournament.tile.repassageSecond")} numeric>
+                        {fmtMoney(t.repassageSecondPrice)}
+                    </FactRow>
+                )}
+                <FactRow label={tr("tournament.tile.repassageUntil")}>{repassageUntil}</FactRow>
+                <FactRow label={tr("tournament.tile.targetScore")} numeric>
+                    {String(t.targetScore ?? 1001)}
+                </FactRow>
+                <FactRow label={tr("tournament.tile.gameEndRule")}>
+                    {tr(`tournament.rule.end.${t.gameEndRule === "dosta" ? "dosta" : "prolaz"}`)}
+                </FactRow>
+                <FactRow label={tr("tournament.tile.declarations")}>
+                    {declarationsOn
+                        ? tr("tournament.rule.declarations.enabled")
+                        : tr("tournament.rule.declarations.off")}
+                </FactRow>
+                {/* Bela is a question only when zvanja are off — same rule as
+                    the tile grid. */}
+                {!declarationsOn && (
+                    <FactRow label={tr("tournament.tile.bela")}>
+                        {tr(belaOn ? "tournament.rule.belaCounts" : "tournament.rule.belaOff")}
+                    </FactRow>
+                )}
+                <FactRow label={tr("tournament.tile.dealDirection")}>
+                    {tr(`tournament.rule.direction.${direction}`)}
+                </FactRow>
+                {t.additionalOptions && t.additionalOptions.length > 0 && (
+                    <FactRow label={tr("tournament.tile.additionalOptions")}>
+                        {t.additionalOptions.join(" · ")}
+                    </FactRow>
+                )}
+                <FactRow label={tr("tournament.tile.contact")}>
+                    {t.contactName || t.contactPhone ? (
+                        <Flex direction="column" align="end" gap="0.5">
+                            {t.contactName && <Text lineClamp={1}>{t.contactName}</Text>}
+                            {t.contactPhone && (
+                                <chakra.a
+                                    href={`tel:${t.contactPhone.replace(/\s+/g, "")}`}
+                                    color="blue.fg"
+                                    fontFamily="mono"
+                                    fontVariantNumeric="tabular-nums"
+                                    _hover={{ textDecoration: "underline" }}
+                                >
+                                    {t.contactPhone}
+                                </chakra.a>
+                            )}
+                        </Flex>
+                    ) : (
+                        <Text as="span" color="fg.muted" fontWeight="normal">
+                            {tr("tournament.tile.notSpecified")}
+                        </Text>
+                    )}
+                </FactRow>
+            </chakra.dl>
+
+            {rewardPlaces && (
+                <Box>
+                    <Text textStyle="caption" color="fg.muted" mb="1">
+                        {tr("tournament.tile.rewards")}
+                        <chakra.span textTransform="none" letterSpacing="0" fontWeight="medium">
+                            {" · "}
+                            {rewardPlaces.isPercent
+                                ? tr("tournament.reward.percentage")
+                                : tr("tournament.reward.fixed")}
+                        </chakra.span>
+                    </Text>
+                    <chakra.dl borderTopWidth="1px" borderColor="border.subtle" m="0">
+                        {rewardPlaces.places.map((p) => (
+                            <FactRow
+                                key={p.place}
+                                numeric
+                                label={p.place}
+                            >
+                                <HStack as="span" gap="2" justify="end">
+                                    <Box as="span" color={p.color} display="inline-flex" aria-hidden="true">
+                                        <FaTrophy size={13} />
+                                    </Box>
+                                    {p.value}
+                                </HStack>
+                            </FactRow>
+                        ))}
+                    </chakra.dl>
+                </Box>
+            )}
+
+            {t.details && (
+                <Box>
+                    <Text textStyle="caption" color="fg.muted" mb="2">
+                        {tr("tournament.tile.details")}
+                    </Text>
+                    <Text whiteSpace="pre-wrap" textStyle="body" color="fg.ink" maxW="65ch">
+                        {t.details}
+                    </Text>
+                </Box>
+            )}
+        </VStack>
     )
 }
 
@@ -465,9 +701,9 @@ function RuleItem({
     value: ReactNode
 }) {
     return (
-        <Box bg="bg.subtle" rounded="lg" px="2.5" py="2.5" minW="0">
+        <Box bg="bg.subtle" rounded="l2" /* was lg */ px="2.5" py="2.5" minW="0">
             <Text
-                fontSize="2xs"
+                fontSize="11px" /* was 2xs */
                 fontWeight="semibold"
                 color="fg.muted"
                 letterSpacing="wider"
@@ -520,7 +756,7 @@ function RulesCard({ t }: { t: TournamentDetails }) {
             bg="bg.panel"
             borderWidth="1px"
             borderColor="border.subtle"
-            rounded="xl"
+            rounded="l3" /* was xl */
             shadow="card"
             p="3"
         >
@@ -529,7 +765,7 @@ function RulesCard({ t }: { t: TournamentDetails }) {
                     <FiSettings size={13} />
                 </Box>
                 <Text
-                    fontSize="2xs"
+                    fontSize="11px" /* was 2xs */
                     fontWeight="semibold"
                     color="fg.muted"
                     letterSpacing="wider"
