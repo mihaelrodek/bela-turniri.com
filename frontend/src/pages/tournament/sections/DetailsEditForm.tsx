@@ -15,7 +15,7 @@ import {
 } from "@chakra-ui/react"
 import { FiAward, FiDollarSign, FiGift, FiImage, FiInfo, FiPhone, FiX } from "react-icons/fi"
 import DatePicker, { registerLocale } from "react-datepicker"
-import { hr, sl, enGB } from "date-fns/locale"
+import { hr, sl, enGB, srLatn } from "date-fns/locale"
 import "react-datepicker/dist/react-datepicker.css"
 import "../../../datepicker.css"
 
@@ -47,6 +47,7 @@ import type { TournamentForm } from "../../../utils/tournamentForm"
 registerLocale("hr", hr)
 registerLocale("sl", sl)
 registerLocale("en", enGB)
+registerLocale("sr", srLatn)
 
 /** Small icon + label heading — same as CreateTournamentPage's GroupHeading. */
 function GroupHeading({ icon, children }: { icon: ReactNode; children: ReactNode }) {

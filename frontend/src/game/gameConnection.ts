@@ -1,9 +1,11 @@
 import { DEFAULTS, PROTOCOL_VERSION } from "@bela/protocol"
 import type {
     ActiveSeatInfo,
+    BlockedPlayer,
     ClientMessage,
     PlayerView,
     Reaction,
+    ReportReason,
     RoomState,
     RoomSummary,
     Seat,
@@ -129,6 +131,12 @@ export interface GameSocketState {
     seq: number
     /** Monotonic id source for `reactions`. */
     reactionSeq: number
+    /**
+     * Players I have blocked (`player.blocks`, README §3 "Prijava i
+     * blokiranje"). Their uploaded photo is scrubbed from every room state
+     * on arrival, so no renderer has to remember to check.
+     */
+    blockedPlayers: BlockedPlayer[]
 }
 
 const initialState: GameSocketState = {
@@ -154,6 +162,7 @@ const initialState: GameSocketState = {
     widgetDismissed: false,
     seq: 0,
     reactionSeq: 0,
+    blockedPlayers: [],
 }
 
 let state: GameSocketState = initialState
@@ -236,8 +245,36 @@ export function leaveRoom(options: { forfeit?: boolean } = {}): void {
 
 /* ───────────────────────── frame handling ───────────────────────── */
 
+/**
+ * A blocked player's uploaded photo is user-generated content the blocker
+ * asked not to see: drop `avatarUrl` (the seat falls back to their drawn face
+ * or initials). Name and seat stay — the table still has to be playable.
+ */
+function scrubBlocked(room: RoomState, blocked: BlockedPlayer[]): RoomState {
+    if (blocked.length === 0) return room
+    const hidden = new Set(blocked.map((b) => b.uid))
+    const scrub = (user: UserInfo): UserInfo =>
+        hidden.has(user.uid) && user.avatarUrl ? { ...user, avatarUrl: null } : user
+    return {
+        ...room,
+        seats: room.seats.map((seat) =>
+            seat.occupant?.kind === "PLAYER"
+                ? { ...seat, occupant: { ...seat.occupant, user: scrub(seat.occupant.user) } }
+                : seat) as RoomState["seats"],
+        spectators: room.spectators.map(scrub),
+    }
+}
+
 function applyMessage(prev: GameSocketState, msg: ServerMessage): GameSocketState {
     switch (msg.t) {
+        case "player.blocks":
+            return {
+                ...prev,
+                blockedPlayers: msg.blocked,
+                room: prev.room ? scrubBlocked(prev.room, msg.blocked) : prev.room,
+            }
+        case "player.reported":
+            return prev
         case "hello.ok":
             // Authentication succeeded, but a reconnecting table is not
             // restored until `room.joined` / `room.state` confirms the seat.
@@ -253,6 +290,10 @@ function applyMessage(prev: GameSocketState, msg: ServerMessage): GameSocketStat
             // That is not a failure to report: the user asked to leave, and
             // leaving IS why the room is gone. A genuinely stale shared link
             // to some other vanished room still surfaces normally.
+            // `player.*` refusals belong to the dialog that asked (see
+            // `moderationRequest` below), which words its own toast — the
+            // page-level error toast would say it a second time.
+            if (msg.ref === "player.report" || msg.ref === "player.block" || msg.ref === "player.unblock") return prev
             const isStaleSelfRejoin = msg.code === "ROOM_NOT_FOUND" &&
                 msg.ref === "room.join" &&
                 lastLeftRoomId !== undefined &&
@@ -321,7 +362,7 @@ function applyMessage(prev: GameSocketState, msg: ServerMessage): GameSocketStat
             const enteringDifferentRoom = prev.room?.id !== msg.room.id
             return {
                 ...prev,
-                room: msg.room,
+                room: scrubBlocked(msg.room, prev.blockedPlayers),
                 yourSeat: msg.yourSeat,
                 holdUntil: null,
                 ...(enteringDifferentRoom
@@ -733,6 +774,7 @@ async function connect(): Promise<void> {
         },
         onMessage: (msg) => {
             if (msg.t === "hello.ok") afterHello()
+            settleModeration(msg)
             set(applyMessage(state, msg))
             reconcileSticky(msg)
             if (msg.t === "room.left" || (msg.t === "error" && msg.ref === "room.leave")) finishLeave()
@@ -841,6 +883,72 @@ export function send(msg: ClientMessage): void {
     outbox.push(msg)
     // A queued message implies intent to be connected; if we idled out, come back.
     sync()
+}
+
+/* ───────────────────────── report / block ───────────────────────── */
+
+type ModerationKind = "player.report" | "player.block" | "player.unblock"
+
+interface PendingModeration {
+    kind: ModerationKind
+    resolve: () => void
+    reject: (error: GameError) => void
+    timer: ReturnType<typeof setTimeout>
+}
+
+/** Oldest first: the server answers one socket's frames in order. */
+const pendingModeration: PendingModeration[] = []
+const MODERATION_TIMEOUT_MS = 10_000
+
+function takePending(match: (kind: ModerationKind) => boolean): PendingModeration | undefined {
+    const i = pendingModeration.findIndex((p) => match(p.kind))
+    if (i < 0) return undefined
+    const [p] = pendingModeration.splice(i, 1)
+    clearTimeout(p.timer)
+    return p
+}
+
+function settleModeration(msg: ServerMessage): void {
+    if (msg.t === "player.reported") {
+        takePending((k) => k === "player.report")?.resolve()
+    } else if (msg.t === "player.blocks") {
+        takePending((k) => k === "player.block" || k === "player.unblock")?.resolve()
+    } else if (msg.t === "error" && (msg.ref === "player.report" || msg.ref === "player.block" || msg.ref === "player.unblock")) {
+        const ref = msg.ref
+        takePending((k) => k === ref)?.reject({ code: msg.code, message: msg.message, ref })
+    }
+}
+
+/** Send one `player.*` frame and wait for its answer (or its `error`). */
+function moderationRequest(msg: Extract<ClientMessage, { t: ModerationKind }>): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const entry: PendingModeration = {
+            kind: msg.t,
+            resolve,
+            reject,
+            timer: setTimeout(() => {
+                const i = pendingModeration.indexOf(entry)
+                if (i >= 0) pendingModeration.splice(i, 1)
+                reject({ code: "BAD_REQUEST", message: "timeout", ref: msg.t } satisfies GameError)
+            }, MODERATION_TIMEOUT_MS),
+        }
+        pendingModeration.push(entry)
+        send(msg)
+    })
+}
+
+/** "Prijavi igrača" — rejects with a `GameError` (`ALREADY_REPORTED`, `RATE_LIMITED`, …). */
+export function reportPlayer(uid: string, reason: ReportReason, message?: string): Promise<void> {
+    return moderationRequest(message ? { t: "player.report", uid, reason, message } : { t: "player.report", uid, reason })
+}
+
+/** "Blokiraj igrača" — resolves once the server confirms with a fresh `player.blocks`. */
+export function blockPlayer(uid: string): Promise<void> {
+    return moderationRequest({ t: "player.block", uid })
+}
+
+export function unblockPlayer(uid: string): Promise<void> {
+    return moderationRequest({ t: "player.unblock", uid })
 }
 
 export function clearError(): void {

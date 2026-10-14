@@ -347,6 +347,18 @@ export class Room {
         return null
     }
 
+    /**
+     * Every human uid at this table — seated (present or held) and watching.
+     * What the block checks in ws.ts / lobby.ts compare against (README §3
+     * "Prijava i blokiranje").
+     */
+    memberUids(): Set<string> {
+        const out = new Set<string>()
+        for (const slot of this.seats) if (slot && slot.kind === "PLAYER") out.add(slot.uid)
+        for (const c of this.conns) if (c.user) out.add(c.user.uid)
+        return out
+    }
+
     /** Does any live connection belong to this uid? */
     hasConnFor(uid: string): boolean {
         for (const c of this.conns) if (c.user?.uid === uid) return true

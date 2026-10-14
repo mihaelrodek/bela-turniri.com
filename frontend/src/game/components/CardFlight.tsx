@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useLayoutEffect, useRef } from "react"
 import { Box, Portal } from "@chakra-ui/react"
 import type { Card } from "@bela/protocol"
 import { useGamePrefs } from "../hooks/useGamePrefs"
@@ -16,8 +16,8 @@ import type { FlightRect } from "./TrumpFlight"
    the moment the flight starts), and this renders a fixed-position CLONE of
    the same `PlayingCard` parked exactly over the first and moves it to the
    second. The real card in the hand is hidden for the trip (`Hand`'s
-   `hiddenCards`) and the felt slot shows its own card only once `onDone`
-   has fired, so at no instant are there two of it on screen — or none.
+   `hiddenCards`) and the felt slot shows its own card only once the clone
+   has landed, so at no instant is it missing (see THE HAND-OFFS below).
 
    THE THROW (2026-10-12, owner: "stronger"). Going OUT is three beats in
    one WAAPI animation per card, keyframe offsets doing the splitting:
@@ -38,6 +38,26 @@ import type { FlightRect } from "./TrumpFlight"
 
    Reduced motion never reaches this component — the page swaps the cards
    over in place instead.
+
+   THE HAND-OFFS (2026-10-13, owner: "flickering" on both legs, iPhone).
+   The source card used to be hidden in the very commit that mounted the
+   clone, and the clone's artwork is a freshly inserted `<img>`: when that
+   first frame came up without its pixels (an async decode — WebKit does
+   this even for an image in memory) the card was simply GONE for a frame,
+   then back. At landing the clone unmounted in the commit that showed the
+   destination, whose image had been sitting under `visibility: hidden`,
+   with the same risk. Now each end overlaps instead of swapping:
+   - TAKE-OFF: the clone mounts parked exactly over the source, which stays
+     visible. Only once the clone's image has decoded (`img.decode()`,
+     capped at `DECODE_WAIT_MS`) and a frame has passed does the animation
+     start — and `onStart` tells the page to hide the source in that same
+     frame, under a clone that is by then certainly painted.
+   - LANDING: `onLand` tells the page to show the destination while the
+     clone still covers it (it holds its last keyframe, `fill: both`), and
+     only two frames later `onDone` lets the page drop the clone. The two
+     are the same card in the same box for those frames — invisible.
+   Started in a layout effect: the parked clone's first frame is already
+   the animation's first keyframe.
    ────────────────────────────────────────────────────────────────────── */
 
 /** Beat (a): out of the hand, away from the centre. */
@@ -54,6 +74,11 @@ const THROW_EASING = "cubic-bezier(0.22, 1.2, 0.36, 1)"
 export const CARD_THROW_MS = LIFT_MS + HOLD_MS + THROW_MS
 /** The way back into the hand — one plain move. */
 export const CARD_RETURN_MS = 320
+/** The longest the take-off waits for the clone's artwork to decode. */
+const DECODE_WAIT_MS = 150
+/** How long the clone lingers over its landed twin when frames are not
+ *  being drawn (a hidden tab), in place of the two-frame overlap. */
+const HANDOFF_FALLBACK_MS = 100
 
 export default function CardFlight({
     card,
@@ -61,7 +86,8 @@ export default function CardFlight({
     to,
     direction,
     throwIn = false,
-    delayMs = 0,
+    onStart,
+    onLand,
     onDone,
 }: {
     card: Card
@@ -72,28 +98,46 @@ export default function CardFlight({
     direction: { x: number; y: number }
     /** The three-beat throw onto the felt; false = the plain flight back. */
     throwIn?: boolean
-    delayMs?: number
+    /** The clone is painted and moving: hide the source now. */
+    onStart: () => void
+    /** The clone is on its destination: show the destination now. */
+    onLand: () => void
+    /** Two frames after `onLand`: the clone may go. */
     onDone: () => void
 }) {
     const [prefs] = useGamePrefs()
     const nodeRef = useRef<HTMLDivElement | null>(null)
-    const doneRef = useRef(onDone)
-    doneRef.current = onDone
+    const callbacks = useRef({ onStart, onLand, onDone })
+    callbacks.current = { onStart, onLand, onDone }
     const drawnW = Number.parseFloat(CARD_METRICS.sm.w)
     const drawnH = Number.parseFloat(isHungarianDeck(prefs.deck) ? MADJARICA_HEIGHT.sm : CARD_METRICS.sm.h)
     const fromScale = from.width > 0 ? from.width / drawnW : 1
     const toScale = to.width > 0 ? to.width / drawnW : 1
     const total = throwIn ? CARD_THROW_MS : CARD_RETURN_MS
 
-    useEffect(() => {
+    useLayoutEffect(() => {
         const node = nodeRef.current
         if (!node) return
-        let finished = false
-        const finish = () => {
-            if (finished) return
-            finished = true
-            doneRef.current()
+        let cancelled = false
+        let animation: Animation | null = null
+        const timers: number[] = []
+        const frames: number[] = []
+        const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms))
+        const nextFrame = (fn: () => void) => {
+            if (typeof window.requestAnimationFrame === "function") frames.push(window.requestAnimationFrame(fn))
+            else later(fn, 16)
         }
+        /** Once only, whichever of a frame callback and its timer fallback
+         *  comes first (a hidden tab draws no frames). */
+        const once = (fn: () => void) => {
+            let fired = false
+            return () => {
+                if (fired || cancelled) return
+                fired = true
+                fn()
+            }
+        }
+
         // Centre to centre: the box is parked on the from-rect's centre and
         // transforms about its own centre, so these are the whole move.
         const dx = to.left + to.width / 2 - (from.left + from.width / 2)
@@ -126,23 +170,44 @@ export default function CardFlight({
                   { transform: at(0, 0, fromScale), easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" },
                   { transform: at(dx, dy, toScale) },
               ]
-        let animation: Animation | null = null
-        if (typeof node.animate === "function") {
-            animation = node.animate(keyframes, { duration: total, delay: delayMs, fill: "both" })
-            animation.onfinish = finish
-        } else {
-            // No WAAPI (very old WebView): nothing moves, the card is simply
-            // at its destination when the beat is over.
+
+        // Landed: show the destination under the clone, drop the clone two
+        // frames on.
+        const land = once(() => {
             node.style.transform = at(dx, dy, toScale)
-        }
-        // `onfinish` is skipped when the tab is hidden and the animation is
-        // throttled; the card must still land (and the hand must be whole).
-        const fallback = window.setTimeout(finish, total + delayMs + 80)
+            callbacks.current.onLand()
+            const done = once(() => callbacks.current.onDone())
+            nextFrame(() => nextFrame(done))
+            later(done, HANDOFF_FALLBACK_MS)
+        })
+        // Take-off: the clone has been painted over the source by now.
+        const start = once(() => {
+            if (typeof node.animate === "function") {
+                animation = node.animate(keyframes, { duration: total, fill: "both" })
+                animation.onfinish = land
+            }
+            callbacks.current.onStart()
+            // No WAAPI (very old WebView): nothing moves, the card is simply
+            // at its destination when the beat is over. And `onfinish` is
+            // skipped when the tab is hidden and the animation throttled;
+            // the card must still land (and the hand must be whole).
+            later(land, total + 80)
+        })
+        const img = node.querySelector("img")
+        const decoded: Promise<unknown> =
+            img && typeof img.decode === "function" ? img.decode().catch(() => undefined) : Promise.resolve()
+        void Promise.race([decoded, new Promise((resolve) => later(() => resolve(undefined), DECODE_WAIT_MS))]).then(() => {
+            if (cancelled) return
+            nextFrame(start)
+            later(start, 50)
+        })
         return () => {
-            window.clearTimeout(fallback)
+            cancelled = true
+            timers.forEach((id) => window.clearTimeout(id))
+            frames.forEach((id) => window.cancelAnimationFrame(id))
             animation?.cancel()
         }
-    }, [from, to, direction, throwIn, delayMs, total, fromScale, toScale])
+    }, [from, to, direction, throwIn, total, fromScale, toScale])
 
     return (
         <Portal>

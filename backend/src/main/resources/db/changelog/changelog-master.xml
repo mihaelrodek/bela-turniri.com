@@ -211,4 +211,7 @@
 
     <include file="db/changelog/br_rating.xml" relativeToChangelogFile="false"/>
 
+    <!-- 2026-10-12: game-player reports (target_id 64→128, dedupe index). Append-only. -->
+    <include file="db/changelog/content_reports_game_players.xml" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

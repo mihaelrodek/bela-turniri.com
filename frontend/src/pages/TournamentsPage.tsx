@@ -304,7 +304,10 @@ function ViewToggleButton({
             _hover={active ? undefined : { color: "fg.ink" }}
         >
             {icon}
-            <Box as="span" display={{ base: "none", md: "inline" }} css={{ [SHORT_LANDSCAPE]: { display: "none" } }}>{label}</Box>
+            {/* lg+ only (2026-10-12, owner): at 768–1023 px the labelled
+                switcher plus a 230 px Sortiraj pushed the toolbar row past
+                the viewport on a tablet in portrait. */}
+            <Box as="span" display={{ base: "none", lg: "inline" }} css={{ [SHORT_LANDSCAPE]: { display: "none" } }}>{label}</Box>
         </chakra.button>
     )
 }
@@ -1056,7 +1059,10 @@ export default function TournamentsPage() {
                                             // sort never resizes the button and
                                             // shifts the switcher beside it. On
                                             // phones it shrinks freely instead.
-                                            minW={{ base: "0", md: "230px" }}
+                                            // lg+ only (2026-10-12): at 768–1023 px
+                                            // a fixed 230 px could not fit beside
+                                            // the 304 px search, so it shrinks.
+                                            minW={{ base: "0", lg: "230px" }}
                                             flexShrink="1"
                                             css={SL_TOOL_BUTTON}
                                             variant="outline"
@@ -1074,7 +1080,7 @@ export default function TournamentsPage() {
                                                 current value ("Najraniji prvi") is
                                                 the whole story. */}
                                             <Box as="span" minW="0" truncate>
-                                                <Box as="span" display={{ base: "none", md: "inline" }}>
+                                                <Box as="span" display={{ base: "none", lg: "inline" }}>
                                                     {tt("pages.tournaments.sort.label")}{" "}
                                                 </Box>
                                                 <Box as="span" color="brand.fg" fontWeight="bold">

@@ -1195,13 +1195,15 @@ function AdminReportRow({
     const label = row.targetLabel?.trim() || row.targetId
     /* Only two of the three target kinds have a page. A tournament's
        `targetId` is its UUID, which `/turniri/{uuid}` resolves (the route
-       takes a UUID or a slug); a profile's is the slug `/profil/{slug}`
-       needs. A pair lives inside a tournament and has no URL of its own, so
-       it stays plain text rather than a link that would 404. */
+       takes a UUID or a slug). A profile's / game player's `targetId` is a
+       uid, so they link through `targetSlug` when the person has a profile
+       (a guest at the card table has none). A pair lives inside a tournament
+       and has no URL of its own, so it stays plain text rather than a link
+       that would 404. */
     const href = row.targetType === "TOURNAMENT"
         ? `/turniri/${row.targetId}`
-        : row.targetType === "PROFILE"
-            ? `/profil/${row.targetId}`
+        : (row.targetType === "PROFILE" || row.targetType === "GAME_PLAYER") && row.targetSlug
+            ? `/profil/${row.targetSlug}`
             : null
 
     return (

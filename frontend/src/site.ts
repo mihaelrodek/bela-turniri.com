@@ -69,7 +69,7 @@ function gamesOrigin(): string {
 /** ONE brand for both games domains (bela.games and belot.games are twins,
  *  not two products). Keep in step with GAMES_NAME in vite.config.ts, which
  *  writes the same name into the games HTML shell. */
-export const GAMES_BRAND_NAME = "Bela Online"
+export const GAMES_BRAND_NAME = "Belot Games"
 
 /** Brand name for titles, share text, notifications. */
 export const siteName: string = isGamesSite ? GAMES_BRAND_NAME : "Bela Turniri"

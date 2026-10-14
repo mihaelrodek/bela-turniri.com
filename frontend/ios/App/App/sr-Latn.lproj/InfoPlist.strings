@@ -1,0 +1,7 @@
+/* Serbian (Latin script, ekavian) permission prompts (informal "ti", like the
+   app's UI). create-games-native.sh narrows the camera/photo lines to the
+   profile photo and drops the location line for the games app (ios-games/). */
+"NSCameraUsageDescription" = "Koristi se za snimanje fotografija za plakate turnira i profilne slike.";
+"NSPhotoLibraryUsageDescription" = "Koristi se za izbor fotografija za plakate turnira i profilne slike.";
+"NSPhotoLibraryAddUsageDescription" = "Koristi se za čuvanje fotografija iz aplikacije.";
+"NSLocationWhenInUseUsageDescription" = "Koristi se za prikaz turnira u tvojoj blizini na spisku, mapi i u kalendaru.";

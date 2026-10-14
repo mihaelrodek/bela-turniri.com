@@ -8,6 +8,7 @@ import { WHATS_NEW_FAB } from "../../components/navChrome"
 import { ACTION_BAR_RESERVE } from "../../blok/actionBar"
 import { useActiveRoom } from "../hooks/useGameSocket"
 import { isGameRoute } from "../../site"
+import { SHORT_LANDSCAPE } from "../../utils/shortLandscape"
 
 /* ──────────────────────────────────────────────────────────────────────────
    ActiveRoomWidget — the small "you are still at a table" dock, bottom-right,
@@ -83,6 +84,10 @@ export default function ActiveRoomWidget() {
                         base: `calc(${WHATS_NEW_FAB.bottom.base} + ${(WHATS_NEW_FAB.size - PILL_H) / 2}px)`,
                         md: `calc(${WHATS_NEW_FAB.bottom.md} + ${(WHATS_NEW_FAB.size - PILL_H) / 2}px)`,
                     }}
+                // A sideways phone has no blok action bar (it moves into the
+                // board's left column, 2026-10-12), so the pill drops back to
+                // the corner there.
+                css={onBlokRoute ? { [SHORT_LANDSCAPE]: { bottom: "calc(12px + var(--safe-bottom))" } } : undefined}
                 h={`${PILL_H}px`}
                 display="flex"
                 alignItems="center"

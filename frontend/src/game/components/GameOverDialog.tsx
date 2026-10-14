@@ -1,6 +1,7 @@
 import { Button, Dialog, HStack, Portal, Text, VStack } from "@chakra-ui/react"
 import type { Team } from "@bela/engine"
 import { useTranslation } from "../../i18n"
+import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
 
 /* ──────────────────────────────────────────────────────────────────────────
    GameOverDialog — the ONE place a finished game is announced (README §1.7).
@@ -68,7 +69,7 @@ export default function GameOverDialog({
             <Portal>
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW={{ base: "92%", md: "xs" }}>
+                    <Dialog.Content maxW={{ base: "92%", sm: "xs" }} css={DIALOG_SHORT_LANDSCAPE}>
                         <Dialog.Header pb="1">
                             <Dialog.Title>{title}</Dialog.Title>
                         </Dialog.Header>

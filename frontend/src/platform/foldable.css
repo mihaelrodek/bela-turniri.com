@@ -80,6 +80,17 @@
     transform: translateX(calc((var(--fold-segment-start-width) - 100vw) / 2 + 8px));
 }
 
+/* Below 48em the room's box is not centred: it bleeds to both screen edges
+   (mx -16px against the page's 16 px inset), so it already starts at x = 0
+   and the centring shift above pushed it off the left edge — the
+   segment's own 8 px gutter is all it needs (2026-10-12, owner screenshot,
+   Z Fold 6 unfolded). */
+@media (max-width: 47.99em) {
+    :root[data-fold-orientation="vertical"] .fold-game-board {
+        transform: translateX(8px);
+    }
+}
+
 :root[data-fold-orientation="vertical"] .fold-game-hand {
     width: 100% !important;
     max-width: 100% !important;
@@ -188,6 +199,10 @@
         width: calc(var(--fold-segment-start-width) - 16px) !important;
         max-width: calc(var(--fold-segment-start-width) - 16px) !important;
         transform: translateX(calc((var(--fold-segment-start-width) - 100vw) / 2 + 8px));
+    }
+
+    @media (max-width: 47.99em) {
+        .fold-game-board { transform: translateX(8px); }
     }
 
     .fold-game-hand {

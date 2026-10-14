@@ -25,6 +25,9 @@ import java.util.List;
  *
  * @param totalPlayers distinct real accounts that ever appear in a recorded
  *                     game — the heading's number, independent of the cap
+ * @param totalGuests  distinct guest names in any recorded game (2026-10-13),
+ *                     so {@code totalPlayers + totalGuests > shown} tells the
+ *                     UI the list was capped
  * @param shown        how many rows {@link #players()} actually carries
  * @param limit        the cap that was applied, so the UI can say "top N"
  * @param guestSeats   seats played by GUESTS (human, no uid). This is a number
@@ -42,6 +45,7 @@ import java.util.List;
  */
 public record AdminGamePlayersDto(
         long totalPlayers,
+        long totalGuests,
         int shown,
         int limit,
         long guestSeats,
@@ -62,6 +66,9 @@ public record AdminGamePlayersDto(
      *                     game server uses per seat). For a guest: the name
      *                     they played under, which is also their whole
      *                     identity — see {@code kind}.
+     * @param slug         profile slug for an account with a profile row, so
+     *                     the admin list can link to {@code /profil/<slug>};
+     *                     NULL for guests and accounts without a profile
      * @param kind         {@code "PLAYER"} or {@code "GUEST"}. Guest rows are
      *                     grouped BY NAME, because a guest has no identifier
      *                     anywhere in the schema, so two people who played
@@ -86,7 +93,7 @@ public record AdminGamePlayersDto(
      * @param maxKarma     the scale's top, so the UI renders "7/10" without
      *                     hard-coding the rule
      */
-    public record Player(String uid, String name, String kind,
+    public record Player(String uid, String name, String kind, String slug,
                          long games, long wins, long losses,
                          long rankedGames, long rankedWins, long rankedLosses,
                          OffsetDateTime lastPlayedAt, long abandons, int karma, int maxKarma) {}

@@ -44,6 +44,7 @@ export const profile: ProfileDict = {
     "tab.dashboard": "Dashboard",
     "tab.gameAnalytics": "Analitika igre",
     "tab.playersList": "Seznam igralcev",
+    "tab.onlinePlayers": "Spletni igralci",
     "tab.contactMessages": "Sporočila",
     "tab.gameStats": "Statistika",
 
@@ -324,6 +325,7 @@ export const profile: ProfileDict = {
     "report.error.self": "Lastne vsebine ne moreš prijaviti",
     "report.error.notFound": "Vsebina ne obstaja več",
     "report.error.generic": "Pošiljanje prijave ni uspelo",
+    "report.error.already": "To si že prijavil — prijava čaka na pregled",
 
     "blocks.blockItem": "Blokiraj uporabnika",
     "blocks.confirmTitle": "Blokirati uporabnika?",

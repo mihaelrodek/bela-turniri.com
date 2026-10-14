@@ -182,15 +182,27 @@ export function tableGeometry(bottomSeat: boolean) {
         // 50 + 68, with a little air. The box is taller too (was 392/50/520),
         // because the table now sits at the TOP of its row on the web as well
         // — the partner used to float a hand's breadth under the score box.
+        //
+        // SHORT WIDE SCREENS (2026-10-12, owner — a Fold held sideways at
+        // 840 × 690, a tablet at 1133 × 744): the felt row is 270–330 px
+        // there, and a full-size `ml` cross centred at 60 % ran into the
+        // partner and under the turn pill. The clearances now follow
+        // `--pile-k` as on a phone (`computeWideScale` sizes it from the
+        // MEASURED row: `(row − 108) / 236`), and the player's centre is
+        // clamped between "the pile's top clears the partner block" and "its
+        // bottom stays in the box". At `--pile-k` 1 in a box of 430+ px the
+        // clamp is a no-op — a desktop is exactly what it was.
         [WIDE]: {
             "--box-h": boxH(430, 54, 580),
             "--seat-w": "116px",
-            "--seat-clear-x": "132px",
-            "--seat-clear-y": "126px",
+            "--seat-clear-x": "calc(var(--pile-k, 1) * 132px)",
+            "--seat-clear-y": "calc(var(--pile-k, 1) * 126px)",
             "--seat-x": "max(var(--seat-clear-x), min(calc(0.46 * var(--box-h)), 240px))",
             "--seat-y": `max(var(--seat-clear-y), min(calc(${vyWide} * var(--box-h)), 190px))`,
             "--cy-free": "calc(var(--seat-y) + 10px)",
-            "--table-cy": bottomSeat ? "50%" : "60%",
+            "--table-cy": bottomSeat
+                ? "50%"
+                : "clamp(calc(var(--seat-h) + 4px + var(--pile-k, 1) * 118px), 60%, calc(100% - var(--pile-k, 1) * 118px - 2px))",
         },
 
         [NARROW]: {

@@ -16,7 +16,7 @@ import type { CapacitorConfig } from "@capacitor/cli"
  * The same dist/ feeds two store listings (see src/site.ts):
  *
  *   CAP_APP unset / "full"   com.belaturniri.app  "Bela Turniri"  ios/, android/
- *   CAP_APP=games            games.bela.app       "Bela Games"    ios-games/, android-games/
+ *   CAP_APP=games            games.bela.app       "Belot Games"   ios-games/, android-games/
  *
  * Capacitor reads this file in Node, so `process.env` is the only switch
  * available here — Vite's `import.meta.env` does not exist at CLI time. The
@@ -51,9 +51,9 @@ const APPS: Record<AppKey, { appId: string; appName: string; iosPath: string; an
         // Firebase Console apps, the Apple App ID, and ops/well-known-games/.
         appId: "games.bela.app",
         // Home-screen / launcher label. Kept short (11 chars) so neither iOS
-        // nor Android truncates it. The BRAND in the UI is "Bela Online"
+        // nor Android truncates it. The BRAND in the UI is "Belot Games"
         // (src/site.ts `siteName`); this is what the OS prints under the icon.
-        appName: "Bela Online",
+        appName: "Belot Games",
         iosPath: "ios-games",
         androidPath: "android-games"
     }

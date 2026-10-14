@@ -260,20 +260,34 @@ prozor, očišćeni podaci): `try/catch`, pa prazno stanje — nikad bijeli ekra
 > najviše za čitati. „Sve prikovano” je stanje sa snimke koja je i pokrenula
 > ovaj ispravak.
 >
-> Na `md+` se ništa ne mijenja: stranica se skrolja normalno, zaglavlje se
-> vraća na `position: sticky` na `CONTENT_STICKY_TOP`, a dvostupčani raspored
-> ostaje kakav je bio. Prekidač je `display: contents` na omotaču skrolera, pa
-> ista dva djeteta na `md` opet postaju izravne ćelije mreže („list” /
-> „summary”) — jedno stablo, dva rasporeda, bez dupliciranog markupa.
+> Na `md+` je dvostupčani raspored. Prekidač je `display: contents` na omotaču
+> skrolera, pa ista dva djeteta na `md` opet postaju izravne ćelije mreže
+> („list” / „summary”) — jedno stablo, dva rasporeda, bez dupliciranog markupa.
+>
+> **ISPRAVAK (2026-10-12, vlasnik — „skršeno” na tabletima, preklopnim i
+> položenim mobitelima).** Ni `md+` se više ne skrolja kao stranica: ploča ima
+> točnu visinu na svakom obliku ekrana (gornji dio se MJERI — pomak ploče u
+> dokumentu + donji padding Containera — umjesto da se računa iz navbara).
+> Lijevi stupac je zaglavlje (`minmax(0, max-content)`, skrolja se samo ako
+> mora) / presudak (ostatak) / gumbi MI–VI prikovani na dno stupca; povijest
+> podjela skrolja se zasebno desno. Prije su gumbi nakon dvadesetak podjela
+> otišli s ekrana baš na tabletima. **Položeni mobitel** (`SHORT_LANDSCAPE`,
+> `utils/shortLandscape.ts`) dobiva isti dvostupčani raspored i ispod `md`:
+> fiksna donja traka bi pojela pola visine (na 667×375 popisu nije ostao ni
+> jedan redak), pa gumbi idu u lijevi stupac, a presudak se skrolja desno
+> zajedno s podjelama. Veliki zbroj je velik koliko je kartica široka
+> (`clamp(2.75rem, 15cqi, 4.5rem)`, kartica je `container-type: inline-size`),
+> pa „1001” uvijek stane u svoj stupac. Sheet za upis podjele na položenom
+> mobitelu ima dva okna: lijevo tko je zvao / kartice / zvanja i adut, desno
+> tipkovnica i Odustani / Spremi.
 
 Odozgo prema dolje:
 1. **Zaglavlje**: **mali broj dobivenih partija iznad**, veliki zbroj po strani,
    ime strane ispod (MI / VI, preimenjivo).
    **Desno gore izbornik, LIJEVO gore gumb za dijeljenje** (§3.6), a **ispod
    crte između dva rezultata strelica** koja otvara odigrane partije te serije
-   (§3.3.1). Prikovano je (v. ISPRAVAK gore); na `md+` se lijepi na
-   `CONTENT_STICKY_TOP` iz `navChrome.ts` — isti offset (navbar + gornji padding
-   Containera) na koji se lijepe i druge stranice. Značka „koliko
+   (§3.3.1). Prikovano je (v. ISPRAVAK gore); na `md+` je ćelija ploče fiksne
+   visine i ne treba `sticky` (2026-10-12). Značka „koliko
    je puta ta strana zvala” iznad zbroja je **uklonjena — ODLUKA (2026-09-08),
    zahtjev korisnika**: čitala se kao nepotreban šum za stolom. `calledCount` i
    dalje postoji u `useBlok()` (§5) i i18n paru `round.count`/`round.calledBy` —

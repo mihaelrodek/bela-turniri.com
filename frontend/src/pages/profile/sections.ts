@@ -1,7 +1,7 @@
 import React from "react"
 import { FaTrophy } from "react-icons/fa"
-import { FiBarChart2, FiBookOpen, FiFileText, FiGrid, FiLayers, FiMail, FiUsers } from "react-icons/fi"
-import { NAVBAR_H } from "../../components/navChrome"
+import { FiBarChart2, FiBookOpen, FiFileText, FiGrid, FiLayers, FiMail, FiUserCheck, FiUsers } from "react-icons/fi"
+import { NAVBAR_H, SITE_FOOTER_H } from "../../components/navChrome"
 
 /**
  * Section list + nav sizing, split out of PublicProfilePage.tsx so the
@@ -22,6 +22,8 @@ export type ProfileSectionKey =
     | "dashboard"
     | "analitika"
     | "popis-igraca"
+    // 2026-10-13 (owner): online-game players, split out of "analitika".
+    | "online-igraci"
     | "poruke"
     // bela.games only (src/site.ts) — replaces "turniri" there, see
     // buildProfileSections below: just the online-bela stats, no tournament
@@ -40,7 +42,7 @@ export type ProfileSectionDef = {
 
 /** Viewport height left for the pinned sidebar, minus a 16px breathing gap —
  *  built from NAVBAR_H's md value, the only breakpoint where it renders. */
-export const SIDEBAR_MAX_H = `calc(100vh - ${NAVBAR_H.md + 24}px - 16px - var(--safe-top))`
+export const SIDEBAR_MAX_H = `calc(100dvh - ${NAVBAR_H.md + 24}px - 16px - ${SITE_FOOTER_H}px - var(--safe-top))`
 
 /**
  * Builds the section list, in sidebar order. Admin entries are appended only
@@ -53,8 +55,8 @@ export const SIDEBAR_MAX_H = `calc(100vh - ${NAVBAR_H.md + 24}px - 16px - var(--
  * PublicProfilePage's "statistika" tab), "Predlošci" (saved pair names for
  * tournament registration) and "Računi" (match bills) disappear entirely, and
  * so does the admin "Dashboard" (tournament management — AdminDashboardTab).
- * The other three admin rows are general-purpose (game analytics, the player
- * directory, the contact inbox) and stay on both sites.
+ * The other admin rows are general-purpose (game analytics, online-game
+ * players, the player directory, the contact inbox) and stay on both sites.
  */
 export function buildProfileSections(
     t: (key: string) => string,
@@ -84,6 +86,7 @@ export function buildProfileSections(
                     ? []
                     : [{ key: "dashboard", label: t("profile.tab.dashboard"), icon: React.createElement(FiGrid, { size: 15 }), admin: true }]),
                 { key: "analitika", label: t("profile.tab.gameAnalytics"), icon: React.createElement(FiBarChart2, { size: 15 }), admin: true },
+                { key: "online-igraci", label: t("profile.tab.onlinePlayers"), icon: React.createElement(FiUserCheck, { size: 15 }), admin: true },
                 { key: "popis-igraca", label: t("profile.tab.playersList"), icon: React.createElement(FiUsers, { size: 15 }), admin: true },
                 { key: "poruke", label: t("profile.tab.contactMessages"), icon: React.createElement(FiMail, { size: 15 }), admin: true },
             ] as ProfileSectionDef[])

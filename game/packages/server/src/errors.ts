@@ -25,6 +25,8 @@ export const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
     NOT_ENOUGH_PLAYERS: "Nema dovoljno igrača.",
     ALREADY_IN_GAME: "Već imate sjedalo u drugoj sobi. Vratite se u nju ili je napustite.",
     NAME_RATE_LIMITED: "Ime za igru možeš promijeniti jednom u sedam dana.",
+    BLOCKED: "Ne možeš ući u ovu sobu.",
+    ALREADY_REPORTED: "Već si prijavio ovog igrača.",
 }
 
 export class ProtocolError extends Error {

@@ -3,6 +3,7 @@ import { isGamesSite } from "../site"
 import { releasesHr } from "./releases.hr"
 import { releasesSl } from "./releases.sl"
 import { releasesEn } from "./releases.en"
+import { releasesSr } from "./releases.sr"
 import type { ReleaseArea } from "./latestVersion"
 
 export type { ReleaseArea }
@@ -59,7 +60,7 @@ export interface ReleaseGroup {
     sections: ReleaseSection[]
     /**
      * Which product this group's content is about. Groups are already
-     * thematic (one heading per topic — "Blok", "Turniri", "Bela Online",
+     * thematic (one heading per topic — "Blok", "Turniri", "Belot Games",
      * "Aplikacija", …), so this classifies at the group level rather than
      * per section: every section in a group shares its subject.
      *
@@ -120,7 +121,7 @@ function filterForSite(releases: Release[]): Release[] {
  *  cached at module load, so a language switch is picked up the next time
  *  the dialog opens. */
 export function getReleases(): Release[] {
-    const byLocale: Partial<Record<Locale, Release[]>> = { sl: releasesSl, en: releasesEn }
+    const byLocale: Partial<Record<Locale, Release[]>> = { sl: releasesSl, en: releasesEn, sr: releasesSr }
     // `hr` is the fallback for a locale whose notes have not been written yet,
     // exactly as `translate()` falls back for a missing dictionary key.
     const releases = byLocale[getLocale()] ?? releasesHr

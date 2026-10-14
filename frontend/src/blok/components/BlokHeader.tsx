@@ -142,7 +142,17 @@ function SideTotal({
                    and resized under them every time they tapped a chevron —
                    which is a worse fault than a tight screen. The verdict card
                    below gives the height back instead (`BlokSummary compact`). */
-                fontSize={{ base: "5xl", sm: "6xl", md: "7xl" }}
+                /* Sized to the CARD, not to the viewport (2026-10-12,
+                   owner). Breakpoints guessed wrong both ways: on md the rail
+                   is 23–25rem wide and a 7xl "1001" (four 0.6 em mono digits)
+                   ran out of its half-card, while an unfolded fold or a
+                   tablet held upright got a phone-sized number in a 650 px
+                   card. `cqi` is the card's own width (it is an inline-size
+                   container, below): 15 % of it keeps four digits inside one
+                   column at every width, the floor is the old phone size and
+                   the ceiling the old desktop one. It still never changes
+                   with the games panel — only with the card's width. */
+                fontSize="clamp(2.75rem, 15cqi, 4.5rem)"
                 fontWeight="bold"
                 lineHeight="1"
                 letterSpacing="-0.02em"
@@ -370,6 +380,8 @@ export default function BlokHeader({
             shadow="card"
             position="relative"
             overflow="hidden"
+            // The score's `cqi` unit measures this card (see `SideTotal`).
+            css={{ containerType: "inline-size" }}
         >
             {/* The two corners, and they are not interchangeable: sharing is a
                 frequent, harmless action and sits LEFT, where a thumb reaching

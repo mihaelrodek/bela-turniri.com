@@ -999,7 +999,7 @@ async function trimCache(cache, limit) {
 // origin decides which product a push belongs to, so the default title and
 // icon are picked from the host it runs on.
 const GAMES_HOST = /(^|\.)(bela|belot)\.games$/.test(self.location.hostname);
-const BRAND_NAME = GAMES_HOST ? "Bela Online" : "Bela turniri";
+const BRAND_NAME = GAMES_HOST ? "Belot Games" : "Bela turniri";
 const BRAND_ICON = GAMES_HOST ? "/games/symbol.png" : "/bela-turniri-symbol.png";
 
 self.addEventListener("push", (event) => {

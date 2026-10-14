@@ -1,5 +1,6 @@
-import { Badge, Box, Button, Flex, HStack, Heading, IconButton, Stack, Text, VStack } from "@chakra-ui/react"
-import { FiAward, FiCopy, FiEye, FiEyeOff, FiFileText, FiFlag, FiGlobe, FiLogOut, FiPlay, FiPlus, FiSettings, FiTarget, FiUsers, FiX } from "react-icons/fi"
+import { Badge, Box, Button, Flex, HStack, Heading, IconButton, Stack, Text, VStack, useBreakpointValue } from "@chakra-ui/react"
+import { useState } from "react"
+import { FiAward, FiCopy, FiEye, FiEyeOff, FiFileText, FiFlag, FiGlobe, FiLogOut, FiPlay, FiPlus, FiSettings, FiTarget, FiUserPlus, FiUsers, FiX } from "react-icons/fi"
 import type { RoomState, Seat as SeatId } from "@bela/protocol"
 import { useTranslation } from "../../i18n"
 import { CardsIcon } from "../../components/MobileTabBar"
@@ -8,32 +9,40 @@ import { teamOf } from "../util/seats"
 import { botAvatarPreset } from "../util/botAvatar"
 import { TEAM } from "./tableStyles"
 import PlayerAvatar from "./PlayerAvatar"
+import InviteDialog from "./InviteDialog"
 import GameOption from "./GameOption"
 import { SeatKarmaPill, SeatStatPill } from "./GameStatsPills"
-import { SHORT_LANDSCAPE } from "../../utils/shortLandscape"
+import PlayerModerationMenu from "./PlayerModerationMenu"
 import { useShortLandscape } from "../../hooks/useShortLandscape"
 
-/* ── Phone held sideways (2026-10-12, owner) ────────────────────────────────
-   ~350 px of height under the 40 px bar: the panel becomes two columns —
-   the room card on top of the controls on the left, the four chairs on the
-   right — so every chair and "Pokreni igru" are on screen without a scroll.
-   Styling rides on `SHORT_LANDSCAPE` media blocks (no render needed); only
-   the avatar size and the stat pills' direction need the hook. Portrait and
-   desktop never match. */
-const SL_GRID = {
-    [SHORT_LANDSCAPE]: {
-        display: "grid",
-        gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.25fr)",
-        gridTemplateRows: "auto auto 1fr auto",
-        columnGap: "3",
-        rowGap: "1.5",
-        p: "2",
-    },
-} as const
-/** Left column, one row each: card, "all seats taken" note, controls,
- *  spectators line. */
-const slCell = (row: number) => ({ [SHORT_LANDSCAPE]: { gridColumn: "1", gridRow: String(row) } })
-const SL_CHIP = { [SHORT_LANDSCAPE]: { h: "22px" } } as const
+/** A Ne/Da setting as one tight inline group for the sideways lobby's bottom
+ *  bar (2026-10-12, owner): the label never truncates, the two answers are
+ *  ~36 px each. Same semantics as `GameOption` — a named group of two
+ *  pressed/unpressed buttons. */
+function InlineOption({ label, groupLabel, checked, disabled, onChange }: {
+    label: string
+    groupLabel: string
+    checked: boolean
+    disabled?: boolean
+    onChange: (value: boolean) => void
+}) {
+    const { t } = useTranslation()
+    return (
+        <HStack gap="1.5" flexShrink={0} h="36px" ps="2.5" pe="1" rounded="lg" bg="bg.subtle"
+            borderWidth="1px" borderColor="border.subtle" opacity={disabled ? 0.6 : 1}>
+            <Text fontSize="sm" fontWeight="semibold" whiteSpace="nowrap">{label}</Text>
+            <HStack role="group" aria-label={groupLabel} gap="1">
+                {([false, true] as const).map((value) => (
+                    <Button key={String(value)} type="button" size="xs" h="28px" minW="36px" px="1.5"
+                        colorPalette="brand" variant={checked === value ? "solid" : "outline"}
+                        aria-pressed={checked === value} disabled={disabled} onClick={() => onChange(value)}>
+                        {t(value ? "common.yes" : "common.no")}
+                    </Button>
+                ))}
+            </HStack>
+        </HStack>
+    )
+}
 
 export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit, onAddBot,
     onRemoveBot, onReady, onStart, onLeave, onPrivacyChange, onSettings }: {
@@ -58,6 +67,9 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
 }) {
     const { t } = useTranslation()
     const shortLandscape = useShortLandscape()
+    // Roomy toggles from `md` up (2026-10-12, owner): the compact 40 px
+    // variant with `xs` labels read as tiny on a tablet or a desktop.
+    const compactOptions = useBreakpointValue({ base: true, md: false }) ?? true
     // Seating is collaborative: anyone currently in the room may fill an
     // empty chair with a bot or clear a bot before the game starts. The server
     // enforces the same membership-and-lobby guard. Privacy and starting are
@@ -93,6 +105,12 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
     })
     const hostTeam = hostSeat === undefined ? "A" : teamOf(hostSeat)
     const teams: [SeatId[], SeatId[]] = hostTeam === "A" ? [[0, 2], [1, 3]] : [[1, 3], [0, 2]]
+    /* "Pozovi prijatelje" (2026-10-12): the room's share sheet — link, code,
+       WhatsApp, Viber (InviteDialog). Solid while a chair is still empty,
+       because filling one is then the thing to do; a quiet outline once
+       the table is full (the link still works for spectators). */
+    const [inviteOpen, setInviteOpen] = useState(false)
+    const inviteDialog = <InviteDialog open={inviteOpen} room={room} onClose={() => setInviteOpen(false)} />
     const copyCode = async () => {
         try { await navigator.clipboard.writeText(room.code); showSuccess(t("game.room.codeCopied")) }
         catch { showError(t("game.room.codeCopyFailed"), room.code) }
@@ -126,9 +144,143 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
         { key: "spectators", icon: <FiUsers />, label: t(room.allowSpectators ? "game.room.spectatorsAllowed" : "game.room.spectatorsDisabled") },
     ]
 
+    /* ── Phone held sideways (2026-10-12, owner) ──────────────────────────
+       ~350 px of height under the 40 px bar, so three stacked bands from
+       the top instead of the tall column below: a one-row top bar (name,
+       every fact chip in ONE scrolling row, settings + leave), the four
+       chairs as a 2×2 grid — one column per pair, the host's pair on the
+       left exactly like the column layout (game/README.md §3.3) — and a
+       one-row bottom bar straight under them (Privatna, Spreman, Pokreni
+       igru). Same data, same handlers, same conditions as below; portrait
+       and desktop never take this branch. */
+    if (shortLandscape) {
+        const chip = (key: string, icon: React.ReactNode, label: string) => (
+            <HStack key={key} gap="1" flexShrink={0} h="22px" px="2"
+                rounded="full" bg="bg.panel" borderWidth="1px" borderColor="border.subtle">
+                <Box color="brand.500" flexShrink={0} fontSize="xs" display="flex">{icon}</Box>
+                <Text fontSize="2xs" fontWeight="semibold" whiteSpace="nowrap">{label}</Text>
+            </HStack>
+        )
+        return (
+            <VStack gap="2" align="stretch" p="2" pb="calc(8px + var(--safe-bottom))" flex="1" minH="0">
+                <HStack gap="2" h="40px" flexShrink={0} px="2.5" bg="brand.subtle" rounded="xl"
+                    borderWidth="1px" borderColor="border.subtle" shadow="sm">
+                    <Heading fontSize="md" lineHeight="short" whiteSpace="nowrap" truncate flexShrink={1} minW="0" maxW="35%">
+                        {room.name}
+                    </Heading>
+                    {/* ONE row of chips: scrolls sideways when it does not
+                        fit, scrollbar hidden, never wraps. */}
+                    <HStack gap="1" flex="1" minW="0" overflowX="auto"
+                        css={{ scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
+                        {room.private ? (
+                            <Button size="xs" h="22px" minH="0" px="2" rounded="full" variant="subtle" colorPalette="brand"
+                                fontFamily="mono" fontVariantNumeric="tabular-nums" flexShrink={0} onClick={copyCode}>
+                                <FiCopy /> {t("game.room.codeLabel", { code: room.code })}
+                            </Button>
+                        ) : (
+                            <Badge h="22px" display="inline-flex" alignItems="center" gap="1" rounded="full" px="2" flexShrink={0} variant="subtle" colorPalette="gray">
+                                <FiGlobe /> {t("game.room.public")}
+                            </Badge>
+                        )}
+                        {ruleFacts.map((fact) => chip(fact.key, fact.icon, fact.label))}
+                        {viewingFacts.map((fact) => chip(fact.key, fact.icon, fact.label))}
+                    </HStack>
+                    <HStack gap="1" flexShrink={0}>
+                        <IconButton size="xs" rounded="full" aria-label={t("game.invite.button")} title={t("game.invite.button")}
+                            onClick={() => setInviteOpen(true)} variant={tableFull ? "outline" : "solid"} colorPalette="brand"><FiUserPlus /></IconButton>
+                        <IconButton size="xs" rounded="full" aria-label={t("game.settings.title")} title={t("game.settings.title")} onClick={onSettings} variant="subtle" colorPalette="brand"><FiSettings /></IconButton>
+                        <IconButton size="xs" rounded="full" aria-label={t("game.room.leaveAria")} title={t("game.room.leaveAria")} onClick={onLeave} variant="ghost"><FiLogOut /></IconButton>
+                    </HStack>
+                </HStack>
+
+                <Box display="grid" gridTemplateColumns="minmax(0, 1fr) minmax(0, 1fr)" gridTemplateRows="auto auto"
+                    gridAutoFlow="column" columnGap="2" rowGap="1.5" flexShrink={0}>
+                    {teams.flatMap((seats, index) => seats.map((seat) => {
+                        const occupant = room.seats[seat].occupant
+                        return (
+                            <HStack key={seat} gap="2" h="52px" px="1.5" pe="2" rounded="xl" bg="bg.subtle" minW="0"
+                                role="group" aria-label={t("game.room.pairAria", { n: index + 1 })}
+                                borderInlineStartWidth="4px" borderInlineStartColor={index === 0 ? TEAM.us : TEAM.them}>
+                                <PlayerAvatar size="sm" empty={!occupant} emptyIcon={<CardsIcon size={16} />} name={occupant?.kind === "PLAYER" ? occupant.user.name : occupant?.name}
+                                    avatarUrl={occupant?.kind === "PLAYER" ? occupant.user.avatarUrl : undefined}
+                                    avatarPreset={occupant?.kind === "PLAYER"
+                                        ? occupant.user.avatarPreset
+                                        : occupant?.kind === "BOT"
+                                            ? occupant.avatarPreset ?? botAvatarPreset(occupant.name)
+                                            : undefined} />
+                                <VStack flex="1" align="start" gap="0" minW="0">
+                                    <Text fontSize="sm" fontWeight="semibold" lineHeight="short" truncate maxW="full">
+                                        {occupant?.kind === "PLAYER" ? occupant.user.name : occupant?.name ?? t("game.room.waitingSeat")}
+                                    </Text>
+                                    {occupant?.kind === "PLAYER" && <Text fontSize="xs" lineHeight="short" whiteSpace="nowrap" color={!occupant.connected ? "fg.muted" : occupant.ready ? "brand.500" : "danger"}>
+                                        {occupant.connected ? (occupant.ready ? t("game.room.ready") : t("game.room.waitingReady")) : t("game.seat.disconnected")}
+                                    </Text>}
+                                </VStack>
+                                {occupant?.kind === "PLAYER" && (occupant.user.gameStats || occupant.user.karma != null) && (
+                                    <HStack flexShrink={0} gap="1">
+                                        {occupant.user.gameStats && <SeatStatPill stats={occupant.user.gameStats} />}
+                                        <SeatKarmaPill karma={occupant.user.karma} reliability={occupant.user.reliability} />
+                                    </HStack>
+                                )}
+                                {/* "Prijavi / Blokiraj" (App Store 1.2) — another
+                                    human only, never myself or a bot. */}
+                                {occupant?.kind === "PLAYER" && myUid !== null && occupant.user.uid !== myUid && (
+                                    <PlayerModerationMenu uid={occupant.user.uid} name={occupant.user.name} />
+                                )}
+                                {!occupant && mySeat === null && onSit && (
+                                    <Button size="xs" flexShrink={0} colorPalette="brand" disabled={disabled} onClick={() => onSit(seat)}>
+                                        {t("game.room.sitHere")}
+                                    </Button>
+                                )}
+                                {!occupant && canManageBots && <Button size="xs" flexShrink={0} variant="outline" disabled={disabled} onClick={() => onAddBot(seat)}><FiPlus />{t("game.room.addBotCta")}</Button>}
+                                {/* Just the ✕ here: half a phone's width is
+                                    not room for "Ukloni bota" beside a name. */}
+                                {occupant?.kind === "BOT" && canManageBots && (
+                                    <IconButton size="xs" flexShrink={0} variant="ghost" disabled={disabled}
+                                        aria-label={t("game.room.removeBot")} title={t("game.room.removeBot")} onClick={() => onRemoveBot(seat)}>
+                                        <FiX />
+                                    </IconButton>
+                                )}
+                            </HStack>
+                        )
+                    }))}
+                </Box>
+
+                {mySeat === null && myUid !== null && freeSeats.length === 0 && (
+                    <Text fontSize="xs" color="fg.muted" px="1">{t("game.room.spectatingFull")}</Text>
+                )}
+
+                <HStack gap="2" flexShrink={0} p="1" bg="brand.subtle" rounded="xl" borderWidth="1px" borderColor="border.subtle">
+                    <InlineOption label={t("game.room.privateGameShort")} groupLabel={t("game.room.privateGame")}
+                        checked={room.private} disabled={mySeat === null || disabled} onChange={onPrivacyChange} />
+                    {mySeat !== null && (
+                        <InlineOption label={t("game.room.ready")} groupLabel={t("game.room.ready")}
+                            checked={ready} disabled={disabled} onChange={onReady} />
+                    )}
+                    {mySeat !== null && (
+                        <Button flex="1" minW="0" h="36px" size="sm" colorPalette="brand" disabled={disabled || !canStart} onClick={onStart}>
+                            <FiPlay />{t("game.room.launch")}
+                        </Button>
+                    )}
+                </HStack>
+
+                {room.spectators.length > 0 && <Text fontSize="xs" color="fg.muted" px="1" truncate>{t("game.room.spectators")}: {room.spectators.map((u) => u.name).join(", ")}</Text>}
+                {inviteDialog}
+            </VStack>
+        )
+    }
+
     return (
-        <VStack gap={{ base: "1.5", md: "3" }} align="stretch" p={{ base: "1.5", md: "4" }} pt={{ base: "0", md: "1" }} flex="1" minH="0"
-            css={SL_GRID}>
+        /* PHONE vs EVERYTHING ELSE splits at `sm` (480 px), not `md`
+           (2026-10-12, owner): every phone in portrait is ≤ 430 px wide and
+           keeps the edge-to-edge sheets with the controls on the floor; a
+           foldable opened (690–744 px), a tablet or a desktop gets a column
+           of cards stacked FROM THE TOP — head, chairs, controls straight
+           under them — capped at 800 px and centred. Centring the chairs and
+           pinning the controls to the floor left 250 + 500 px of empty felt
+           between the three blocks on a 960×1440 tablet. */
+        <VStack gap={{ base: "1.5", sm: "3", md: "4" }} align="stretch" p={{ base: "1.5", sm: "4" }}
+            pt={{ base: "0", sm: "3", md: "2" }} flex="1" minH="0" w="full" maxW={{ sm: "800px" }} mx="auto">
             {/* No `pr="8"` any more: that gutter existed only to keep the
                 title clear of the absolutely-positioned chat toggle, and the
                 room text chat is gone for good (2026-09-20, app-store
@@ -143,38 +295,27 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                 borderWidth="1px"
                 borderColor="border.subtle"
                 rounded="2xl"
-                p={{ base: "2", md: "3" }}
+                p={{ base: "2", sm: "3", md: "4" }}
                 shadow="sm"
                 // On a phone this box is a SHEET hanging from the header
                 // (2026-10-08, owner): edge to edge, flush with the chrome
                 // above, only its bottom corners rounded. `mx` cancels the
                 // panel's inset; the content keeps its old distance from
                 // the screen edge through the wider `px`. md+ unchanged.
-                mx={{ base: "-1.5", md: "0" }}
-                px={{ base: "3.5", md: "3" }}
-                roundedTop={{ base: "0", md: "2xl" }}
-                borderTopWidth={{ base: "0", md: "1px" }}
-                css={{
-                    [SHORT_LANDSCAPE]: {
-                        ...slCell(1)[SHORT_LANDSCAPE],
-                        mx: "0",
-                        px: "3",
-                        py: "2",
-                        borderTopRadius: "2xl",
-                        borderTopWidth: "1px",
-                    },
-                }}
+                mx={{ base: "-1.5", sm: "0" }}
+                px={{ base: "3.5", sm: "3", md: "4" }}
+                roundedTop={{ base: "0", sm: "2xl" }}
+                borderTopWidth={{ base: "0", sm: "1px" }}
             >
                 <HStack justify="space-between" gap="3" align="start">
                     <Box minW="0">
-                        <Heading fontSize={{ base: "lg", md: "xl" }} lineHeight="short" overflowWrap="anywhere"
-                            css={{ [SHORT_LANDSCAPE]: { fontSize: "md" } }}>
+                        <Heading fontSize={{ base: "lg", md: "2xl" }} lineHeight="short" overflowWrap="anywhere">
                             {room.name}
                         </Heading>
                     </Box>
                     <HStack gap="1" flexShrink={0}>
-                        <IconButton size="sm" rounded="full" aria-label={t("game.settings.title")} onClick={onSettings} variant="subtle" colorPalette="brand"><FiSettings /></IconButton>
-                        <IconButton size="sm" rounded="full" aria-label={t("game.room.leaveAria")} onClick={onLeave} variant="ghost"><FiLogOut /></IconButton>
+                        <IconButton size={{ base: "sm", md: "md" }} rounded="full" aria-label={t("game.settings.title")} onClick={onSettings} variant="subtle" colorPalette="brand"><FiSettings /></IconButton>
+                        <IconButton size={{ base: "sm", md: "md" }} rounded="full" aria-label={t("game.room.leaveAria")} onClick={onLeave} variant="ghost"><FiLogOut /></IconButton>
                     </HStack>
                 </HStack>
                 {/* Compact chips, wrapping ROWS of compact chips (2026-09-20,
@@ -183,23 +324,23 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                     tiles plus a separate visibility row ate ~200px of a
                     phone screen for facts nobody needed to read as a table.
                     Chips wrap as needed within each group. */}
-                <Flex wrap="wrap" gap="1.5" mt="2" css={{ [SHORT_LANDSCAPE]: { mt: "1.5", gap: "1" } }}>
+                <Flex wrap="wrap" gap={{ base: "1.5", md: "2" }} mt={{ base: "2", md: "3" }}>
                     {ruleFacts.map((fact) => (
-                        <HStack key={fact.key} gap="1" flexShrink={0} h="26px" px="2"
-                            rounded="full" bg="bg.panel" borderWidth="1px" borderColor="border.subtle" css={SL_CHIP}>
-                            <Box color="brand.500" flexShrink={0} fontSize="xs" display="flex">{fact.icon}</Box>
-                            <Text fontSize="2xs" fontWeight="semibold" whiteSpace="nowrap">
+                        <HStack key={fact.key} gap={{ base: "1", md: "1.5" }} flexShrink={0} h={{ base: "26px", sm: "28px", md: "32px" }} px={{ base: "2", md: "3" }}
+                            rounded="full" bg="bg.panel" borderWidth="1px" borderColor="border.subtle">
+                            <Box color="brand.500" flexShrink={0} fontSize={{ base: "xs", md: "sm" }} display="flex">{fact.icon}</Box>
+                            <Text fontSize={{ base: "2xs", sm: "xs", md: "sm" }} fontWeight="semibold" whiteSpace="nowrap">
                                 {fact.label}
                             </Text>
                         </HStack>
                     ))}
                 </Flex>
-                <Flex wrap="wrap" gap="1.5" mt="1.5" css={{ [SHORT_LANDSCAPE]: { mt: "1", gap: "1" } }}>
+                <Flex wrap="wrap" gap={{ base: "1.5", md: "2" }} mt={{ base: "1.5", md: "2" }}>
                     {viewingFacts.map((fact) => (
-                        <HStack key={fact.key} gap="1" flexShrink={0} h="26px" px="2"
-                            rounded="full" bg="bg.panel" borderWidth="1px" borderColor="border.subtle" css={SL_CHIP}>
-                            <Box color="brand.500" flexShrink={0} fontSize="xs" display="flex">{fact.icon}</Box>
-                            <Text fontSize="2xs" fontWeight="semibold" whiteSpace="nowrap">
+                        <HStack key={fact.key} gap={{ base: "1", md: "1.5" }} flexShrink={0} h={{ base: "26px", sm: "28px", md: "32px" }} px={{ base: "2", md: "3" }}
+                            rounded="full" bg="bg.panel" borderWidth="1px" borderColor="border.subtle">
+                            <Box color="brand.500" flexShrink={0} fontSize={{ base: "xs", md: "sm" }} display="flex">{fact.icon}</Box>
+                            <Text fontSize={{ base: "2xs", sm: "xs", md: "sm" }} fontWeight="semibold" whiteSpace="nowrap">
                                 {fact.label}
                             </Text>
                         </HStack>
@@ -208,17 +349,21 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                 {/* Visibility on its own row (2026-09-20, user request): it is
                     the one chip that is an ACTION when private (copy the
                     code), and in the rules' flow it read as one more rule. */}
-                <Flex mt="1.5" css={{ [SHORT_LANDSCAPE]: { mt: "1" } }}>
+                <Flex mt={{ base: "1.5", md: "2" }} gap={{ base: "1.5", md: "2" }} align="center" wrap="wrap">
                     {room.private ? (
-                        <Button size="xs" h="26px" minH="0" px="2" rounded="full" variant="subtle" colorPalette="brand"
-                            fontFamily="mono" fontVariantNumeric="tabular-nums" flexShrink={0} onClick={copyCode} css={SL_CHIP}>
+                        <Button size={{ base: "xs", md: "sm" }} h={{ base: "26px", sm: "28px", md: "32px" }} minH="0" px={{ base: "2", md: "3" }} rounded="full" variant="subtle" colorPalette="brand"
+                            fontFamily="mono" fontVariantNumeric="tabular-nums" flexShrink={0} onClick={copyCode}>
                             <FiCopy /> {t("game.room.codeLabel", { code: room.code })}
                         </Button>
                     ) : (
-                        <Badge h="26px" display="inline-flex" alignItems="center" gap="1" rounded="full" px="2" flexShrink={0} variant="subtle" colorPalette="gray" css={SL_CHIP}>
+                        <Badge h={{ base: "26px", sm: "28px", md: "32px" }} fontSize={{ base: "xs", md: "sm" }} display="inline-flex" alignItems="center" gap="1" rounded="full" px={{ base: "2", md: "3" }} flexShrink={0} variant="subtle" colorPalette="gray">
                             <FiGlobe /> {t("game.room.public")}
                         </Badge>
                     )}
+                    <Button size={{ base: "xs", md: "sm" }} h={{ base: "26px", sm: "28px", md: "32px" }} minH="0" px={{ base: "2.5", md: "3" }} rounded="full"
+                        colorPalette="brand" variant={tableFull ? "outline" : "solid"} flexShrink={0} onClick={() => setInviteOpen(true)}>
+                        <FiUserPlus /> {t("game.invite.button")}
+                    </Button>
                 </Flex>
             </Box>
 
@@ -226,8 +371,7 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                 are. This banner once appeared for every seatless member — at a
                 table with three empty chairs and no way to take one. */}
             {mySeat === null && myUid !== null && freeSeats.length === 0 && (
-                <Box p="2.5" rounded="lg" bg="bg.subtle" borderWidth="1px" borderColor="border.subtle"
-                    css={{ [SHORT_LANDSCAPE]: { ...slCell(2)[SHORT_LANDSCAPE], p: "1.5" } }}>
+                <Box p="2.5" rounded="lg" bg="bg.subtle" borderWidth="1px" borderColor="border.subtle">
                     <Text fontSize="sm" color="fg.muted">{t("game.room.spectatingFull")}</Text>
                 </Box>
             )}
@@ -236,10 +380,10 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                 controls pinned to the floor, the seats sat hard against the
                 chips and the whole empty half of the screen was between them
                 and the buttons. `my="auto"` splits that space above and below,
-                which puts the four chairs where the eye lands. */}
-            <Stack my="auto" gap={{ base: "2", md: "3" }}
-                // Right column, all rows; `my="auto"` still centres it there.
-                css={{ [SHORT_LANDSCAPE]: { gridColumn: "2", gridRow: "1 / 5", gap: "2" } }}>
+                which puts the four chairs where the eye lands. PHONES ONLY
+                since 2026-10-12 (owner): from `sm` up the column stacks from
+                the top — see the root above. */}
+            <Stack my={{ base: "auto", sm: "0" }} gap={{ base: "2", md: "3" }}>
                 {teams.map((seats, index) => (
                     /* No card, no heading: the pair is grouped by a thin
                        team-coloured rail on each chair (2026-09-20, user
@@ -249,7 +393,7 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                        phone. The gap between the two team stacks is wider
                        than the gap within one, so the grouping still reads
                        at a glance. */
-                    <VStack key={index} align="stretch" gap={{ base: "1", md: "1.5" }} css={{ [SHORT_LANDSCAPE]: { gap: "1" } }}
+                    <VStack key={index} align="stretch" gap={{ base: "1", md: "1.5" }}
                         role="group" aria-label={t("game.room.pairAria", { n: index + 1 })}>
                         {seats.map((seat) => {
                             const occupant = room.seats[seat].occupant
@@ -265,10 +409,9 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                                 <HStack key={seat} justify="space-between" align="center" gap={{ base: "2", md: "3" }} p={{ base: "2", md: "2.5" }}
                                     pe={{ base: "2.5", md: "3" }}
                                     rounded="xl" bg="bg.subtle" minH={{ base: "64px", md: "76px" }}
-                                    borderInlineStartWidth="4px" borderInlineStartColor={index === 0 ? TEAM.us : TEAM.them}
-                                    css={{ [SHORT_LANDSCAPE]: { minH: "48px", p: "1.5", pe: "2", gap: "2" } }}>
+                                    borderInlineStartWidth="4px" borderInlineStartColor={index === 0 ? TEAM.us : TEAM.them}>
                                     <HStack gap={{ base: "2", md: "3" }} minW="0">
-                                        <PlayerAvatar size={shortLandscape ? "sm" : "md"} empty={!occupant} emptyIcon={<CardsIcon size={shortLandscape ? 16 : 20} />} name={occupant?.kind === "PLAYER" ? occupant.user.name : occupant?.name}
+                                        <PlayerAvatar size="md" empty={!occupant} emptyIcon={<CardsIcon size={20} />} name={occupant?.kind === "PLAYER" ? occupant.user.name : occupant?.name}
                                             avatarUrl={occupant?.kind === "PLAYER" ? occupant.user.avatarUrl : undefined}
                                             avatarPreset={occupant?.kind === "PLAYER"
                                                 ? occupant.user.avatarPreset
@@ -276,8 +419,7 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                                                     ? occupant.avatarPreset ?? botAvatarPreset(occupant.name)
                                                     : undefined} />
                                         <VStack flex="1" align="start" gap="0" minW="0">
-                                            <Text fontSize={{ base: "sm", md: "md" }} fontWeight="semibold" lineClamp={1}
-                                                css={{ [SHORT_LANDSCAPE]: { fontSize: "sm", lineHeight: "short" } }}>
+                                            <Text fontSize={{ base: "sm", md: "md" }} fontWeight="semibold" lineClamp={1}>
                                                 {occupant?.kind === "PLAYER" ? occupant.user.name : occupant?.name ?? t("game.room.waitingSeat")}
                                             </Text>
                                             {/* Bots already say "Bot" in their name (e.g. "Bot Mate") — a
@@ -289,12 +431,15 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                                         </VStack>
                                     </HStack>
                                     {occupant?.kind === "PLAYER" && (occupant.user.gameStats || occupant.user.karma != null) && (
-                                        <Stack direction={shortLandscape ? "row" : "column"} ms="auto" flexShrink={0} gap="1" align="center">
+                                        <VStack ms="auto" flexShrink={0} gap="1" align="center">
                                             {occupant.user.gameStats && <SeatStatPill stats={occupant.user.gameStats} />}
                                             <SeatKarmaPill karma={occupant.user.karma} reliability={occupant.user.reliability} />
-                                        </Stack>
+                                        </VStack>
                                     )}
                                     <HStack justify="end" gap="2">
+                                        {occupant?.kind === "PLAYER" && myUid !== null && occupant.user.uid !== myUid && (
+                                            <PlayerModerationMenu size="sm" uid={occupant.user.uid} name={occupant.user.name} />
+                                        )}
                                         {!occupant && mySeat === null && onSit && (
                                             <Button size="sm" colorPalette="brand" disabled={disabled} onClick={() => onSit(seat)}>
                                                 {t("game.room.sitHere")}
@@ -321,28 +466,14 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                 edge, paying the home-indicator inset itself, only its top
                 corners rounded. `mb="-1.5"` cancels the panel's own bottom
                 inset. md+ unchanged. */}
-            <VStack mt="auto" align="stretch" gap={{ base: "1", md: "1.5" }} p={{ base: "1.5", md: "2.5" }}
-                px={{ base: "3", md: "2.5" }}
-                pb={{ base: "calc(10px + var(--safe-bottom))", md: "2.5" }}
-                mx={{ base: "-1.5", md: "0" }}
-                mb={{ base: "-1.5", md: "2" }}
+            <VStack mt={{ base: "auto", sm: "0" }} align="stretch" gap={{ base: "1", sm: "1.5", md: "2" }} p={{ base: "1.5", sm: "2.5", md: "3" }}
+                px={{ base: "3", sm: "2.5", md: "3" }}
+                pb={{ base: "calc(10px + var(--safe-bottom))", sm: "2.5", md: "3" }}
+                mx={{ base: "-1.5", sm: "0" }}
+                mb={{ base: "-1.5", sm: "2" }}
                 bg="brand.subtle" rounded="2xl" borderWidth="1px" borderColor="border.subtle"
-                roundedBottom={{ base: "0", md: "2xl" }}
-                borderBottomWidth={{ base: "0", md: "1px" }}
-                // Left column, under the card, on the floor of it.
-                css={{
-                    [SHORT_LANDSCAPE]: {
-                        ...slCell(3)[SHORT_LANDSCAPE],
-                        alignSelf: "end",
-                        mx: "0",
-                        mb: "0",
-                        mt: "0",
-                        p: "1.5",
-                        pb: "calc(6px + var(--safe-bottom))",
-                        borderBottomRadius: "2xl",
-                        borderBottomWidth: "1px",
-                    },
-                }}>
+                roundedBottom={{ base: "0", sm: "2xl" }}
+                borderBottomWidth={{ base: "0", sm: "1px" }}>
                 {/* Side by side on every width now (2026-09-20, user
                     request): the two toggles stacked burned a whole row on a
                     phone for a decision each answers in one word.
@@ -351,17 +482,16 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                     still fits. */}
                 <Stack direction="row" gap="2" align="stretch">
                     <Box flex="1" minW="0">
-                        <GameOption compact label={t("game.room.privateGame")} shortLabel={t("game.room.privateGameShort")}
+                        <GameOption compact={compactOptions} label={t("game.room.privateGame")} shortLabel={t("game.room.privateGameShort")}
                             checked={room.private} disabled={mySeat === null || disabled} onChange={onPrivacyChange} />
                     </Box>
                     {mySeat !== null && (
                         <Box flex="1" minW="0">
-                            <GameOption compact label={t("game.room.ready")} checked={ready} disabled={disabled} onChange={onReady} />
+                            <GameOption compact={compactOptions} label={t("game.room.ready")} checked={ready} disabled={disabled} onChange={onReady} />
                         </Box>
                     )}
                 </Stack>
-                {mySeat !== null && <Button size="md" colorPalette="brand" disabled={disabled || !canStart} onClick={onStart}
-                    css={{ [SHORT_LANDSCAPE]: { h: "36px" } }}><FiPlay />{t("game.room.launch")}</Button>}
+                {mySeat !== null && <Button size={{ base: "md", md: "lg" }} colorPalette="brand" disabled={disabled || !canStart} onClick={onStart}><FiPlay />{t("game.room.launch")}</Button>}
                 {/* NO HINT UNDER THE BUTTON (2026-09-09, user request).
                     "Za početak popuni sva četiri mjesta" and "Čeka se da svi
                     budu spremni" both went: the four chairs are drawn right
@@ -370,7 +500,8 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                     start button is disabled either way. A sentence restating a
                     picture is a sentence nobody reads twice. */}
             </VStack>
-            {room.spectators.length > 0 && <Text fontSize="xs" color="fg.muted" css={slCell(4)}>{t("game.room.spectators")}: {room.spectators.map((u) => u.name).join(", ")}</Text>}
+            {room.spectators.length > 0 && <Text fontSize={{ base: "xs", md: "sm" }} color="fg.muted">{t("game.room.spectators")}: {room.spectators.map((u) => u.name).join(", ")}</Text>}
+            {inviteDialog}
         </VStack>
     )
 }

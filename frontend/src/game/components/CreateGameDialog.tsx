@@ -5,6 +5,7 @@ import { GAME_END_RULES, TRICK_REVIEWS, WIN_RATE_REQUIREMENTS } from "@bela/prot
 import type { ClientMessage, GameEndRule, TargetScore, TrickReview, WinRateRequirement } from "@bela/protocol"
 import { useTranslation } from "../../i18n"
 import GameOption from "./GameOption"
+import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
 
 export type CreateGameOptions = Omit<Extract<ClientMessage, { t: "room.create" }>, "t">
 const TARGETS: readonly TargetScore[] = [163, 501, 701, 1001]
@@ -34,8 +35,10 @@ export default function CreateGameDialog({ open, onOpenChange, onCreate, busy = 
     const effectiveNoDeclarations = quickGame || noDeclarations
     const effectiveAllowBela = quickGame || !noDeclarations || allowBela
     /* Phones get a bottom sheet (2026-10-08, owner, modelled on bela.fun): the
-       create button lands under the thumb instead of mid-screen. */
-    const sheet = useBreakpointValue({ base: true, md: false }) ?? false
+       create button lands under the thumb instead of mid-screen. Phones only
+       — below `sm` (2026-10-12, owner): an opened foldable (690–744 px) or a
+       small tablet in portrait got a 700 px wide sheet glued to the floor. */
+    const sheet = useBreakpointValue({ base: true, sm: false }) ?? false
 
     return (
         <Dialog.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement={sheet ? "bottom" : "center"} scrollBehavior="inside">
@@ -45,7 +48,9 @@ export default function CreateGameDialog({ open, onOpenChange, onCreate, busy = 
                     <Dialog.Content maxW={sheet ? "100%" : "480px"} w={sheet ? "100%" : undefined}
                         mb={sheet ? "0" : undefined} rounded={sheet ? undefined : "2xl"}
                         roundedTop={sheet ? "2xl" : undefined} roundedBottom={sheet ? "0" : undefined}
-                        pb={sheet ? "var(--safe-bottom, 0px)" : undefined}>
+                        pb={sheet ? "var(--safe-bottom, 0px)" : undefined}
+                        maxH={sheet ? "calc(100dvh - 3rem)" : undefined}
+                        css={DIALOG_SHORT_LANDSCAPE}>
                         <Dialog.Header pb="2" justifyContent="center">
                             <Dialog.Title fontSize="xl" fontFamily="heading" textAlign="center" w="100%">
                                 {t("game.lobby.newGame")}

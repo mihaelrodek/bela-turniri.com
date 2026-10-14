@@ -1,4 +1,4 @@
-# Bela online — dizajn v2 (referenca: bela.fun)
+# Belot Games — dizajn v2 (referenca: bela.fun)
 
 Analiza bela.fun (odigrana partija 1 čovjek + 3 bota, 2026-09-07) i **naš cilj**.
 Ovaj dokument je ugovor za UI; `README.md` ostaje ugovor za pravila/protokol.
@@ -353,8 +353,8 @@ nigdje ne piše „terca” ni „četiri dečka”, karte *jesu* zvanje, a broj
 njegova vrijednost.
 - **Na filcu** (`DeclarationsOnTable.tsx`, slot `Table.declarations`): karte
   zvanja svakog sjedala para koji boduje leže uz njegov avatar — gore red
-  ispod suigrača, bočno okomita lepeza (da se dvije četvorke ne sudare na
-  360 px), dolje uz rub. Uz svaku grupu, na kraju okrenutom prema sredini
+  ispod suigrača, bočno redovi uz unutarnji rub sjedala (do 2026-10-13
+  okomita lepeza, vidi „Raspored” niže), dolje uz rub. Uz svaku grupu, na kraju okrenutom prema sredini
   stola i okomito centrirana, **mala pločica s bodovima** („+20”, „+150”):
   mono, bold, boja para (`TEAM`), na `bg.panel` s tankim rubom. Ulazi
   fade-om kad sjedne zadnja karta grupe i odlazi s kartama.
@@ -374,11 +374,56 @@ njegova vrijednost.
   skaliran oko svoje sredine iz pravokutnika ruke u pravokutnik mjesta),
   stoje tamo cijeli prozor, pa se vrate običnim letom (`CARD_RETURN_MS`
   320) — sve moje karte odjednom, bez razmaka po karti (2026-10-12).
-  Mjesta u ruci ostaju prazna dok su karte vani;
+  Mjesta u ruci dok su karte vani pokazuju **obrub praznog mjesta** (isti
+  kao kad se karta odigra; 2026-10-13, vlasnik — prije su bila prazna), pa
+  ruka drži oblik, i u lepezi;
   `playResumed` ne pušta potez (ni oznake poteza) dok zadnja karta nije
   sletjela i vratila se; sloj se skida `DECL_EXIT_MS` (360 ms) nakon
   zatvaranja prozora. Uz „Smanji animacije” karte i pločice se samo
   pojave/nestanu.
+- **Bez treptanja** (2026-10-13, prijava vlasnika s iPhonea: treperi i kad
+  karte idu na stol i kad se vraćaju). Uzroci i lijekovi:
+  (1) tuđe karte su se bacale iz `useEffect`, tj. NAKON prvog iscrtavanja —
+  jedan kadar su sve ležale gotove na svom mjestu, pa skočile do avatara i
+  tek onda poletjele; sad sve WAAPI animacije sloja kreću iz
+  `useLayoutEffect`, prvi kadar je već prvi keyframe. (2) Moja karta se
+  skrivala u ruci u istom commitu u kojem se montirao klon, a klon je novi
+  `<img decoding="async">` — WebKit ga zna prikazati kadar prazan čak i kad
+  je slika u memoriji, pa karte jedan kadar nije bilo nigdje; isto pri
+  slijetanju (klon nestaje u commitu koji pokazuje odredište). Sad se
+  predaja **preklapa**: klon se parkira iznad izvora koji ostaje vidljiv,
+  čeka `img.decode()` (najviše 150 ms) i jedan kadar, pa tek kad krene
+  `onStart` skriva izvor; na slijetanju `onLand` pokaže odredište ispod klona
+  koji drži zadnji keyframe (`fill: both`), a klon se skida dva kadra
+  kasnije (`onDone`). Vidljivost je **po karti** (`hiddenHandCards` /
+  `hiddenFeltCards`, napredak leta označen nogom `out`/`back`). (3) Slika
+  koja je već dekodirana kad se karta montira crta se s `decoding="sync"`
+  (`useDecodedImage`), pa nijedna nova karta (klon, karte na stolu, štih)
+  ne iskače prazna. (4) Sloj se skidao fiksnih 360 ms nakon kraja prozora,
+  a povratak traje 320 ms + start — na sporom telefonu klon je otkinut tik
+  pred slijetanje; sad sloj čeka da su moje karte doma (`DECL_EXIT_MS` =
+  220 + 40 vrijedi samo kad mojih karata nema). Letovi imaju zakucane
+  pravokutnike i nogu, pa ih novi identitet `tableReveal` (početak odlaska)
+  ne može ponovno pokrenuti.
+- **Raspored** (2026-10-13, vlasnik: bočni stupci pokazivali su samo ~26 px
+  svake karte i ležali preko avatara i imena). Sve karte leže u **redovima**,
+  jedan red po zvanju — i bočno: redovi naslagani, centrirani na visini
+  sjedala, odmah uz unutarnji rub bloka sjedala (portretna formula
+  `50% − --seat-x` nije znala za `--seat-gutter` stezanje pa je na 390 px
+  stupac stajao 36 px u sjedalu; gornji red je počinjao 8 px u bloku
+  partnera). Svaka karta osim zadnje pokazuje 26 od 56 px (**46 %**, cijeli
+  kut s rangom i bojom). Pločica bočnog reda visi s unutarnjeg kraja reda
+  (preklapa zadnju kartu 10 px); dva zvanja istog sjedala su dvije grupe sa
+  svojim pločicama. Svaki blok se **prilagodi filcu** u layout effectu
+  (`--decl-fit`, nikad iznad `--decl-k` 0,86 / 1 / 0,72, ni ispod 0,5):
+  bočni red smije do središnje crte (ili do drugog sjedala kad druga strana
+  nema karata), visina ostaje između partnerova sjedala i dna filca, gornji/
+  donji red unutar širine. Kad karte imaju **obje** strane i to daje veće
+  karte, redovi se **smaknu** (`--decl-shift`): lijevi iznad središnje crte,
+  desni ispod, svaki slobodan preko cijele širine — na 390 px jedna terca po
+  strani je 0,64 centrirano, 0,86 smaknuto. Landscape (`landscapeDeclSlot`,
+  `scale` 0,78) dobiva isti fit i pomak; sjedala na `Table` nose
+  `data-table-seat` da fit nađe dno partnerova bloka.
 - **Dolje ništa.** Za vrijeme prozora (i dok se moje karte vraćaju) traka
   ispod ruke je prazna — ni reakcije ni obavijest; reakcije se vrate s
   potezom. (Prvi prolaz je ondje imao `DeclarationsNotice` s imenima
@@ -655,11 +700,42 @@ preko karata):
 Primjeri (ruka / štih): PWA 393 × 852 → 57/67 px, 393 × 850 u devtoolsu →
 61/67, Safari kartica → 53/53, Pro Max PWA → 66/72.
 
-Od 48em naviše ništa od ovoga ne vrijedi (ruka je jedan red fiksne veličine,
-oba faktora 1; položeni telefon zadržava 0.66 za štih). `TIGHT` blok u
+Od 48em naviše ruka je jedan red, a faktori su 1 osim na niskim širokim
+ekranima (vidi niže, 2026-10-12); položeni telefon zadržava 0.66 za štih. `TIGHT` blok u
 geometriji i `PILE_SCALE` u `TrickArea` su uklonjeni — bili su pogađanje
 onoga što hook sad mjeri. Traka reakcija ostaje 34 px na telefonu.
 Preglednik bez CSS `zoom` (Firefox < 126) jednostavno zadržava `sm` ruku.
+
+**Preklopni telefoni i tableti (2026-10-12, vlasnik: „skršeno”).** Isti
+budžet sad pokriva i ekrane koji nisu telefon:
+
+- **ispod 48em, širi od telefona** (otklopljeni Z Fold 690–744 × 840–860,
+  iPad mini uspravno 744 × 1133): strop štiha raste sa širinom — 1 do 480 px
+  (svaki telefon ostaje kakav je bio), linearno do **1,6** na 720 px — a strop
+  ruke prati ga omjerom `HAND_VS_PILE` (do ~1,9). Fold 690 × 840 → ruka 65 /
+  štih 76 px, iPad mini → 106 / 115 px (bilo 66 / 72 u trećini visine).
+  Kutija sobe ispod 48em više nema `maxW` 720 (na 744–767 px stajala je uz
+  lijevi rub s rupom zdesna);
+- **red filca se MJERI** (`feltRef` na redu u kojem je `Table`): štih nikad
+  ne prelazi `(red − 4 − 116) / 214` (gledatelj 206), a višak visine iznad
+  `LIFT_KEEP` (96 px) dijeli se pola-pola iznad i ispod prstena
+  (`--felt-lift`, gornji padding reda). Običan telefon nema toliki višak pa se
+  ne pomiče; Fold vanjski ekran 344 × 882 i uspravni tableti (stol staje na
+  580 px) više nemaju jednu rupu između štiha i pilule;
+- **od 48em** (`computeWideScale`): Fold položeno 840 × 690 i tablet 1133 ×
+  744 imaju samo 270–330 px filca, a `ml` križ (± 118 px oko centra na 60 %)
+  ulazio je u partnera i pod pilulu. Štih se sad računa iz izmjerenog reda —
+  `(red − 108) / 236`, najviše 1 — razmaci sjedala od 48em množe se s
+  `--pile-k`, a centar je `clamp(partner + 4 + pola hrpe, 60 %, dno − pola
+  hrpe)`. Jednoredna ruka dobiva `zoom` `--hand-k` (min 0,8) kad je stupac
+  prenizak za nju i štih iste širine (procjena fiksnih redova 210 px), avatar
+  ostaje uz njezin stvarni rub. Na desktopu (1440 × 900) i 1180 × 820 svi su
+  faktori 1 i clamp ne radi ništa — isto kao prije. Fold 840 × 690 → ruka 60 /
+  štih 65 px, 1133 × 744 → 71 / 77 px;
+- klasa `fold-game-board` (polovica preklopa u `platform/foldable.css`) više
+  nije na sobi u fazi čekanja — gurala je lobby pola izvan ekrana na Fold 6 —
+  a ispod 48em stol se na polovici pomiče samo 8 px (kutija tamo počinje
+  na x = 0, nije centrirana).
 
 **Miješanje se čuje na svakom dijeljenju.** `gameStart` je dosad išao samo na
 `DEALT` s `dealNo === 1`, a upravo taj je bio progutan: kursor za zvukove
@@ -1075,7 +1151,7 @@ Jedna aplikacija, dva brenda. Sve što je vezano uz izgled brenda stoji na
 Trenutne datoteke u `public/games/` su kopije logotipa turnira kao rezervno
 rješenje dok se ne dostavi novi.
 
-Naziv brenda domena igre je **Bela Online** (odluka vlasnika 2026-09-21); isti naziv nosi i mobilna aplikacija (`appName`).
+Naziv brenda domena igre je **Belot Games** (odluka vlasnika 2026-10-12; prije toga **Bela Online**, 2026-09-21); isti naziv nosi i mobilna aplikacija (`appName`). Domene `bela.games` / `belot.games` ostaju.
 
 ### Tri blage animacije u lobbyju i na ulazu (2026-09-21)
 

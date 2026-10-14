@@ -40,7 +40,7 @@ export const game: GameDict = {
     "declaring.status": "Checking declarations…",
     "declaring.timeLeft": "{seconds} s left",
 
-    "lobby.heroLabel": "Bela Online",
+    "lobby.heroLabel": "Belot Games",
     "lobby.heroTitle": "Your table. Your crew.",
     "lobby.heroDescription": "Find an open table or gather your crew for a new game of Bela.",
     "room.visibility": "Game visibility",
@@ -542,6 +542,20 @@ export const game: GameDict = {
 
     /* ─── One game at a time (game/README.md §3.2) ───────────────────────── */
     "error.ALREADY_IN_GAME": "You already have a seat in another game. Return to the table or leave it.",
+    "error.BLOCKED": "You can't join this room.",
+    "error.ALREADY_REPORTED": "You have already reported this player.",
+    "moderation.menuAria": "Options for {name}",
+    "moderation.report": "Report player",
+    "moderation.block": "Block",
+    "moderation.unblock": "Unblock",
+    "moderation.blockTitle": "Block {name}?",
+    "moderation.blockBody": "You won't see their reactions or profile photo, their rooms will be hidden from you and you won't be seated at the same table. This game continues as normal. You can remove the block in the game settings.",
+    "moderation.blocked": "{name} has been blocked",
+    "moderation.unblocked": "Block removed",
+    "moderation.failed": "That didn't work",
+    "moderation.blockedHeading": "Blocked players",
+    "moderation.blockedEmpty": "You haven't blocked anyone.",
+    "moderation.blockedHint": "Their reactions and photos are hidden and you won't share a table.",
     "lobby.blockedByActive": "You already have a game in progress. Return to the table or wait for the countdown to end.",
     "lobby.blockedRoom": "You can't join — you already have an active game.",
 
@@ -552,10 +566,10 @@ export const game: GameDict = {
        no date — we don't know when the switch flips.
        ADDED AT THE END — don't move or delete the keys above. */
     "comingSoon.metaTitle": "Play Bela — coming soon — bela-turniri.com",
-    "comingSoon.metaDescription": "Bela Online is in the works. Tournaments, the calendar, the map and the score pad work as usual.",
-    "comingSoon.label": "Bela Online",
+    "comingSoon.metaDescription": "Belot Games is in the works. Tournaments, the calendar, the map and the score pad work as usual.",
+    "comingSoon.label": "Belot Games",
     "comingSoon.title": "Play Bela — coming soon",
-    "comingSoon.description": "We're still working on Bela Online. Until it's ready, everything else works as usual — tournaments, the calendar, the map and the score pad.",
+    "comingSoon.description": "We're still working on Belot Games. Until it's ready, everything else works as usual — tournaments, the calendar, the map and the score pad.",
     "comingSoon.backToTournaments": "Go to tournaments",
     "comingSoon.openBlok": "Open the score pad",
 
@@ -598,7 +612,7 @@ export const game: GameDict = {
 
     /* ─── Banner pointing at bela.games (2026-09-23) ───────────────────────
        ADDED AT THE END — don't move or delete the keys above. */
-    "gamesSite.title": "Bela Online has its own site",
+    "gamesSite.title": "Belot Games has its own site",
     "gamesSite.titleShort": "Play online at bela.games",
     "gamesSite.subtitle":
         "Play Bela online with friends or bots at bela.games — no account needed, in the browser and on your phone.",
@@ -814,4 +828,22 @@ export const game: GameDict = {
     "learn.score.ex.declaration": "A declaration is added to the cards: {us} is more than {them}, you made it.",
     "learn.score.ex.stiglja": "A capot is all eight tricks: the cards bring {deal}, the capot adds {bonus}. {total} is written down.",
     "learn.score.task.written": "How much is written down for a capot?",
+
+    /* Pozivnice, prazna stanja predvorja (2026-10-12). */
+    "invite.button": "Invite friends",
+    "invite.title": "Invite friends",
+    "invite.description": "Send the link — your friend goes straight into this room.",
+    "invite.descriptionPrivate": "Send the link — the code is already in it, so your friend goes straight in.",
+    "invite.message": "Come play Bela! Take a seat at “{room}” on {brand}:",
+    "invite.messageWithCode": "Come play Bela! Take a seat at “{room}” on {brand} (code {code}):",
+    "invite.share": "Share…",
+    "invite.copyLink": "Copy link",
+    "invite.copied": "Link copied",
+    "invite.copyFailed": "Copy failed — here's the link",
+    "lobby.learn": "Learn to play",
+    "lobby.serverDown.title": "The game server isn't responding",
+    "lobby.serverDown.description": "Check your internet connection — we keep reconnecting on our own. Meanwhile the lessons and the practice game work without it.",
+    "lobby.empty.filteredTitle": "No rooms match your filters",
+    "lobby.empty.filteredDescription": "Clear the filters or the search to see every open room.",
+    "lobby.empty.clearFilters": "Clear filters",
 }

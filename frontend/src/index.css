@@ -114,6 +114,17 @@
 :root {
     --nav-h: 48px;
     --nav-pin: 48px;
+    /* MobileTabBar's body height while it is drawn (navChrome.ts
+       MOBILE_TABBAR_H). 0 from 600 px — `NAV_TOP_QUERY`, where the header
+       carries the navigation (2026-10-12, owner) — and on a phone held
+       sideways. Read through MOBILE_TABBAR_CLEARANCE, never directly. */
+    --tabbar-h: 64px;
+}
+
+@media screen and (min-width: 37.5rem) {
+    :root {
+        --tabbar-h: 0px;
+    }
 }
 
 @media screen and (min-width: 48rem) {
@@ -127,5 +138,6 @@
     :root {
         --nav-h: 40px;
         --nav-pin: 0px;
+        --tabbar-h: 0px;
     }
 }

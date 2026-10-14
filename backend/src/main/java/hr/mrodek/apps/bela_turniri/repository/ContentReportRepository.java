@@ -1,5 +1,6 @@
 package hr.mrodek.apps.bela_turniri.repository;
 
+import hr.mrodek.apps.bela_turniri.enums.ReportTargetType;
 import hr.mrodek.apps.bela_turniri.model.ContentReport;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -56,5 +57,16 @@ public class ContentReportRepository implements AppRepository<ContentReport, Lon
     public long countByReporterSince(String reporterUid, OffsetDateTime since) {
         if (reporterUid == null || reporterUid.isBlank()) return 0;
         return count("reporterUid = ?1 and createdAt >= ?2", reporterUid, since);
+    }
+
+    /**
+     * True when this reporter already has an OPEN report on exactly this
+     * target — the "one open report per reporter / target / type" guard
+     * (2026-10-12). Rides {@code idx_content_reports_reporter_target}.
+     */
+    public boolean existsOpen(String reporterUid, ReportTargetType type, String targetId) {
+        if (reporterUid == null || type == null || targetId == null) return false;
+        return count("reporterUid = ?1 and targetType = ?2 and targetId = ?3 and resolvedAt is null",
+                reporterUid, type, targetId) > 0;
     }
 }

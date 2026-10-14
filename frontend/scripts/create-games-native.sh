@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # create-games-native.sh — build the ios-games/ and android-games/ native
-# projects for the SECOND app (games.bela.app, "Bela Online", bela.games).
+# projects for the SECOND app (games.bela.app, "Belot Games", bela.games).
 #
 # ─────────────────────────────────────────────────────────────────────────────
 # Why a copy and not `cap add`
@@ -24,7 +24,7 @@
 #            AppBridgeViewController.swift,
 #            BelaLiveActivityPlugin.swift + BelaActivityAttributes.swift,
 #            GuestKeychainPlugin.swift, Assets.xcassets (icon + splash),
-#            {hr,sl,en}.lproj/InfoPlist.strings (the translated permission
+#            {hr,sl,en,sr-Latn}.lproj/InfoPlist.strings (the translated permission
 #            prompts, and their PBXVariantGroup in the pbxproj),
 #            debug.xcconfig, and the whole BelaActivity/ widget-extension
 #            target (Live Activity + Dynamic Island).
@@ -40,7 +40,7 @@
 #            MainActivity.java (registerPlugin Foldable + BelaLiveActivity),
 #            FoldablePlugin, BelaLiveActivityPlugin, LiveGameState,
 #            LiveGameNotification, BelaMessagingService, res/ (icons, splash,
-#            values-sl/values-en, shortcuts.xml, widget layouts).
+#            values-sl/values-en/values-b+sr+Latn, shortcuts.xml, widget layouts).
 #
 # So: copy, then patch identity. Everything generated (builds, Pods, Gradle
 # caches, the synced web assets, the Cordova shims, Xcode user state) is left
@@ -68,7 +68,7 @@ NEW_ID="games.bela.app"
 OLD_DIR="com/belaturniri/app"
 NEW_DIR="games/bela/app"
 OLD_NAME="Bela Turniri"
-NEW_NAME="Bela Online"
+NEW_NAME="Belot Games"
 OLD_HOST="bela-turniri.com"
 # The games product is served on TWO equal apex domains (src/site.ts
 # GAMES_DOMAINS). Neither redirects to the other, so the ONE app has to claim
@@ -305,9 +305,9 @@ PY
 
     # …and the same two strings in every translation. Rewritten BY KEY, not by
     # matching the old sentence, so rewording the full app's copy can never
-    # leave a poster sentence behind in the games app. hr/sl/en is the whole
+    # leave a poster sentence behind in the games app. hr/sl/en/sr-Latn is the whole
     # set (knownRegions in the pbxproj); a new .lproj must be added here too.
-    for lang in hr sl en; do
+    for lang in hr sl en sr-Latn; do
         GAMES_LANG="$lang" python3 - "ios-games/App/App/$lang.lproj/InfoPlist.strings" <<'PY'
 import os, re, sys
 path, lang = sys.argv[1], os.environ["GAMES_LANG"]
@@ -318,6 +318,8 @@ games = {
            "Uporablja se za izbiro profilne slike iz galerije."),
     "en": ("Used to take your profile picture.",
            "Used to choose your profile picture from your photo library."),
+    "sr-Latn": ("Koristi se za snimanje profilne slike.",
+                "Koristi se za izbor profilne slike iz galerije."),
 }[lang]
 if not os.path.exists(path):
     sys.stderr.write(f"  ! {path} missing — the translated prompts did not carry over\n")

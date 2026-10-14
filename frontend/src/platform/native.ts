@@ -82,3 +82,14 @@ export async function nativeHaptics() {
 export async function nativeKeepAwake() {
     return (await import("@capacitor-community/keep-awake")).KeepAwake
 }
+
+/**
+ * The OS's own "rate this app" sheet (2026-10-12) — SKStoreReviewController
+ * on iOS, the Play In-App Review API on Android. Driven only by
+ * `game/util/appReview.ts`, which decides when asking is reasonable; the OS
+ * decides whether anything actually appears. Same `@capacitor-community/`
+ * scope as keep-awake above.
+ */
+export async function nativeInAppReview() {
+    return (await import("@capacitor-community/in-app-review")).InAppReview
+}

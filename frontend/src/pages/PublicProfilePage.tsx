@@ -58,6 +58,7 @@ const adminTab = <P extends object>(factory: () => Promise<{ default: ComponentT
 
 const AdminDashboardTab = adminTab(() => import("../components/AdminDashboardTab"))
 const AdminGameAnalyticsTab = adminTab(() => import("../components/AdminGameAnalyticsTab"))
+const AdminOnlinePlayersTab = adminTab(() => import("../components/AdminOnlinePlayersTab"))
 const AdminPlayersListTab = adminTab(() => import("../components/AdminPlayersListTab"))
 const AdminContactMessagesTab = adminTab(() => import("../components/AdminContactMessagesTab"))
 
@@ -502,7 +503,16 @@ export default function PublicProfilePage() {
 
                 {isAdmin && profileTab === "analitika" && (
                     <Suspense fallback={<TabChunkLoading />}>
-                        <AdminGameAnalyticsTab />
+                        <AdminGameAnalyticsTab onOpenPlayers={() => setProfileTab("online-igraci")} />
+                    </Suspense>
+                )}
+
+                {/* === ONLINE IGRAČI — admin-only (2026-10-13, owner): who
+                    played the online game, filterable + sortable. Distinct
+                    from "Popis igrača", which lists registered profiles. === */}
+                {isAdmin && profileTab === "online-igraci" && (
+                    <Suspense fallback={<TabChunkLoading />}>
+                        <AdminOnlinePlayersTab />
                     </Suspense>
                 )}
 

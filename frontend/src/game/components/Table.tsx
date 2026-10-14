@@ -156,7 +156,15 @@ export default function Table({
                 // Mine is in the bar under the felt; a spectator has no bar.
                 if (position === "bottom" && mySeat !== null) return null
                 return (
-                    <Box key={seat} position="absolute" zIndex={6} style={anchors[position]}>
+                    <Box
+                        key={seat}
+                        // `DeclarationsOnTable` fits a flank's rows under the
+                        // partner's block by this (2026-10-13).
+                        data-table-seat={position}
+                        position="absolute"
+                        zIndex={6}
+                        style={anchors[position]}
+                    >
                         <SeatView
                             info={room.seats[seat]}
                             isMe={seat === mySeat}

@@ -207,6 +207,21 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
     }
 
     /**
+     * How many distinct guest NAMES appear in any recorded game — the guest
+     * twin of {@link #countDistinctPlayers()}, so the admin "Online igrači"
+     * tab (2026-10-13) can tell whether the list it got is the whole set.
+     */
+    public long countDistinctGuests() {
+        return getEntityManager().createQuery("""
+                        select count(distinct p.playerName)
+                        from GameResultPlayer p
+                        where p.uid is null and p.bot = false
+                          and p.playerName is not null
+                        """, Long.class)
+                .getSingleResult();
+    }
+
+    /**
      * Seats played by someone who is NOT a real account, split by kind.
      *
      * <p>Aggregate counters only, and deliberately unfiltered by

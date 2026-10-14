@@ -120,7 +120,26 @@ export const LIMITS = {
      * server's memory for twelve hours.
      */
     liveActivityTokenMax: 512,
+    /** Longest free-text note on a `player.report` (mirrors the backend DTO). */
+    reportMessageMax: 1000,
+    /** Longest uid a `player.report`/`player.block` may name (`guest:` + 64 hex is 70). */
+    uidMax: 128,
 } as const
+
+/**
+ * Why a player was reported (`player.report`, 2026-10-12, App Store 1.2).
+ * The same four codes as the app's `POST /reports` — the backend stores them
+ * verbatim, so this list is append-only.
+ */
+export const REPORT_REASONS = ["SPAM", "OFFENSIVE", "PERSONAL_DATA", "OTHER"] as const
+export type ReportReason = (typeof REPORT_REASONS)[number]
+
+/** One player this user has blocked, as `player.blocks` lists them. */
+export interface BlockedPlayer {
+    uid: string
+    /** Their table name (or account name, or "Gost") when the block was read. */
+    name: string
+}
 
 export const DEFAULTS = {
     targetScore: 1001 as TargetScore,
@@ -343,6 +362,12 @@ export type ErrorCode =
     /** The in-game name may only be changed once a week; `nextChangeAt` on the
      *  `profile.name` reply says when. */
     | "NAME_RATE_LIMITED"
+    /** You and someone at that table have blocked one another (either way),
+     *  so you cannot sit there (README §3 "Prijava i blokiranje"). */
+    | "BLOCKED"
+    /** You already have an open report on that player; an admin has to
+     *  resolve it before you can file another. */
+    | "ALREADY_REPORTED"
 
 /* ───────────────────────── client → server ───────────────────────── */
 
@@ -450,6 +475,18 @@ export type ClientMessage =
      * token already lives in the backend's `push_devices`.
      */
     | { t: "liveActivity.tokens"; activityToken?: string; pushToStartToken?: string }
+    /**
+     * "Prijavi igrača" (README §3 "Prijava i blokiranje", App Store 1.2).
+     * `uid` must be someone in your current room. The server files it with
+     * the backend on your behalf — guests included — and answers
+     * `player.reported`, or an `error` with `ref: "player.report"`
+     * (`ALREADY_REPORTED`, `RATE_LIMITED`, `BAD_REQUEST`).
+     */
+    | { t: "player.report"; uid: string; reason: ReportReason; message?: string }
+    /** "Blokiraj": `uid` must be someone in your current room. Answered by `player.blocks`. */
+    | { t: "player.block"; uid: string }
+    /** Undo a block — any uid from your `player.blocks` list. Answered by `player.blocks`. */
+    | { t: "player.unblock"; uid: string }
 
 export type ClientMessageType = ClientMessage["t"]
 
@@ -507,6 +544,15 @@ export type ServerMessage =
     | { t: "game.events"; events: GameEvent[] }
     /** Quick reaction shown as text above the sender's seat/avatar. */
     | { t: "chat.reaction"; from: UserInfo; seat: Seat | null; reaction: Reaction; at: number }
+    /** Your `player.report` about `uid` was filed. */
+    | { t: "player.reported"; uid: string }
+    /**
+     * The players YOU have blocked — sent after `hello` (once the backend
+     * answers) and after every `player.block` / `player.unblock`. The client
+     * hides their uploaded photo; the server already withholds their
+     * reactions, hides rooms they sit in and refuses to seat you together.
+     */
+    | { t: "player.blocks"; blocked: BlockedPlayer[] }
 
 export type ServerMessageType = ServerMessage["t"]
 
@@ -547,6 +593,7 @@ const CLIENT_TYPES: ReadonlySet<string> = new Set<ClientMessageType>([
     "game.bid", "game.pass", "game.play", "game.declare", "game.nextDeal",
     "room.joinByCode", "chat.react", "room.setPrivate", "room.setOptions",
     "profile.setName", "profile.setAvatar", "liveActivity.tokens",
+    "player.report", "player.block", "player.unblock",
 ])
 
 /** Structural check that a parsed JSON value is *shaped* like a ClientMessage (type field only). */
@@ -574,6 +621,15 @@ export function isAvatarPreset(x: unknown): x is AvatarPreset {
 /** A present Live Activity token: non-empty, at most `LIMITS.liveActivityTokenMax`. */
 export function isLiveActivityToken(x: unknown): x is string {
     return typeof x === "string" && x.length > 0 && x.length <= LIMITS.liveActivityTokenMax
+}
+
+export function isReportReason(x: unknown): x is ReportReason {
+    return typeof x === "string" && (REPORT_REASONS as readonly string[]).includes(x)
+}
+
+/** A uid a client may name in `player.*`: a non-empty string of at most `LIMITS.uidMax`. */
+export function isPlayerUid(x: unknown): x is string {
+    return typeof x === "string" && x.length > 0 && x.length <= LIMITS.uidMax
 }
 
 export function isTrickReview(x: unknown): x is TrickReview {

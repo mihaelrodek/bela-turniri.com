@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Badge, Box, Button, Flex, HStack, Heading, IconButton, Input, InputGroup, SimpleGrid, Skeleton, SkeletonCircle, Text, VStack, VisuallyHidden, chakra } from "@chakra-ui/react"
-import { FiClock, FiLogIn, FiLogOut, FiPlus, FiSearch, FiSettings, FiUsers } from "react-icons/fi"
+import { FiBookOpen, FiClock, FiLogIn, FiLogOut, FiPlus, FiSearch, FiSettings, FiUsers, FiWifiOff } from "react-icons/fi"
 import type { RoomStatus, RoomSummary, TargetScore } from "@bela/protocol"
 import type { CreateGameOptions } from "../components/CreateGameDialog"
 import EmptyState from "../../components/EmptyState"
@@ -23,6 +23,7 @@ import { useGamePrefs } from "../hooks/useGamePrefs"
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion"
 import { formatCountdown, useHoldCountdown } from "../hooks/useHoldCountdown"
 import { useGameSocket } from "../hooks/useGameSocket"
+import { useSlowConnection } from "../hooks/useSlowConnection"
 import { RoomCardSkeletons } from "../components/GameLobbySkeleton"
 import { useAuth } from "../../auth/authContextValue"
 import { gameLearnPath } from "../../site"
@@ -319,6 +320,18 @@ export default function GameLobbyPage() {
     }, [socket.rooms, search, statusFilter, publicOnly, targetFilter])
 
     const connected = socket.status === "open"
+    /* The game server not answering for a while (2026-10-12): the grey cards
+       alone looked like a slow page forever. After 8 s they say so, and
+       point at the one part of the game that needs no server — the lessons
+       and their practice game. */
+    const serverSlow = useSlowConnection(socket.status, 8000)
+    const filtersOn = search.trim() !== "" || statusFilter !== null || publicOnly || targetFilter !== null
+    const clearFilters = () => {
+        setSearch("")
+        setStatusFilter(null)
+        setPublicOnly(false)
+        setTargetFilter(null)
+    }
 
     const create = (options: CreateGameOptions) => {
         wantsRoomRef.current = true
@@ -435,7 +448,10 @@ export default function GameLobbyPage() {
                     (`mx`/`px`) so cards scrolling under it are fully hidden. */}
                 <Flex
                     align="center"
-                    gap="3"
+                    // Tighter on a phone (2026-10-12, owner): on a 344 px fold
+                    // cover the avatar, karma, stats tile and gear left the
+                    // name ~30 px before it truncated to "…".
+                    gap={{ base: "2", sm: "3" }}
                     position="sticky"
                     top={NAVBAR_TOP}
                     zIndex={5}
@@ -447,7 +463,7 @@ export default function GameLobbyPage() {
                     // of room list costs more than it gives: it scrolls away.
                     css={{ [SHORT_LANDSCAPE]: { position: "static" } }}
                 >
-                    <HStack gap="3" minW="0" flex="1">
+                    <HStack gap={{ base: "2", sm: "3" }} minW="0" flex="1">
                         {/* Until the server's `hello` names us, the same
                             skeleton the loading screen showed — not a "?"
                             face and a "…" name (2026-09-29). */}
@@ -598,14 +614,42 @@ export default function GameLobbyPage() {
                 {!connected && rooms.length === 0 ? (
                     // Grey room cards where the real ones will land, not a
                     // spinner of its own under the filters (2026-09-29).
-                    <RoomCardSkeletons
-                        label={t("game.connection.connecting")}
+                    serverSlow ? (
+                        <EmptyState
+                            icon={FiWifiOff}
+                            title={t("game.lobby.serverDown.title")}
+                            description={t("game.lobby.serverDown.description")}
+                            action={
+                                <Button asChild size="sm" variant="outline">
+                                    <Link to={gameLearnPath}><FiBookOpen /> {t("game.lobby.learn")}</Link>
+                                </Button>
+                            }
+                        />
+                    ) : (
+                        <RoomCardSkeletons
+                            label={t("game.connection.connecting")}
+                        />
+                    )
+                ) : rooms.length === 0 && filtersOn && socket.rooms.length > 0 ? (
+                    /* Rooms exist, the filters hid them all: saying "no open
+                       rooms" here sent people off to create one next to a
+                       table they would have joined. */
+                    <EmptyState
+                        icon={FiSearch}
+                        title={t("game.lobby.empty.filteredTitle")}
+                        description={t("game.lobby.empty.filteredDescription")}
+                        action={<Button size="sm" variant="outline" onClick={clearFilters}>{t("game.lobby.empty.clearFilters")}</Button>}
                     />
                 ) : rooms.length === 0 ? (
                     <EmptyState
                         icon={FiUsers}
                         title={t("game.lobby.empty.title")}
                         description={t("game.lobby.empty.description")}
+                        action={
+                            <Button size="sm" colorPalette="brand" onClick={() => setCreateOpen(true)} disabled={!connected || blocked}>
+                                <FiPlus /> {t("game.lobby.newGame")}
+                            </Button>
+                        }
                     />
                 ) : (
                     <SimpleGrid className="responsive-room-grid" gap="4">
@@ -659,7 +703,14 @@ export default function GameLobbyPage() {
                 backgroundImage="linear-gradient(to bottom, transparent, var(--chakra-colors-bg-canvas) 45%)"
             >
                 <Button
+                    // A thumb bar on a phone; from `sm` up — an opened
+                    // foldable, a portrait iPad mini, a phone on its side —
+                    // a centred 420 px button, not a 700 px slab (2026-10-12,
+                    // owner).
+                    display="flex"
                     w="full"
+                    maxW={{ base: "full", sm: "420px" }}
+                    mx="auto"
                     size="xl"
                     rounded="l3"
                     colorPalette="brand"

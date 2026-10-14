@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { Badge, Box, chakra, Flex, Heading, HStack, Text } from "@chakra-ui/react"
 import { useTranslation } from "../i18n"
-import { CONTENT_STICKY_TOP, NAVBAR_H } from "./navChrome"
+import { CONTENT_STICKY_TOP, NAVBAR_H, SITE_FOOTER_H } from "./navChrome"
 import { StickyHeaderStrip, StickyPageHeader } from "./StickyPageHeader"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -42,7 +42,7 @@ import { StickyHeaderStrip, StickyPageHeader } from "./StickyPageHeader"
 /** NavBar + the app Container's `py={6}` — where the content column rests. */
 const SIDEBAR_TOP = CONTENT_STICKY_TOP
 /** Viewport height left for the pinned column, minus a 16px breathing gap. */
-const SIDEBAR_MAX_H = `calc(100vh - ${NAVBAR_H.md + 24}px - 16px - var(--safe-top))`
+const SIDEBAR_MAX_H = `calc(100dvh - ${NAVBAR_H.md + 24}px - 16px - ${SITE_FOOTER_H}px - var(--safe-top))`
 
 export type TournamentSectionDef = {
     /** Stable key, also the page's `tab` state value. */

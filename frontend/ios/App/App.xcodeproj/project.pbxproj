@@ -75,6 +75,7 @@
 		ADBC7DC0A9D6B510015B2996 /* BelaActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BelaActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B8EDE9BB89EE3FB69D371871 /* GuestKeychainPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestKeychainPlugin.swift; sourceTree = "<group>"; };
 		D561D47321668A50CC37D5FF /* sl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = sl; path = sl.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		1214C13CB2E3FA2494BC1033 /* sr-Latn */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "sr-Latn"; path = "sr-Latn.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		D915F2F71EF2837B3B348011 /* hr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hr; path = hr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		DE267E724E1E6D2388EC5245 /* BelaActivityLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BelaActivityLiveActivity.swift; sourceTree = "<group>"; };
 		F9B77DB5C7F794DCF3C19506 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -235,6 +236,7 @@
 				Base,
 				hr,
 				sl,
+				"sr-Latn",
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
 			packageReferences = (
@@ -333,6 +335,7 @@
 				7AFAF6A7C12732BC243E915E /* en */,
 				D915F2F71EF2837B3B348011 /* hr */,
 				D561D47321668A50CC37D5FF /* sl */,
+				1214C13CB2E3FA2494BC1033 /* sr-Latn */,
 			);
 			name = InfoPlist.strings;
 			sourceTree = "<group>";

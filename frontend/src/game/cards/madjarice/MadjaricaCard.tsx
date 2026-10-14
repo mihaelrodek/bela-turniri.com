@@ -70,7 +70,7 @@ export default function MadjaricaCard({
        change may remount a card, but `ready` flipping must never change the
        shape of this component (2026-09-20 flicker fix). */
     const image = deckHasImages(deck) ? cardImage(deck, rank, suit) : undefined
-    const { ready, imgRef, settle } = useDecodedImage(image)
+    const { ready, imgRef, settle, decoding } = useDecodedImage(image)
     return (
         <>
             {/* On an image deck this may be this browser's first request for
@@ -104,7 +104,7 @@ export default function MadjaricaCard({
                     alt=""
                     aria-hidden="true"
                     draggable={false}
-                    decoding="async"
+                    decoding={decoding}
                     onLoad={settle}
                     style={{
                         ...ART_STYLE,

@@ -710,13 +710,13 @@ export default function MapPage() {
                         h="20px"
                         w="1px"
                         bg="border.emphasized"
-                        display={{ base: "none", md: "block" }}
+                        display={{ base: "none", lg: "block" }}
                         flexShrink="0"
                     />
 
                     {/* Legend — desktop only; phones get the compact
                         overlay pill on the map instead (see below). */}
-                    <HStack gap="3" display={{ base: "none", md: "flex" }} flexShrink="0">
+                    <HStack gap="3" display={{ base: "none", lg: "flex" }} flexShrink="0">
                         <LegendChip color={PIN_COLORS.thisWeek} label={tt("pages.map.bucket.thisWeek")} />
                         <LegendChip color={PIN_COLORS.nextWeek} label={tt("pages.map.bucket.nextWeek")} />
                         <LegendChip color={PIN_COLORS.beyond} label={tt("pages.map.bucket.beyond")} />
@@ -729,7 +729,7 @@ export default function MapPage() {
                         {geoStatus === "granted" ? (
                             <>
                                 <IconButton
-                                    display={{ base: "inline-flex", md: "none" }}
+                                    display={{ base: "inline-flex", lg: "none" }}
                                     aria-label={tt("pages.map.hideLocation")}
                                     title={tt("pages.map.hideLocation")}
                                     size="sm"
@@ -740,7 +740,7 @@ export default function MapPage() {
                                     <FiEyeOff />
                                 </IconButton>
                                 <Button
-                                    display={{ base: "none", md: "inline-flex" }}
+                                    display={{ base: "none", lg: "inline-flex" }}
                                     size="sm"
                                     variant="outline"
                                     onClick={hideLocation}
@@ -751,7 +751,7 @@ export default function MapPage() {
                         ) : (
                             <>
                                 <IconButton
-                                    display={{ base: "inline-flex", md: "none" }}
+                                    display={{ base: "inline-flex", lg: "none" }}
                                     aria-label={tt("pages.map.showLocation")}
                                     title={tt("pages.map.showLocation")}
                                     size="sm"
@@ -764,7 +764,7 @@ export default function MapPage() {
                                     <FiNavigation />
                                 </IconButton>
                                 <Button
-                                    display={{ base: "none", md: "inline-flex" }}
+                                    display={{ base: "none", lg: "inline-flex" }}
                                     size="sm"
                                     variant="outline"
                                     onClick={requestLocation}
@@ -782,7 +782,7 @@ export default function MapPage() {
                     the compact single-row phone strip has no room for it
                     and the value chip already communicates the filter. */}
                 {!radiusDisabled && radiusKm < MAP_RADIUS_MAX_KM && hiddenByRadius > 0 && (
-                    <Text display={{ base: "none", md: "block" }} fontSize="xs" color="fg.muted" mt="2">
+                    <Text display={{ base: "none", lg: "block" }} fontSize="xs" color="fg.muted" mt="2">
                         {tt("pages.map.hiddenByRadius", { n: hiddenByRadius })}
                     </Text>
                 )}
@@ -799,7 +799,7 @@ export default function MapPage() {
                 job. */}
             {placed.length > 0 && (
                 <Box
-                    display={{ base: "block", md: "none" }}
+                    display={{ base: "block", lg: "none" }}
                     overflowX="auto"
                     mx="-1"
                     px="1"
@@ -896,9 +896,9 @@ export default function MapPage() {
                 its widest child's min-content, so a long nowrap address in the
                 phone list pushed the whole column (map included) past the
                 viewport. */}
-            <Grid templateColumns={{ base: "minmax(0, 1fr)", md: "340px minmax(0, 1fr)" }} gap="5">
+            <Grid templateColumns={{ base: "minmax(0, 1fr)", lg: "340px minmax(0, 1fr)" }} gap="5">
                 {/* Desktop list column */}
-                <Box display={{ base: "none", md: "block" }}>
+                <Box display={{ base: "none", lg: "block" }}>
                     <TournamentMapList
                         placed={placed}
                         placedAll={placedAll}
@@ -916,14 +916,14 @@ export default function MapPage() {
                     the "7" spacing token) so the map lines up with the
                     first list card instead of sitting higher than it. */}
                 <Box
-                    mt={{ base: "0", md: "7" }}
+                    mt={{ base: "0", lg: "7" }}
                     borderWidth="1px"
                     borderColor="border.emphasized"
                     rounded="xl"
                     overflow="hidden"
                     shadow="sm"
-                    h={{ base: MAP_MOBILE_H, md: MAP_DESKTOP_H }}
-                    minH={{ base: MAP_MOBILE_MIN_H, md: MAP_DESKTOP_MIN_H }}
+                    h={{ base: MAP_MOBILE_H, lg: MAP_DESKTOP_H }}
+                    minH={{ base: MAP_MOBILE_MIN_H, lg: MAP_DESKTOP_MIN_H }}
                     css={MAP_SHORT_LANDSCAPE_CSS}
                     bg="bg.muted"
                     position="relative"
@@ -1103,7 +1103,7 @@ export default function MapPage() {
                         controls sit at z-index 1000, so 500 keeps this
                         below them. */}
                     <HStack
-                        display={{ base: "flex", md: "none" }}
+                        display={{ base: "flex", lg: "none" }}
                         position="absolute"
                         left="8px"
                         bottom="8px"

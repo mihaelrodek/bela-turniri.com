@@ -55,6 +55,7 @@ export const profile = {
     "tab.dashboard": "Dashboard",
     "tab.gameAnalytics": "Analitika igre",
     "tab.playersList": "Popis igrača",
+    "tab.onlinePlayers": "Online igrači",
     "tab.contactMessages": "Poruke",
     // bela.games only — replaces "tab.tournaments" (see sections.ts).
     "tab.gameStats": "Statistika",
@@ -376,6 +377,7 @@ export const profile = {
     "report.error.self": "Ne možeš prijaviti vlastiti sadržaj",
     "report.error.notFound": "Sadržaj više ne postoji",
     "report.error.generic": "Slanje prijave nije uspjelo",
+    "report.error.already": "Ovo si već prijavio — prijava čeka pregled",
 
     // --- Blokiranje --------------------------------------------------------
     "blocks.blockItem": "Blokiraj korisnika",

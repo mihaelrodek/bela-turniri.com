@@ -36,10 +36,13 @@
    Irish/British euro locale writes it — while the words become English.
    ────────────────────────────────────────────────────────────────────── */
 
-import { getLocale } from "../i18n"
+import { getLocale, type Locale } from "../i18n"
 
-/** UI locale ("hr") to the BCP-47 tag Intl wants ("hr-HR"). */
-const INTL_TAGS: Record<string, string> = { hr: "hr-HR", sl: "sl-SI", en: "en-GB" }
+/** UI locale ("hr") to the BCP-47 tag Intl wants ("hr-HR"). `Record<Locale, …>`
+ *  so a new language cannot be forgotten here. Serbian is pinned to Latin
+ *  script ("sr-Latn-RS") — bare "sr" makes Intl print Cyrillic month names.
+ *  Currency stays EUR for every locale (see the currency formatter below). */
+const INTL_TAGS: Record<Locale, string> = { hr: "hr-HR", sl: "sl-SI", en: "en-GB", sr: "sr-Latn-RS" }
 
 /**
  * The BCP-47 tag for a UI language — the active one by default. Also the
@@ -51,7 +54,7 @@ const INTL_TAGS: Record<string, string> = { hr: "hr-HR", sl: "sl-SI", en: "en-GB
  * sorted every non-Slovenian language with Croatian collation.
  */
 export function intlTag(locale?: string): string {
-    return INTL_TAGS[locale ?? getLocale()] ?? "hr-HR"
+    return (INTL_TAGS as Partial<Record<string, string>>)[locale ?? getLocale()] ?? "hr-HR"
 }
 
 /** Two-digit zero pad — the building block of every manual date string here. */

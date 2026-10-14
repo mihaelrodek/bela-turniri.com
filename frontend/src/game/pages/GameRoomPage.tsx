@@ -17,7 +17,7 @@ import DealSummary from "../components/DealSummary"
 import DeclarePrompt from "../components/DeclarePrompt"
 import DeclarationsReveal, { BelaFlash, BelotFlash, TrumpFlash, TRUMP_FLASH_SUIT_SIZE } from "../components/DeclarationsReveal"
 import DeclarationsOnTable, { DECL_DEAL_MS } from "../components/DeclarationsOnTable"
-import CardFlight, { CARD_RETURN_MS } from "../components/CardFlight"
+import CardFlight from "../components/CardFlight"
 import TrumpFlight, { type FlightRect } from "../components/TrumpFlight"
 import type { TrumpGlyphState } from "../components/TrumpBadge"
 import GameOverDialog from "../components/GameOverDialog"
@@ -63,6 +63,8 @@ import { setTablePlaying, usePreferNormalLayout } from "../landscapeTableStore"
 import { landscapeDeclSlot } from "../components/landscapeGeometry"
 import GameRoomLandscape from "./GameRoomLandscape"
 import { gameLobbyPath } from "../../site"
+import { INVITE_CODE_PARAM, isInviteCode } from "../util/invite"
+import { maybeRequestReview, recordFinishedGame } from "../util/appReview"
 
 /* ──────────────────────────────────────────────────────────────────────────
    GameRoomPage (/igra/soba/:roomId) — the room, and then the table.
@@ -115,15 +117,17 @@ const TURN_HURRY_TICKS_MS = [3000, 2000, 1000] as const
 const TRUMP_FLASH_MS = 1500
 
 /** After the reveal window closes, the felt keeps the declaration cards this
- *  long while the other seats' deal back to their avatars (220 ms) and my
- *  own fly home (320 ms) — every card at once, no per-card stagger since
- *  2026-10-12 (owner). Longer than either tail so neither is cut off; the
- *  hand is gated until BOTH are done (`playResumed`). The THROW onto the
- *  felt at the start (620 ms, `CARD_THROW_MS` / `DECL_THROW_MS`) needs no
- *  budget of its own: it lands well inside the server's 5 s window, and
+ *  long while the other seats' deal back to their avatars (220 ms) — every
+ *  card at once, no per-card stagger since 2026-10-12 (owner). MY cards
+ *  are not on this clock any more (2026-10-13): the layer stays until they
+ *  are home (`myCards` back to `inHand`), however long their flight took —
+ *  the old fixed 360 ms raced the 320 ms flight plus its start, and on a
+ *  slow phone tore the clones off just before they landed. The THROW onto
+ *  the felt at the start (620 ms, `CARD_THROW_MS` / `DECL_THROW_MS`) needs
+ *  no budget of its own: it lands well inside the server's 5 s window, and
  *  `playResumed` waits for my cards to have landed and returned
  *  regardless. */
-const DECL_EXIT_MS = Math.max(DECL_DEAL_MS, CARD_RETURN_MS) + 40
+const DECL_EXIT_MS = DECL_DEAL_MS + 40
 
 /** My seat is the bottom one: my cards rise DOWN, away from the centre. */
 const MY_CARD_DIRECTION = positionVector("bottom")
@@ -150,6 +154,24 @@ function markRevealLeaving(prev: TableReveal | null): TableReveal | null {
 /** Where MY declared cards are: in the hand, flying to the felt, lying
  *  there, flying back. Everything else about them follows from this. */
 type MyCardsPlace = "inHand" | "flyingOut" | "onFelt" | "flyingBack"
+
+/** One clone in flight, pinned with its rects and its leg when it starts
+ *  (so nothing that re-renders the page can restart it). */
+interface MyCardFlight {
+    card: Card
+    from: FlightRect
+    to: FlightRect
+    leg: "out" | "back"
+}
+
+/** Which of this leg's clones have taken off (source hidden) and landed
+ *  (destination shown) — per card, tagged with the leg so a new leg starts
+ *  from nothing without a reset render of its own. */
+interface FlightLegProgress {
+    leg: "out" | "back"
+    started: ReadonlySet<Card>
+    landed: ReadonlySet<Card>
+}
 
 /** Nothing on the felt, and a stable identity so the sync effect below does
  *  not fire on every render while the player has no view yet. */
@@ -211,6 +233,14 @@ export default function GameRoomPage() {
     const [settingsOpen, setSettingsOpen] = useState(false)
     const [accessCodeOpen, setAccessCodeOpen] = useState(false)
     const joinedOnce = useRef(false)
+    /* An invite link carries a private room's code (`?kod=1234`, see
+       util/invite.ts). It is tried ONCE, the first time the server says the
+       room needs one; `autoCodeSent` marks that attempt as in flight so its
+       refusal (a stale link, a code the host has since changed) opens the
+       dial pad instead of throwing the friend back to the lobby. */
+    const inviteCode = params.get(INVITE_CODE_PARAM)
+    const autoCodeTried = useRef(false)
+    const autoCodeSent = useRef(false)
 
     /* Warm the chosen deck once, at idle. Every face this client has decoded
        renders on its first paint (cards/madjarice/preload.ts), so the first
@@ -732,36 +762,33 @@ export default function GameRoomPage() {
         if (!declPending && revealed === null) setTableReveal(markRevealLeaving)
     }, [tableReveal, declPending, revealed])
     const revealLeaving = tableReveal !== null && tableReveal.leaving
-    useEffect(() => {
-        if (!revealLeaving) return
-        if (reducedMotion) {
-            setTableReveal(null)
-            return
-        }
-        const id = setTimeout(() => setTableReveal(null), DECL_EXIT_MS)
-        return () => clearTimeout(id)
-    }, [revealLeaving, reducedMotion])
 
     /* ── my own declared cards lift OUT of the hand ───────────────────────
        For every other seat the felt conjures copies; for MINE the real
-       cards go. In pictures: the slot in the hand goes invisible (`Hand`'s
-       `hiddenCards`, the slot itself stays so nothing reflows), a clone
-       flies from the slot's rect to the felt slot's rect (`CardFlight`,
-       FLIP over two measured viewport rects, WAAPI), the felt slot shows
-       its card when the clone lands; the way back is the same trip
-       reversed. Both rects are read in a LAYOUT effect the render after
-       `myCards` flips to a flying state: the hand's slot is still in the
-       grid (hidden), the felt slot is already mounted (hidden), and the
-       state set from inside that effect is flushed before paint, so there
-       is no frame with the card in neither place.
+       cards go. In pictures: a clone of each is parked over its hand slot
+       (`CardFlight`, FLIP over two measured viewport rects, WAAPI); when
+       the clone is painted and moving the hand slot hides its card behind
+       the empty-slot outline (`Hand`'s `hiddenCards`, the slot stays so
+       nothing reflows); when it lands the felt card shows under it, and two
+       frames later the clone goes. The way back is the same trip reversed.
+       Per card and overlapping at both ends (2026-10-13, owner report:
+       flicker on both legs — the old swap hid the source in the commit
+       that mounted the clone and showed the destination in the commit that
+       dropped it, so any frame the clone's or the destination's artwork
+       was late was a frame with the card nowhere). Both rects are read in
+       a LAYOUT effect the render `myCards` flips to a flying state: the
+       hand slot is still in the grid, the felt slot is already mounted
+       (hidden), and the state set from inside that effect is flushed
+       before paint.
 
        Reduced motion skips the flights: the cards swap over in place. A
        window too short for the outward flight (none in practice — the
        no-declarations window has no cards) or a reveal dropped mid-flight
        (new deal, unmount) puts the cards straight back in the hand. */
     const [myCards, setMyCards] = useState<MyCardsPlace>("inHand")
-    const [cardFlights, setCardFlights] = useState<{ card: Card; from: FlightRect; to: FlightRect }[] | null>(null)
-    const flightsLanded = useRef(0)
+    const [cardFlights, setCardFlights] = useState<MyCardFlight[] | null>(null)
+    const [legProgress, setLegProgress] = useState<FlightLegProgress | null>(null)
+    const flightsDone = useRef(0)
     const handRootRef = useRef<HTMLDivElement | null>(null)
     const feltDeclRef = useRef<HTMLDivElement | null>(null)
     const myDeclaredCards = useMemo<Card[]>(() => {
@@ -771,6 +798,11 @@ export default function GameRoomPage() {
         // through the jack): it flies once.
         return Array.from(new Set(mine.flatMap((declaration) => declaration.cards)))
     }, [tableReveal, mySeat])
+    // Read by the flight set-up through a ref: `tableReveal` gets a new
+    // identity when it starts leaving, and that must not re-measure (and
+    // so restart) flights already in the air.
+    const myDeclaredCardsRef = useRef(myDeclaredCards)
+    myDeclaredCardsRef.current = myDeclaredCards
     const hasMyCards = myDeclaredCards.length > 0
     useEffect(() => {
         if (tableReveal === null || !hasMyCards) {
@@ -779,45 +811,93 @@ export default function GameRoomPage() {
             return
         }
         if (!tableReveal.leaving) {
-            setMyCards(reducedMotion ? "onFelt" : "flyingOut")
-        } else {
-            setMyCards((prev) => (prev === "onFelt" && !reducedMotion ? "flyingBack" : "inHand"))
-        }
-    }, [tableReveal, hasMyCards, reducedMotion])
-    useLayoutEffect(() => {
-        if (myCards !== "flyingOut" && myCards !== "flyingBack") {
-            setCardFlights(null)
+            // Only from the hand: a re-pinned reveal must not fly again.
+            setMyCards((prev) => (prev === "inHand" ? (reducedMotion ? "onFelt" : "flyingOut") : prev))
             return
         }
+        // Leaving while still flying out (or with reduced motion): home at
+        // once; the effect below drops any clone left in the air.
+        setMyCards((prev) => (prev === "onFelt" && !reducedMotion ? "flyingBack" : prev === "flyingBack" ? prev : "inHand"))
+    }, [tableReveal, hasMyCards, reducedMotion])
+    // A leg cut short leaves no clone behind. (A leg that finishes clears
+    // its clones in the same commit that moves `myCards` on.)
+    useLayoutEffect(() => {
+        if ((myCards === "inHand" || myCards === "onFelt") && cardFlights !== null) setCardFlights(null)
+    }, [myCards, cardFlights])
+    useLayoutEffect(() => {
+        if (myCards !== "flyingOut" && myCards !== "flyingBack") return
+        const leg = myCards === "flyingOut" ? "out" : "back"
         const hand = handRootRef.current
         const felt = feltDeclRef.current
-        const flights: { card: Card; from: FlightRect; to: FlightRect }[] = []
-        for (const card of myDeclaredCards) {
+        const flights: MyCardFlight[] = []
+        for (const card of myDeclaredCardsRef.current) {
             const inHand = hand?.querySelector<HTMLElement>(`[data-card="${card}"]`)?.getBoundingClientRect()
             const onFelt = felt?.querySelector<HTMLElement>(`[data-decl-card="${card}"]`)?.getBoundingClientRect()
             if (!inHand || !onFelt || inHand.width === 0 || onFelt.width === 0) continue
-            flights.push(myCards === "flyingOut" ? { card, from: inHand, to: onFelt } : { card, from: onFelt, to: inHand })
+            flights.push(leg === "out" ? { card, from: inHand, to: onFelt, leg } : { card, from: onFelt, to: inHand, leg })
         }
         if (flights.length === 0) {
             // Nothing measurable (a slot not in the DOM): no flight, the
             // cards are simply where they are going.
             setCardFlights(null)
-            setMyCards(myCards === "flyingOut" ? "onFelt" : "inHand")
+            setMyCards(leg === "out" ? "onFelt" : "inHand")
             return
         }
-        flightsLanded.current = 0
+        flightsDone.current = 0
+        setLegProgress(null)
         setCardFlights(flights)
-    }, [myCards, myDeclaredCards])
-    const onCardFlightDone = () => {
-        flightsLanded.current += 1
-        if (cardFlights === null || flightsLanded.current < cardFlights.length) return
+    }, [myCards])
+    const advanceLeg = (leg: "out" | "back", card: Card, key: "started" | "landed") =>
+        setLegProgress((prev) => {
+            const base: FlightLegProgress = prev !== null && prev.leg === leg ? prev : { leg, started: NO_HIDDEN_CARDS, landed: NO_HIDDEN_CARDS }
+            return { ...base, [key]: new Set(base[key]).add(card) }
+        })
+    const onCardFlightDone = (leg: "out" | "back") => {
+        flightsDone.current += 1
+        if (cardFlights === null || flightsDone.current < cardFlights.length) return
         setCardFlights(null)
-        setMyCards((prev) => (prev === "flyingOut" ? "onFelt" : prev === "flyingBack" ? "inHand" : prev))
+        setMyCards((prev) => (leg === "out" && prev === "flyingOut" ? "onFelt" : leg === "back" && prev === "flyingBack" ? "inHand" : prev))
     }
-    const hiddenHandCards = useMemo<ReadonlySet<Card>>(
-        () => (myCards === "inHand" ? NO_HIDDEN_CARDS : new Set(myDeclaredCards)),
-        [myCards, myDeclaredCards],
-    )
+    // This leg's progress — none until its first clone takes off.
+    const flyingLeg = myCards === "flyingOut" ? "out" : myCards === "flyingBack" ? "back" : null
+    const legNow = legProgress !== null && legProgress.leg === flyingLeg ? legProgress : null
+    const legStarted = legNow?.started ?? NO_HIDDEN_CARDS
+    const legLanded = legNow?.landed ?? NO_HIDDEN_CARDS
+    /* Where each of my cards is visible, card by card. In the hand: all of
+       them before the clones take off on the way out, none on the felt,
+       those landed on the way back. On the felt: those landed on the way
+       out, all, those not yet taken off on the way back. */
+    const hiddenHandCards = useMemo<ReadonlySet<Card>>(() => {
+        switch (myCards) {
+            case "inHand": return NO_HIDDEN_CARDS
+            case "flyingOut": return legStarted
+            case "onFelt": return new Set(myDeclaredCards)
+            case "flyingBack": return new Set(myDeclaredCards.filter((card) => !legLanded.has(card)))
+        }
+    }, [myCards, myDeclaredCards, legStarted, legLanded])
+    const hiddenFeltCards = useMemo<ReadonlySet<Card>>(() => {
+        switch (myCards) {
+            case "inHand": return new Set(myDeclaredCards)
+            case "flyingOut": return new Set(myDeclaredCards.filter((card) => !legLanded.has(card)))
+            case "onFelt": return NO_HIDDEN_CARDS
+            case "flyingBack": return legStarted
+        }
+    }, [myCards, myDeclaredCards, legStarted, legLanded])
+
+    // The layer goes once the other seats have dealt their cards back AND
+    // mine are home — not on a clock that could cut my flight short.
+    const myCardsHome = myCards === "inHand"
+    useEffect(() => {
+        if (!revealLeaving || !myCardsHome) return
+        if (reducedMotion) {
+            setTableReveal(null)
+            return
+        }
+        // With cards of mine the deal-out (220 ms) finished during their
+        // 320 ms flight home.
+        const id = setTimeout(() => setTableReveal(null), hasMyCards ? 0 : DECL_EXIT_MS)
+        return () => clearTimeout(id)
+    }, [revealLeaving, myCardsHome, hasMyCards, reducedMotion])
     /* Play does not resume on this screen until the felt is clear and my
        hand is whole again: the server opens play at the deadline, but for
        the ~half second the cards take to go home the turn marks stay off
@@ -896,8 +976,30 @@ export default function GameRoomPage() {
     useEffect(() => {
         if (!socket.error) return
         if (socket.error.code === "ROOM_CODE_REQUIRED") {
-            setAccessCodeOpen(true)
+            if (!autoCodeTried.current && isInviteCode(inviteCode)) {
+                autoCodeTried.current = true
+                autoCodeSent.current = true
+                socket.send({ t: "room.joinByCode", code: inviteCode })
+            } else {
+                setAccessCodeOpen(true)
+            }
             socket.clearError()
+            return
+        }
+        // The invite link's code was refused. A code nobody holds (stale
+        // link, changed code) opens the dial pad in place; a real refusal
+        // (full, no spectators, win-rate gate) goes back to the lobby.
+        if (autoCodeSent.current && socket.error.ref === "room.joinByCode") {
+            autoCodeSent.current = false
+            const errorCode = socket.error.code
+            queueMicrotask(() => showError(t(`game.error.${errorCode}`)))
+            if (errorCode === "ROOM_NOT_FOUND") {
+                setAccessCodeOpen(true)
+                socket.clearError()
+                return
+            }
+            socket.clearError()
+            navigate(`/igra${mock ? "?mock=1" : ""}`, { replace: true })
             return
         }
         // BAD_REQUEST while declarations are on screen is the harmless
@@ -947,10 +1049,12 @@ export default function GameRoomPage() {
             navigate(`/igra${mock ? "?mock=1" : ""}`, { replace: true })
         }
         socket.clearError()
-    }, [socket, t, navigate, mock, revealed, accessCodeOpen])
+    }, [socket, t, navigate, mock, revealed, accessCodeOpen, inviteCode])
 
     useEffect(() => {
-        if (room) setAccessCodeOpen(false)
+        if (!room) return
+        setAccessCodeOpen(false)
+        autoCodeSent.current = false
     }, [room])
 
     // ── sound + haptics ──────────────────────────────────────────────────
@@ -1362,12 +1466,12 @@ export default function GameRoomPage() {
             scoringTeam={tableReveal.scoringTeam}
             mySeat={mySeat}
             leaving={tableReveal.leaving}
-            myCardsHidden={myCards !== "onFelt"}
+            myHiddenCards={hiddenFeltCards}
+            myBadgeShown={myCards === "onFelt"}
             reducedMotion={reducedMotion}
             rootRef={feltDeclRef}
             slotFor={landscape ? landscapeDeclSlot : undefined}
             scale={landscape ? "0.78" : undefined}
-            layout={landscape ? "landscape" : undefined}
         />
     )
 
@@ -1468,16 +1572,20 @@ export default function GameRoomPage() {
             {/* My declared cards in transit, hand ↔ felt (2026-10-11). One
                 clone per card, all moving at once (no stagger, 2026-10-12,
                 owner); out is the three-beat throw, back the plain flight;
-                the last to land flips `myCards`. */}
+                each hides its source as it takes off and shows its
+                destination as it lands (2026-10-13), the last one done
+                flips `myCards`. Leg and rects are pinned in the flight. */}
             {cardFlights?.map((flight) => (
                 <CardFlight
-                    key={`${flight.card}-${myCards}`}
+                    key={`${flight.card}-${flight.leg}`}
                     card={flight.card}
                     from={flight.from}
                     to={flight.to}
                     direction={MY_CARD_DIRECTION}
-                    throwIn={myCards === "flyingOut"}
-                    onDone={onCardFlightDone}
+                    throwIn={flight.leg === "out"}
+                    onStart={() => advanceLeg(flight.leg, flight.card, "started")}
+                    onLand={() => advanceLeg(flight.leg, flight.card, "landed")}
+                    onDone={() => onCardFlightDone(flight.leg)}
                 />
             ))}
             {bela && <BelaFlash seats={room.seats} seat={bela.seat} />}
@@ -1521,7 +1629,12 @@ export default function GameRoomPage() {
         <Flex
             ref={tableScale.ref}
             style={tableScale.style}
-            className="fold-game-board"
+            // The fold-segment rule (platform/foldable.css) confines the live
+            // TABLE to one half of a separating fold; the room lobby is a
+            // plain page and spans the screen like every other one — on an
+            // unfolded Z Fold the class pushed it half off-screen
+            // (2026-10-12, owner screenshot).
+            className={inLobbyPhase ? undefined : "fold-game-board"}
             direction="column"
             overflow="hidden"
             {...(landscape
@@ -1553,7 +1666,11 @@ export default function GameRoomPage() {
                     // window. The steps are deliberately small — a card table read
                     // from one seat has a natural size, and past ~900 px the seats
                     // stop being one glance apart.
-                    maxW: { base: "720px", md: "760px", lg: "880px", xl: "900px" },
+                    // No cap below 48em (2026-10-12): the box bleeds to both
+                    // screen edges there, and a 720 px cap left it flush
+                    // left with a 24–48 px hole on the right of a 744–767 px
+                    // screen (an unfolded Fold, an iPad mini).
+                    maxW: { base: "none", md: "760px", lg: "880px", xl: "900px" },
                     mx: { base: "-16px", md: "auto" },
                     // The lobby used to keep the page's 24 px top gutter; its head
                     // box now hangs straight from the navbar on a phone (2026-10-08,
@@ -1796,8 +1913,16 @@ export default function GameRoomPage() {
                             blize boxu sa bodovima"). Splitting it evenly
                             (`center`) left the partner a visible band below
                             the score panel on any tall window. */}
-                        <Flex flex="1" minH="0" direction="column"
-                            justify="flex-start" pt="1">
+                        {/* MEASURED (`feltRef`, 2026-10-12): the trick is
+                            capped by this row's real height, and on a tall
+                            screen past `LIFT_KEEP` px of slack half the
+                            excess goes ABOVE the ring (`--felt-lift`), so a
+                            Fold cover screen or a portrait tablet does not
+                            show one tall hole under the trick. Its own
+                            height never depends on that padding: it is
+                            `flex: 1` with a zero basis. */}
+                        <Flex ref={tableScale.feltRef} flex="1" minH="0" direction="column"
+                            justify="flex-start" css={{ paddingTop: "calc(4px + var(--felt-lift, 0px))" }}>
                             <Table
                                 room={room}
                                 view={shownView ?? view}
@@ -1935,7 +2060,11 @@ export default function GameRoomPage() {
                                         // 8 px (2026-09-20). Still clears the
                                         // caller medallion's ~9 px overhang.
                                         ? { insetStart: "3" }
-                                        : { right: `calc(50% + ${handRow / 2 + 10}px)` })}
+                                        // × `--hand-k`: from 48em a short
+                                        // screen zooms the one-row hand too
+                                        // (2026-10-12), and the avatar stays
+                                        // docked to its real edge.
+                                        : { right: `calc(50% + var(--hand-k, 1) * ${handRow / 2}px + 10px)` })}
                                     // Align my seat with the first card's top
                                     // edge. Its reaction bubble grows upward,
                                     // into the clear strip above the hand,
@@ -2044,7 +2173,16 @@ export default function GameRoomPage() {
                     belotName={view.belotSeat == null || !room
                         ? null
                         : seatName(room.seats, view.belotSeat, t("game.seat.empty"))}
-                    onDismiss={() => setOverDismissed(true)}
+                    onDismiss={() => {
+                        setOverDismissed(true)
+                        /* Counted on the dismissal (once per result shown),
+                           and only for a player who was AT the table. A won
+                           game is the moment to ask for a store review
+                           (util/appReview.ts decides whether to). */
+                        if (mySeat === null) return
+                        recordFinishedGame()
+                        if (view.winner === myTeam) maybeRequestReview()
+                    }}
                 />
             )}
 

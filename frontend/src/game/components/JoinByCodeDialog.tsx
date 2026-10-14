@@ -8,6 +8,7 @@ import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion"
 import { playHaptic } from "../util/haptics"
 import { installAudioUnlock, playSound, preloadSounds } from "../util/sounds"
 import type { GameError } from "../types"
+import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
 
 /* ──────────────────────────────────────────────────────────────────────────
    JoinByCodeDialog — "Pridruži se šifrom" (game/DESIGN.md §1 "Lobby").
@@ -207,19 +208,23 @@ export default function JoinByCodeDialog({
         <Dialog.Root
             open={open}
             onOpenChange={(e) => onOpenChange(e.open)}
-            placement={{ base: "bottom", md: "center" }}
-            motionPreset={{ base: "slide-in-bottom", md: "scale" }}
+            // Bottom sheet on phones only (2026-10-12, owner): `sm`, not
+            // `md`, so an opened foldable or a portrait iPad mini gets the
+            // centred card instead of a 700 px wide sheet.
+            placement={{ base: "bottom", sm: "center" }}
+            motionPreset={{ base: "slide-in-bottom", sm: "scale" }}
         >
             <Portal>
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
                     <Dialog.Content
-                        maxW={{ base: "100%", md: "380px" }}
-                        w={{ base: "100%", md: "380px" }}
-                        m={{ base: "0", md: "auto" }}
-                        roundedTop={{ base: "2xl", md: "2xl" }}
-                        roundedBottom={{ base: "0", md: "2xl" }}
-                        pb={{ base: "calc(14px + var(--safe-bottom))", md: "5" }}
+                        maxW={{ base: "100%", sm: "380px" }}
+                        w={{ base: "100%", sm: "380px" }}
+                        m={{ base: "0", sm: "auto" }}
+                        roundedTop={{ base: "2xl", sm: "2xl" }}
+                        roundedBottom={{ base: "0", sm: "2xl" }}
+                        pb={{ base: "calc(14px + var(--safe-bottom))", sm: "5" }}
+                        css={DIALOG_SHORT_LANDSCAPE}
                     >
                         <Dialog.Header>
                             <HStack justify="space-between" align="flex-start" w="full" gap="3">

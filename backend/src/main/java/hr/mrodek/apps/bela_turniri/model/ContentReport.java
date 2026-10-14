@@ -40,7 +40,7 @@ public class ContentReport {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    /** Firebase uid of whoever pressed "prijavi". Never null — reporting requires an account. */
+    /** Uid of whoever pressed "prijavi" — a Firebase uid, or a game guest uid for a report filed at the card table. Never null. */
     @Column(name = "reporter_uid", length = 128, nullable = false)
     private String reporterUid;
 
@@ -48,8 +48,9 @@ public class ContentReport {
     @Column(name = "target_type", length = 16, nullable = false)
     private ReportTargetType targetType;
 
-    /** Tournament uuid, pair id as a string, or profile uid — see {@link #targetType}. */
-    @Column(name = "target_id", length = 64, nullable = false)
+    /** Tournament uuid, pair id as a string, profile uid or game uid — see {@link #targetType}.
+     *  128 since 2026-10-12: a guest's game uid is 70 characters. */
+    @Column(name = "target_id", length = 128, nullable = false)
     private String targetId;
 
     @Enumerated(EnumType.STRING)

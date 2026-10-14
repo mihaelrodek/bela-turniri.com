@@ -34,15 +34,22 @@ import { NAVBAR_TOP } from "./navChrome"
    `lg` is 992px, well under 1152px).
    ────────────────────────────────────────────────────────────────────── */
 
-/** The app Container's horizontal padding — `<Container maxW="6xl" py={6}>`
- *  in App.tsx takes Chakra's default `px: { base: 4, md: 6, lg: 8 }`. Only
- *  the two breakpoints these headers are visible at are listed. Keep in sync
- *  with that Container. */
-const PAGE_GUTTER_X = { base: "4", md: "6" } as const
-const PAGE_GUTTER_X_NEG = { base: "-4", md: "-6" } as const
-/** The same two figures as raw lengths — `scroll-padding-inline` is not a
- *  spacing-token prop, so it has to be written out in the `css` escape. */
-const PAGE_GUTTER_LEN = { base: "16px", md: "24px" } as const
+/** The app Container's horizontal padding, per side — App.tsx overrides
+ *  Chakra's default `px` with `max(spacing-4, safe-area inset)` at EVERY
+ *  width. Keep in sync with that Container.
+ *
+ *  2026-10-12, owner: this used to read Chakra's default `{ base: 4, md: 6 }`,
+ *  which the Container no longer has — so from 768 to 1023 px (a tablet in
+ *  portrait, a Fold opened sideways) the band and the pill strip bled 8 px
+ *  past each screen edge and the whole page scrolled sideways. */
+const GUTTER_START = "max(var(--chakra-spacing-4), var(--safe-left))"
+const GUTTER_END = "max(var(--chakra-spacing-4), var(--safe-right))"
+const FULL_BLEED = {
+    marginInlineStart: `calc(-1 * ${GUTTER_START})`,
+    marginInlineEnd: `calc(-1 * ${GUTTER_END})`,
+    paddingInlineStart: GUTTER_START,
+    paddingInlineEnd: GUTTER_END,
+} as const
 
 /** The Container's `py={6}`. The band swallows it and pays it back as
  *  padding, so the painted surface is flush with the navbar's bottom edge
@@ -62,8 +69,7 @@ export function StickyPageHeader({ children, ...rest }: BoxProps) {
             top={NAVBAR_TOP}
             zIndex={100}
             layerStyle="glass.bar"
-            mx={PAGE_GUTTER_X_NEG}
-            px={PAGE_GUTTER_X}
+            css={FULL_BLEED}
             mt={`-${CONTAINER_PY}`}
             pt={CONTAINER_PY}
             pb="2"
@@ -118,10 +124,10 @@ export function StickyHeaderStrip({
             // to be drawn instead of being sheared off by the clip.
             overflowY="hidden"
             py="1"
-            mx={PAGE_GUTTER_X_NEG}
-            px={PAGE_GUTTER_X}
             css={{
-                scrollPaddingInline: PAGE_GUTTER_LEN,
+                ...FULL_BLEED,
+                scrollPaddingInlineStart: GUTTER_START,
+                scrollPaddingInlineEnd: GUTTER_END,
                 scrollSnapType: "inline proximity",
                 overscrollBehaviorX: "contain",
                 scrollbarWidth: "none",

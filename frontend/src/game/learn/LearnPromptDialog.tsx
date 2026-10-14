@@ -1,5 +1,6 @@
 import { Button, Dialog, Portal, Text, VStack } from "@chakra-ui/react"
 import { useTranslation } from "../../i18n"
+import { DIALOG_SHORT_LANDSCAPE } from "../components/dialogFit"
 
 /* ──────────────────────────────────────────────────────────────────────────
    LearnPromptDialog — "Znaš li kartati belu?" (2026-09-29, owner request).
@@ -26,7 +27,7 @@ export default function LearnPromptDialog({ open, onKnows, onLearn }: {
             <Portal>
                 <Dialog.Backdrop backdropFilter="blur(6px)" />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW={{ base: "92%", md: "420px" }} rounded="2xl">
+                    <Dialog.Content maxW={{ base: "92%", sm: "420px" }} rounded="2xl" css={DIALOG_SHORT_LANDSCAPE}>
                         <Dialog.Header>
                             <Dialog.Title fontSize="2xl" fontFamily="heading">{t("game.learn.prompt.title")}</Dialog.Title>
                         </Dialog.Header>

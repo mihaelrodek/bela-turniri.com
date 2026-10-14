@@ -17,7 +17,9 @@ import {
     isClientMessage,
     isLiveActivityToken,
     isOffensiveName,
+    isPlayerUid,
     isReaction,
+    isReportReason,
     isSeat,
     isTargetScore,
     isTrickReview,
@@ -40,6 +42,8 @@ import { newConnId } from "./ids.js"
 import type { LiveActivityHub } from "./liveActivity.js"
 import type { ProfileLookup } from "./profiles.js"
 import type { Lobby } from "./lobby.js"
+import { BlockGraph, NO_MODERATION } from "./moderation.js"
+import type { BlockRelations, ModerationClient, ModerationError } from "./moderation.js"
 import { log } from "./log.js"
 import type { Room } from "./room.js"
 
@@ -183,17 +187,28 @@ export interface HubDeps {
     profiles: ProfileLookup
     /** Lock-screen fan-out; `liveActivity.tokens` lands in its token store. */
     liveActivity: LiveActivityHub
+    /** Reports and blocks (README §3 "Prijava i blokiranje"); absent = nothing
+     *  is stored and no block is ever known, which is what tests get. */
+    moderation?: ModerationClient
 }
 
 export class Hub {
     private readonly deps: HubDeps
     private readonly conns: Set<Conn>
     private heartbeat: ReturnType<typeof setInterval> | null
+    private readonly moderation: ModerationClient
+    /** Who has blocked whom, for everyone who said `hello` (moderation.ts). */
+    readonly blocks: BlockGraph
 
     constructor(deps: HubDeps) {
         this.deps = deps
         this.conns = new Set()
         this.heartbeat = null
+        this.moderation = deps.moderation ?? NO_MODERATION
+        this.blocks = new BlockGraph()
+        // A table where somebody and the viewer have blocked one another is
+        // not listed for that viewer (their own table excepted, in lobby.ts).
+        deps.lobby.setRoomVisibilityFilter((uid, room) => this.blocks.conflictsWith(uid, room.memberUids()))
         this.startHeartbeat()
     }
 
@@ -334,6 +349,61 @@ export class Hub {
             }
         }
         this.deps.lobby.sendActiveSeat(conn)
+        // After the greeting, never before it: "a read never blocks a login".
+        // Until the backend answers, this player simply has no known blocks.
+        void this.loadBlocks(conn, user.uid)
+    }
+
+    /** Read `uid`'s blocks both ways, fold them into the graph, tell the client. */
+    private async loadBlocks(conn: Conn, uid: string): Promise<void> {
+        const rel = await this.moderation.relations(uid)
+        if (!rel) return
+        this.applyBlocks(uid, rel)
+        if (!conn.isClosed()) conn.send({ t: "player.blocks", blocked: rel.blocked })
+    }
+
+    private applyBlocks(uid: string, rel: BlockRelations): void {
+        this.blocks.apply(uid, rel)
+        // Somebody's lobby list may have just lost (or regained) a table.
+        this.deps.lobby.changed()
+    }
+
+    /**
+     * A block keeps two people apart: refuse a NEWCOMER at a table where
+     * anyone and they have blocked one another. A player walking back to a
+     * seat they already hold is let through — the block does not evict them.
+     * Deliberately vague ("Ne možeš ući u ovu sobu"): naming who would tell
+     * the blocked person they were blocked.
+     */
+    private assertNotBlockedFrom(room: Room, conn: Conn): void {
+        const uid = conn.user?.uid
+        if (!uid || room.seatOfUid(uid) !== null || room.hasConnFor(uid)) return
+        if (this.blocks.conflictsWith(uid, room.memberUids())) throw new ProtocolError("BLOCKED")
+    }
+
+    /** `player.*` may only name someone you are actually at a table with. */
+    private requireRoomMate(conn: Conn, uid: string): void {
+        const room = this.roomOf(conn)
+        if (!room || !room.memberUids().has(uid)) {
+            throw new ProtocolError("BAD_REQUEST", "Taj igrač nije u tvojoj sobi.")
+        }
+    }
+
+    private moderationFailure(error: ModerationError): ProtocolError {
+        switch (error) {
+            case "ALREADY_REPORTED":
+                return new ProtocolError("ALREADY_REPORTED")
+            case "RATE_LIMITED":
+                return new ProtocolError("RATE_LIMITED", "Previše prijava, pokušaj kasnije.")
+            case "CANNOT_REPORT_SELF":
+                return new ProtocolError("BAD_REQUEST", "Ne možeš prijaviti ni blokirati sebe.")
+            case "NOT_FOUND":
+                return new ProtocolError("BAD_REQUEST", "Igrač nije pronađen.")
+            case "BAD_REQUEST":
+                return new ProtocolError("BAD_REQUEST")
+            case "UNAVAILABLE":
+                return new ProtocolError("BAD_REQUEST", "Trenutačno nije moguće. Pokušaj kasnije.")
+        }
     }
 
     private async dispatch(conn: Conn, msg: ClientMessage): Promise<void> {
@@ -399,6 +469,7 @@ export class Hub {
                 }
                 const room = this.deps.lobby.require(msg.roomId)
                 room.assertCanJoin(conn, false)
+                this.assertNotBlockedFrom(room, conn)
                 this.requireSingleSeat(conn, room.id)
                 if (conn.roomId !== room.id) this.leaveCurrentRoom(conn)
                 const wasSeated = this.heldSeatIn(room, conn)
@@ -416,6 +487,7 @@ export class Hub {
                 }
                 const room = this.deps.lobby.findByCode(msg.code)
                 room.assertCanJoin(conn, true)
+                this.assertNotBlockedFrom(room, conn)
                 this.requireSingleSeat(conn, room.id)
                 if (conn.roomId !== room.id) this.leaveCurrentRoom(conn)
                 const wasSeated = this.heldSeatIn(room, conn)
@@ -681,7 +753,47 @@ export class Hub {
                 if (!conn.takeReaction(Date.now())) {
                     throw new ProtocolError("RATE_LIMITED", "Prebrzo šaljete reakcije.")
                 }
-                handleReaction(room, conn, msg.reaction)
+                handleReaction(room, conn, msg.reaction, (to, from) => this.blocks.eitherWay(to, from))
+                return
+            }
+
+            case "player.report": {
+                /* "Prijavi igrača" (README §3 "Prijava i blokiranje"). Shape
+                   first, then "is this somebody at your table", then the
+                   backend, which owns the rules (self, one open report per
+                   target, 10 an hour). */
+                if (!isPlayerUid(msg.uid) || !isReportReason(msg.reason) ||
+                    (msg.message !== undefined && (typeof msg.message !== "string" || msg.message.length > LIMITS.reportMessageMax))) {
+                    throw new ProtocolError("BAD_REQUEST", "Neispravna prijava.")
+                }
+                if (!conn.user) throw new ProtocolError("UNAUTHENTICATED")
+                if (msg.uid === conn.user.uid) throw new ProtocolError("BAD_REQUEST", "Ne možeš prijaviti sebe.")
+                this.requireRoomMate(conn, msg.uid)
+                const result = await this.moderation.report(conn.user.uid, msg.uid, msg.reason, msg.message?.trim() || undefined)
+                if (!result.ok) throw this.moderationFailure(result.error)
+                log.info("player.reported", { uid: conn.user.uid, target: msg.uid, reason: msg.reason })
+                conn.send({ t: "player.reported", uid: msg.uid })
+                return
+            }
+
+            case "player.block":
+            case "player.unblock": {
+                if (!isPlayerUid(msg.uid)) throw new ProtocolError("BAD_REQUEST")
+                if (!conn.user) throw new ProtocolError("UNAUTHENTICATED")
+                const me = conn.user.uid
+                if (msg.uid === me) throw new ProtocolError("BAD_REQUEST", "Ne možeš blokirati sebe.")
+                // Blocking needs a face you have seen; unblocking works from
+                // the list in the settings sheet, wherever that player is.
+                if (msg.t === "player.block") this.requireRoomMate(conn, msg.uid)
+                const result = msg.t === "player.block"
+                    ? await this.moderation.block(me, msg.uid)
+                    : await this.moderation.unblock(me, msg.uid)
+                if (!result.ok) throw this.moderationFailure(result.error)
+                this.applyBlocks(me, result.value)
+                // Every tab of this player hides the same photos.
+                for (const c of this.conns) {
+                    if (c.user?.uid === me) c.send({ t: "player.blocks", blocked: result.value.blocked })
+                }
                 return
             }
         }

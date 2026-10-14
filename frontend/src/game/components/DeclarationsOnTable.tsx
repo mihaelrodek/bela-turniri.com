@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type Ref } from "react"
+import { useCallback, useLayoutEffect, useRef, type CSSProperties, type Ref } from "react"
 import { Box, Flex } from "@chakra-ui/react"
 import type { Card, Seat } from "@bela/protocol"
 import type { Declaration, Team } from "@bela/engine"
@@ -17,8 +17,8 @@ import { SHORT, TEAM, WIDE, type TeamSide } from "./tableStyles"
    no-play window after `DECLARATIONS_REVEALED`, every seat of the scoring
    pair has its declaration cards face up on the felt just inboard of its
    avatar — a fanned row under the partner (and under a spectator's bottom
-   seat), a fanned column beside each flank seat, and a row at the foot of
-   the felt for the viewer's own. Only the scoring pair ever has cards here,
+   seat), stacked rows beside each flank seat (a column until 2026-10-13),
+   and a row at the foot of the felt for the viewer's own. Only the scoring pair ever has cards here,
    because only the scoring pair's are ever sent (README §1.4). Next to each
    group, at the end facing the table's centre, a small badge says what it
    is worth — "+20", "+150" — and nothing else: the cards are the
@@ -47,6 +47,31 @@ import { SHORT, TEAM, WIDE, type TeamSide } from "./tableStyles"
    of my hand flying over (`CardFlight`, driven by the page), so their
    group starts invisible (`myCardsHidden`) and shows — badge fading in —
    once the flight has landed. Reduced motion drops every animation.
+
+   NO FLICKER (2026-10-13, owner report from an iPhone). The throw-in used
+   to start in a passive `useEffect`, i.e. AFTER the first paint: for one
+   frame every card lay fully drawn on its slot, then jumped to the avatar
+   at opacity 0 and was thrown in — the flash the owner saw on every reveal.
+   Every animation here now starts in a LAYOUT effect, so the first painted
+   frame already is the animation's first keyframe. My own cards are
+   hidden and shown ONE BY ONE (`myHiddenCards`), so the page can hand each
+   over to and from its flying clone in the same frame.
+
+   LAYOUT (2026-10-13, owner: the flank columns showed a 26 px strip of
+   each card and sat on the avatar and the name). Every seat's cards now
+   lie in ROWS, one row per declaration — the flanks too, rows stacked and
+   centred on the seat's height, just inboard of the seat block (the old
+   portrait formula ignored the seat's edge clamp and put the column under
+   the name on a phone). Each card but the last shows `ROW_EXPOSURE` px —
+   26 of 56, 46 %, the rank-and-suit corner whole. A seat's rows are FITTED
+   to the felt in a layout effect (`--decl-fit`, never above `--decl-k`):
+   a flank row may reach the table's centre line (or past it when the
+   opposite flank has nothing), the vertical stack stays between the
+   partner's seat and the foot of the felt, a top/bottom row stays inside
+   the felt's width. When both flanks have cards and it buys a bigger
+   card, they STAGGER (`--decl-shift`): the left's rows just above the
+   centre line, the right's just below, each free to cross it. A flank's badge hangs off the row's inboard end; a
+   top/bottom badge off its inboard edge, centred on its own group.
    ────────────────────────────────────────────────────────────────────── */
 
 /** The throw-in, one card: rise (180) + hold (160) + throw (280). */
@@ -66,18 +91,22 @@ const WOBBLE_DEG = 6
 const THROW_EASING = "cubic-bezier(0.22, 1.2, 0.36, 1)"
 /** The badge's fade, once the last card of its group is down. */
 const BADGE_MS = 160
-/** The visible strip of every card but the last, in a row and in a column. */
+/** The visible strip of every card but the last: 26 of the `sm` card's
+ *  56 px, 46 % — the whole rank-and-suit corner (2026-10-13, owner asked
+ *  for 40–50 %; the flank columns showed 26 of 90 px, a sliver). */
 const ROW_EXPOSURE = 26
-const COLUMN_EXPOSURE = 26
+/** How far a flank's badge reaches past the end of its row (a 34 px badge
+ *  overlapping the last card by 10). Counted in the fit. */
+const FLANK_BADGE_REACH = 24
+const FLANK_BADGE_OVERLAP = 10
+/** The fit (`--decl-fit`): felt kept clear at the centre line between two
+ *  flanks' rows, at the felt's edges and under the partner's seat. */
+const FIT_CENTRE_GAP = 10
+const FIT_EDGE = 6
+/** Never smaller than this, whatever the fit says: a card has to stay a card. */
+const FIT_MIN = 0.5
 
-/** The cards of one seat, as they lie: one group per declaration, side by
- *  side under the top/bottom seats, stacked beside the flanks. */
-const FLOW: Record<TablePosition, "row" | "column"> = {
-    top: "row",
-    bottom: "row",
-    left: "column",
-    right: "column",
-}
+const isFlank = (position: TablePosition) => position === "left" || position === "right"
 
 /** Where a seat's cards lie, against the table's own geometry variables.
  *  Each slot is anchored at the edge nearest its seat and scales about that
@@ -90,47 +119,54 @@ export type DeclSlotFn = (position: TablePosition, spectator: boolean) => CSSPro
 
 function slotStyle(position: TablePosition, spectator: boolean): CSSProperties {
     switch (position) {
+        // Under the partner's seat block, its bottom edge stated with the
+        // SAME clamp `SEAT_ANCHORS.top` uses (2026-10-13: the old formula
+        // skipped the clamp and started 8 px inside the block).
         case "top":
             return {
                 left: "50%",
-                top: "calc(100% - var(--cy-bottom) - var(--seat-y) - 8px)",
-                transform: "translate(-50%, 0) scale(var(--decl-k, 1))",
+                top: "calc(100% - min(calc(100% - var(--seat-h)), calc(var(--cy-bottom) + var(--seat-y) + 14px)) + 4px)",
+                transform: "translate(-50%, 0) scale(var(--decl-fit, var(--decl-k, 1)))",
                 transformOrigin: "top center",
             }
         case "bottom":
             return spectator
                 ? {
                       left: "50%",
-                      bottom: "calc(100% - var(--table-cy) - var(--seat-y) + 6px)",
-                      transform: "translate(-50%, 0) scale(var(--decl-k, 1))",
+                      bottom: "calc(100% - min(calc(100% - var(--seat-h)), calc(var(--table-cy) + var(--seat-y))) + 4px)",
+                      transform: "translate(-50%, 0) scale(var(--decl-fit, var(--decl-k, 1)))",
                       transformOrigin: "bottom center",
                   }
                 : {
                       left: "50%",
                       bottom: "2px",
-                      transform: "translate(-50%, 0) scale(var(--decl-k, 1))",
+                      transform: "translate(-50%, 0) scale(var(--decl-fit, var(--decl-k, 1)))",
                       transformOrigin: "bottom center",
                   }
+        // Just inboard of the flank's seat block — its inner edge with the
+        // `--seat-gutter` clamp of `SEAT_ANCHORS.left/right` (on a 390 px
+        // phone that clamp is what places the seat, and the old
+        // `50% - --seat-x` slot lay 36 px inside it, on the avatar).
         case "left":
             return {
-                left: "calc(50% - var(--seat-x) + 6px)",
+                left: "calc(max(calc(var(--seat-w) + var(--seat-gutter)), calc(50% - var(--seat-x))) + 6px)",
                 top: "var(--table-cy)",
-                transform: "translate(0, -50%) scale(var(--decl-k, 1))",
+                transform: "translate(0, calc(-50% + var(--decl-shift, 0px))) scale(var(--decl-fit, var(--decl-k, 1)))",
                 transformOrigin: "left center",
             }
         case "right":
             return {
-                right: "calc(50% - var(--seat-x) + 6px)",
+                right: "calc(max(calc(var(--seat-w) + var(--seat-gutter)), calc(50% - var(--seat-x))) + 6px)",
                 top: "var(--table-cy)",
-                transform: "translate(0, -50%) scale(var(--decl-k, 1))",
+                transform: "translate(0, calc(-50% + var(--decl-shift, 0px))) scale(var(--decl-fit, var(--decl-k, 1)))",
                 transformOrigin: "right center",
             }
     }
 }
 
 /** The badge's place beside its group: the EDGE facing the table's centre.
- *  A flank column's inboard side is the one toward the centre, so the badge
- *  hangs off it, vertically centred. A row (top/bottom) used to put it after
+ *  A flank's rows run toward the centre, so the badge hangs off the row's
+ *  inboard end, vertically centred. A row (top/bottom) used to put it after
  *  its last card — and a seat with TWO declarations (two tercas) laid the
  *  second group right over the first group's badge, so only one "+20" was
  *  ever seen (2026-10-12, owner report). The badge now sits on the row's
@@ -139,10 +175,13 @@ function slotStyle(position: TablePosition, spectator: boolean): CSSProperties {
  *  it; and every badge paints above the cards (`zIndex`). */
 function badgeStyle(position: TablePosition): CSSProperties {
     switch (position) {
+        // A flank's row runs toward the centre, so its badge hangs off the
+        // row's inboard END, overlapping the last card a little so it reads
+        // as that group's (2026-10-13).
         case "right":
-            return { top: "50%", right: "100%", transform: "translate(-6px, -50%)" }
+            return { top: "50%", right: "100%", transform: `translate(${FLANK_BADGE_OVERLAP}px, -50%)` }
         case "left":
-            return { top: "50%", left: "100%", transform: "translate(6px, -50%)" }
+            return { top: "50%", left: "100%", transform: `translate(-${FLANK_BADGE_OVERLAP}px, -50%)` }
         case "top":
             return { left: "50%", top: "100%", transform: "translate(-50%, -8px)" }
         case "bottom":
@@ -155,12 +194,12 @@ export default function DeclarationsOnTable({
     scoringTeam,
     mySeat,
     leaving,
-    myCardsHidden,
+    myHiddenCards,
+    myBadgeShown,
     reducedMotion,
     rootRef,
     slotFor = slotStyle,
     scale,
-    layout = "portrait",
 }: {
     /** The SCORING pair only — what `DECLARATIONS_REVEALED` carries. */
     perSeat: Partial<Record<Seat, Declaration[]>>
@@ -169,8 +208,12 @@ export default function DeclarationsOnTable({
     mySeat: Seat | null
     /** The window is over: everybody else's cards deal back to their seats. */
     leaving: boolean
-    /** My own group stays invisible while the real cards are in flight. */
-    myCardsHidden: boolean
+    /** My own cards that are NOT on the felt right now — still in the hand,
+     *  or riding their flying clone (2026-10-13: per card, so the page can
+     *  swap each one with its clone in the same frame). */
+    myHiddenCards: ReadonlySet<Card>
+    /** My badge: in once every card of mine has landed, out as they leave. */
+    myBadgeShown: boolean
     reducedMotion: boolean
     /** The layer's root, for the page to find my slots (`data-decl-card`)
      *  and measure where the flight has to land. */
@@ -181,10 +224,6 @@ export default function DeclarationsOnTable({
     slotFor?: DeclSlotFn
     /** A fixed `--decl-k` in place of the breakpoint steps. */
     scale?: string
-    /** `landscape` (sixth pass, 2026-10-12): a flank seat's cards lie in
-     *  ROWS like everybody else's — one row per declaration, the rows
-     *  stacked — instead of portrait's narrow column. Portrait unchanged. */
-    layout?: "portrait" | "landscape"
 }) {
     const { t } = useTranslation()
     const [prefs] = useGamePrefs()
@@ -196,9 +235,12 @@ export default function DeclarationsOnTable({
     const side: TeamSide = scoringTeam !== null && scoringTeam !== viewerTeam ? "them" : "us"
 
     /* Every card node of the OTHER seats, with the direction it is thrown
-       from, and every badge — for the WAAPI passes below. */
+       from, every badge, and every seat's block — for the WAAPI passes and
+       the fit below. */
     const cardNodes = useRef(new Map<Card, { node: HTMLElement; dx: number; dy: number }>())
     const badgeNodes = useRef(new Map<string, { node: HTMLElement; mine: boolean }>())
+    const seatNodes = useRef(new Map<TablePosition, HTMLElement>())
+    const layerRef = useRef<HTMLDivElement | null>(null)
     const registerCard = (card: Card, dx: number, dy: number) => (node: HTMLElement | null) => {
         if (node) cardNodes.current.set(card, { node, dx, dy })
         else cardNodes.current.delete(card)
@@ -207,12 +249,101 @@ export default function DeclarationsOnTable({
         if (node) badgeNodes.current.set(key, { node, mine })
         else badgeNodes.current.delete(key)
     }
+    const registerSeat = (position: TablePosition) => (node: HTMLElement | null) => {
+        if (node) seatNodes.current.set(position, node)
+        else seatNodes.current.delete(position)
+    }
+    // The page's ref and ours on the one root.
+    const setRoot = useCallback((node: HTMLDivElement | null) => {
+        layerRef.current = node
+        if (typeof rootRef === "function") rootRef(node)
+        else if (rootRef) (rootRef as { current: HTMLDivElement | null }).current = node
+    }, [rootRef])
     const canAnimate = (node: HTMLElement) => typeof node.animate === "function"
 
+    /* THE FIT (2026-10-13). Each seat's block is scaled to the felt it has:
+       `--decl-fit` = the largest factor up to `--decl-k` at which its rows
+       stay clear of the seats and of each other. `offsetWidth/Left/Top`
+       ignore transforms, so these are the block's natural box and its
+       anchor whatever the current scale. A layout effect, so the first
+       painted frame — and the page's measurement of my landing slots,
+       which runs a render later — already sees the fitted size; refitted
+       when the felt changes size. */
+    useLayoutEffect(() => {
+        const root = layerRef.current
+        if (!root) return
+        const fit = () => {
+            const baseK = Number.parseFloat(getComputedStyle(root).getPropertyValue("--decl-k")) || 1
+            const width = root.clientWidth
+            const height = root.clientHeight
+            if (width === 0 || height === 0) return
+            const nodes = seatNodes.current
+            const topSeat = root.parentElement?.querySelector<HTMLElement>('[data-table-seat="top"]')
+            const topSeatBottom = topSeat ? topSeat.offsetTop + topSeat.offsetHeight : 0
+            const clampK = (...limits: number[]) => Math.max(FIT_MIN, Math.min(baseK, ...limits))
+            const bothFlanks = nodes.has("left") && nodes.has("right")
+            /* A flank's two ways to lie. CENTRED on the seat's height (its
+               rows may reach the centre line, or the far seat when the
+               other flank is empty), or — only when BOTH flanks have
+               cards — STAGGERED: the left's rows above the centre line,
+               the right's below, each free to run the whole width between
+               the seats. Whichever lets the smaller of the two be bigger
+               wins; on a 390 px phone one terca a side is 0.64 centred and
+               0.86 (the cap) staggered. */
+            const flank = new Map<TablePosition, { centred: number; staggered: number; height: number }>()
+            for (const position of ["left", "right"] as const) {
+                const node = nodes.get(position)
+                if (!node) continue
+                const naturalW = node.offsetWidth + FLANK_BADGE_REACH
+                const naturalH = node.offsetHeight
+                if (naturalW === 0 || naturalH === 0) continue
+                // The anchor's distance from its own side of the felt.
+                const edge = position === "left" ? node.offsetLeft : width - node.offsetLeft - node.offsetWidth
+                const cy = node.offsetTop
+                const above = cy - topSeatBottom - FIT_EDGE
+                const below = height - cy - FIT_EDGE
+                const centredW = bothFlanks ? width / 2 - FIT_CENTRE_GAP / 2 - edge : width - 2 * edge
+                const centred = clampK(centredW / naturalW, (2 * Math.min(above, below)) / naturalH)
+                const staggered = clampK(
+                    (width - 2 * edge) / naturalW,
+                    ((position === "left" ? above : below) - FIT_CENTRE_GAP / 2) / naturalH,
+                )
+                flank.set(position, { centred, staggered, height: naturalH })
+            }
+            const worst = (mode: "centred" | "staggered") =>
+                Math.min(...Array.from(flank.values(), (entry) => entry[mode]))
+            const stagger = bothFlanks && flank.size === 2 && worst("staggered") > worst("centred") + 0.02
+            for (const [position, node] of nodes) {
+                const entry = flank.get(position)
+                if (entry) {
+                    const k = stagger ? entry.staggered : entry.centred
+                    const shift = stagger ? (entry.height * k) / 2 + FIT_CENTRE_GAP / 2 : 0
+                    node.style.setProperty("--decl-fit", k.toFixed(3))
+                    node.style.setProperty("--decl-shift", `${(position === "left" ? -shift : shift).toFixed(1)}px`)
+                    continue
+                }
+                if (isFlank(position)) continue
+                // A row under the partner or at the foot: the felt's width.
+                const naturalW = node.offsetWidth
+                if (naturalW === 0) continue
+                node.style.setProperty("--decl-fit", clampK((width - 2 * FIT_EDGE) / naturalW).toFixed(3))
+            }
+        }
+        fit()
+        if (typeof ResizeObserver === "undefined") return
+        const observer = new ResizeObserver(fit)
+        observer.observe(root)
+        return () => observer.disconnect()
+    }, [])
+
     // The throw-in, once, on mount — every card together; the other seats'
-    // badges fade in as they land. (Effectively mount-only: the set of cards is fixed
-    // for the life of one reveal, and the page remounts the layer per reveal.)
-    useEffect(() => {
+    // badges fade in as they land. A LAYOUT effect (2026-10-13): started
+    // from `useEffect` the cards painted one frame fully drawn on their
+    // slots before the first keyframe pulled them back to the avatar —
+    // the reveal's flash. (Effectively mount-only: the set of cards is
+    // fixed for the life of one reveal, and the page remounts the layer
+    // per reveal.)
+    useLayoutEffect(() => {
         if (reducedMotion) return
         const animations: Animation[] = []
         for (const { node, dx, dy } of cardNodes.current.values()) {
@@ -250,22 +381,37 @@ export default function DeclarationsOnTable({
         return () => animations.forEach((animation) => animation.cancel())
     }, [reducedMotion])
 
-    // My own badge: in as my last card lands (the page flips
-    // `myCardsHidden` on the flight's `onDone`).
-    useEffect(() => {
-        if (myCardsHidden || reducedMotion) return
+    // My own badge: in as my last card lands, out as my cards take off for
+    // home (the page drives `myBadgeShown`). `fill: both` holds each end
+    // state, so the inline opacity below never shows through between them.
+    const myBadgeWasShown = useRef(false)
+    useLayoutEffect(() => {
+        if (reducedMotion) return
+        if (!myBadgeShown && !myBadgeWasShown.current) return
+        myBadgeWasShown.current = true
         const animations: Animation[] = []
         for (const { node, mine } of badgeNodes.current.values()) {
-            if (!mine || !canAnimate(node)) continue
-            animations.push(node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: BADGE_MS, easing: "ease-out", fill: "both" }))
+            if (!mine) continue
+            if (!canAnimate(node)) {
+                node.style.opacity = myBadgeShown ? "1" : "0"
+                continue
+            }
+            animations.push(
+                node.animate(myBadgeShown ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], {
+                    duration: BADGE_MS,
+                    easing: myBadgeShown ? "ease-out" : "ease-in",
+                    fill: "both",
+                }),
+            )
         }
         return () => animations.forEach((animation) => animation.cancel())
-    }, [myCardsHidden, reducedMotion])
+    }, [myBadgeShown, reducedMotion])
 
     // …and back out towards the seat when the window closes, badges fading
     // with their cards. `fill: forwards` keeps everything gone until the
-    // page unmounts the layer.
-    useEffect(() => {
+    // page unmounts the layer; a layout effect, so the frame `leaving`
+    // commits is already the deal-out's first.
+    useLayoutEffect(() => {
         if (!leaving || reducedMotion) return
         const animations: Animation[] = []
         for (const { node, dx, dy } of cardNodes.current.values()) {
@@ -296,7 +442,7 @@ export default function DeclarationsOnTable({
 
     return (
         <Box
-            ref={rootRef}
+            ref={setRoot}
             role="group"
             aria-label={t("game.declarations.title")}
             position="absolute"
@@ -317,33 +463,25 @@ export default function DeclarationsOnTable({
                 const declarations = perSeat[seat]
                 if (!declarations || declarations.length === 0) return null
                 const position = positionOf(seat, mySeat)
-                const landscapeFlank = layout === "landscape" && (position === "left" || position === "right")
-                // How the cards of ONE declaration run, and how a seat's
-                // several declarations sit beside each other.
-                const flow = landscapeFlank ? "row" : FLOW[position]
-                const seatFlow = landscapeFlank ? "column" : FLOW[position]
+                const flank = isFlank(position)
                 const mine = seat === mySeat
                 const vector = positionVector(position)
                 return (
                     <Flex
                         key={seat}
+                        ref={registerSeat(position)}
                         data-decl-seat={seat}
                         position="absolute"
-                        direction={seatFlow}
-                        // A landscape flank's rows hug the seat's side, so
-                        // each row's badge sits at its own inboard end.
-                        align={landscapeFlank
-                            ? (position === "left" ? "flex-start" : "flex-end")
-                            : flow === "row" ? "flex-end" : "center"}
-                        // Wider between two groups of one seat (2026-10-12):
-                        // a badge is 34 px and a second group lay 8 px on.
-                        // Stacked rows need less.
-                        gap={landscapeFlank ? "2" : "3"}
+                        // One ROW per declaration everywhere (2026-10-13):
+                        // a flank's rows stacked and hugging the seat's side
+                        // (each badge at its own row's inboard end), the
+                        // top/bottom seat's side by side.
+                        direction={flank ? "column" : "row"}
+                        align={flank ? (position === "left" ? "flex-start" : "flex-end") : "flex-end"}
+                        // A badge is 34 px and hangs between two groups of
+                        // one seat side by side; stacked rows need less.
+                        gap={flank ? "2" : "3"}
                         style={slotFor(position, spectator)}
-                        // Mine are measured by the page while invisible and
-                        // shown the instant the flight lands; visibility,
-                        // not display, so the rects exist either way.
-                        visibility={mine && myCardsHidden ? "hidden" : undefined}
                     >
                         {declarations.map((declaration) => {
                             const groupKey = `${seat}:${declaration.cards.join("-")}`
@@ -351,31 +489,28 @@ export default function DeclarationsOnTable({
                                 <Flex
                                     key={groupKey}
                                     position="relative"
-                                    direction={flow}
+                                    direction="row"
                                     align="flex-start"
                                     flexShrink={0}
                                 >
-                                    {declaration.cards.map((card, i) => {
-                                        return (
-                                            <Box
-                                                key={card}
-                                                data-decl-card={card}
-                                                ref={mine ? undefined : registerCard(card, vector.x * DEAL_DISTANCE, vector.y * DEAL_DISTANCE)}
-                                                flexShrink={0}
-                                                w={`${cardW}px`}
-                                                h={`${cardH}px`}
-                                                style={
-                                                    i === 0
-                                                        ? undefined
-                                                        : flow === "row"
-                                                          ? { marginLeft: `${ROW_EXPOSURE - cardW}px` }
-                                                          : { marginTop: `${COLUMN_EXPOSURE - cardH}px` }
-                                                }
-                                            >
-                                                <PlayingCard card={card} size="sm" />
-                                            </Box>
-                                        )
-                                    })}
+                                    {declaration.cards.map((card, i) => (
+                                        <Box
+                                            key={card}
+                                            data-decl-card={card}
+                                            ref={mine ? undefined : registerCard(card, vector.x * DEAL_DISTANCE, vector.y * DEAL_DISTANCE)}
+                                            flexShrink={0}
+                                            w={`${cardW}px`}
+                                            h={`${cardH}px`}
+                                            // Mine are measured by the page while
+                                            // invisible and shown the frame their
+                                            // clone lands; visibility, not display,
+                                            // so the rects exist either way.
+                                            visibility={mine && myHiddenCards.has(card) ? "hidden" : undefined}
+                                            style={i === 0 ? undefined : { marginLeft: `${ROW_EXPOSURE - cardW}px` }}
+                                        >
+                                            <PlayingCard card={card} size="sm" />
+                                        </Box>
+                                    ))}
                                     {/* The value, and only the value. Starts
                                         invisible (the fade sets it) unless
                                         nothing animates at all. */}
@@ -402,7 +537,7 @@ export default function DeclarationsOnTable({
                                         lineHeight="1"
                                         whiteSpace="nowrap"
                                         boxShadow="0 1px 3px rgba(0,0,0,0.18)"
-                                        opacity={reducedMotion ? 1 : 0}
+                                        opacity={reducedMotion ? (mine && !myBadgeShown ? 0 : 1) : 0}
                                     >
                                         +{declaration.points}
                                     </Flex>

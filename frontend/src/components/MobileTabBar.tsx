@@ -13,6 +13,7 @@ import NewBadge from "./NewBadge"
 import { preloadVectorBasemap } from "../utils/mapPreload"
 import { mapPageFactory } from "../routes/lazyPages"
 import { SHORT_LANDSCAPE } from "../utils/shortLandscape"
+import { NAV_TOP } from "./navChrome"
 
 /**
  * "Live" (app-icon-style) count badge on the centre disc's top-right
@@ -299,11 +300,13 @@ export default function MobileTabBar() {
             // — the bottom tab bar replaces it as the canonical mobile
             // navigation surface.
             data-tour="nav-items"
-            display={{ base: "flex", md: "none" }}
+            display="flex"
             // A phone held sideways (2026-10-12, owner) has no height for a
             // 64 px bar on its floor: the compact NavBar row carries the same
             // five destinations there, whatever the width (see NavBar.tsx).
-            css={{ [SHORT_LANDSCAPE]: { display: "none" } }}
+            // Same from 600 px (`NAV_TOP`): a Fold opened in portrait or a
+            // small tablet gets the header pills instead of a phone bar.
+            css={{ [NAV_TOP]: { display: "none" }, [SHORT_LANDSCAPE]: { display: "none" } }}
             position="fixed"
             left="0"
             right="0"

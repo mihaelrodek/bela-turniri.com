@@ -40,6 +40,7 @@ export const profile: ProfileDict = {
     "tab.dashboard": "Dashboard",
     "tab.gameAnalytics": "Game analytics",
     "tab.playersList": "Player list",
+    "tab.onlinePlayers": "Online players",
     "tab.contactMessages": "Messages",
     "tab.gameStats": "Stats",
 
@@ -349,6 +350,7 @@ export const profile: ProfileDict = {
     "report.error.self": "You can't report your own content",
     "report.error.notFound": "This content no longer exists",
     "report.error.generic": "Failed to submit report",
+    "report.error.already": "You've already reported this — it's awaiting review",
 
     // --- Blocking ------------------------------------------------------------------
     "blocks.blockItem": "Block user",

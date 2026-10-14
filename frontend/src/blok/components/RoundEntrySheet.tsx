@@ -4,6 +4,7 @@ import { FiTrash2 } from "react-icons/fi"
 import { scoreManualDeal, type RoundOutcome } from "@bela/engine"
 import ConfirmDialog from "../../components/ConfirmDialog"
 import { useTranslation } from "../../i18n"
+import { useShortLandscape } from "../../hooks/useShortLandscape"
 import SuitGlyph from "../../game/components/SuitGlyph"
 import { SUITS } from "../../game/util/cards"
 import {
@@ -168,6 +169,72 @@ const STEP_VARS: Record<SheetStep, Record<string, string>> = {
     xxs: vars(36, 4, 8, 36, 5, 3, 24, 30, 6, 4, 6, 4, 0, "none"),
 }
 
+/* ─────────── a phone on its side: two panes, not one long scroll ───────────
+   2026-10-12, owner. Below 480 px of height the sheet used to stack header,
+   cards, declarations, trump AND the pad into one column and scroll it — on a
+   375 px landscape phone that put the pad two screens down from the figure it
+   types into. The width is what a sideways phone has plenty of, so the sheet
+   becomes a grid: who-called, the two side cards and the declarations / trump
+   (scrolling on its own if it must) on the left; the pad and Odustani /
+   Spremi on the right, full height, keys sized to the height that is there.
+
+   Each piece is placed by class name rather than by `data-part`, because the
+   side cards are a plain HStack that has no slot part of its own. */
+const LANDSCAPE_CLASS = {
+    header: "blok-entry-header",
+    cards: "blok-entry-cards",
+    body: "blok-entry-body",
+    footer: "blok-entry-footer",
+} as const
+
+/** Left-pane gutters: the notch side gets the safe-area inset, the inner edge
+ *  (next to the pad) only a small gap. */
+const LEFT_PANE = {
+    paddingInlineStart: "max(var(--chakra-spacing-4), var(--safe-left))",
+    paddingInlineEnd: "var(--chakra-spacing-2)",
+}
+
+const LANDSCAPE_CSS = {
+    ...STEP_VARS.xs,
+    "--blok-entry-control-h": "44px",
+    "--blok-card-fs": "28px",
+    "--blok-key-gap": "6px",
+    "--blok-btn-mt": "8px",
+    "--blok-foot-pb": "10px",
+    "--blok-body-py": "10px",
+    /* Four rows of keys + gaps + the 44 px button row + paddings fill the
+       height; whatever is left is shared by the keys, between the xs size and
+       the roomy one. */
+    "--blok-key-h": "clamp(36px, calc((100dvh - 100px - var(--safe-bottom)) / 4), 60px)",
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
+    gridTemplateRows: "auto auto minmax(0, 1fr)",
+    overflow: "hidden",
+    [`& > .${LANDSCAPE_CLASS.header}`]: { gridColumn: "1", gridRow: "1", ...LEFT_PANE },
+    [`& > .${LANDSCAPE_CLASS.cards}`]: { gridColumn: "1", gridRow: "2", ...LEFT_PANE },
+    [`& > .${LANDSCAPE_CLASS.body}`]: {
+        gridColumn: "1",
+        gridRow: "3",
+        minHeight: "0",
+        overflowY: "auto",
+        overscrollBehavior: "contain",
+        ...LEFT_PANE,
+    },
+    [`& > .${LANDSCAPE_CLASS.footer}`]: {
+        gridColumn: "2",
+        gridRow: "1 / -1",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        minHeight: "0",
+        overflowY: "auto",
+        paddingTop: "calc(var(--blok-body-py) + var(--safe-top))",
+        paddingInlineStart: "var(--chakra-spacing-2)",
+        borderInlineStartWidth: "1px",
+        borderColor: "border.subtle",
+    },
+}
+
 /** Visible height in CSS px, live (toolbar show/hide, rotation, resize). */
 function useVisibleHeight(): number {
     const read = () =>
@@ -224,6 +291,7 @@ export default function RoundEntrySheet({
     declarationsRule?: BlokDeclarationsRule
 }) {
     const step = stepFor(useVisibleHeight())
+    const landscape = useShortLandscape()
     return (
         <Drawer.Root
             open={open}
@@ -247,19 +315,25 @@ export default function RoundEntrySheet({
                            The layer style is the same treatment every dialog
                            in the app already gets. */
                         layerStyle="glass.panel"
-                        h={{ base: "100dvh", md: "auto" }}
+                        h={landscape ? "100dvh" : { base: "100dvh", md: "auto" }}
                         maxH="100dvh"
-                        maxW={{ base: "100%", md: "520px" }}
+                        maxW={landscape ? "100%" : { base: "100%", md: "520px" }}
                         mx="auto"
-                        roundedTop={{ base: "0", md: "l3" }}
-                        data-step={step}
-                        css={{
-                            ...STEP_VARS[step],
-                            // Landscape phone: nothing to pin, the sheet scrolls as one.
-                            ...(step === "xxs"
-                                ? { overflowY: "auto", "& [data-part='body']": { flex: "none", overflow: "visible" } }
-                                : {}),
-                        }}
+                        roundedTop={landscape ? "0" : { base: "0", md: "l3" }}
+                        data-step={landscape ? "landscape" : step}
+                        css={
+                            landscape
+                                ? LANDSCAPE_CSS
+                                : {
+                                      ...STEP_VARS[step],
+                                      // Too short for pinned cards + pad and not
+                                      // landscape (a split-screen window): the
+                                      // sheet scrolls as one.
+                                      ...(step === "xxs"
+                                          ? { overflowY: "auto", "& [data-part='body']": { flex: "none", overflow: "visible" } }
+                                          : {}),
+                                  }
+                        }
                     >
                         <EntryForm
                             caller={caller}
@@ -597,7 +671,7 @@ function EntryForm({
                 dialog — and each chip carries the full "Zvao MI" sentence as
                 its accessible name, so `round.calledBy` still does the
                 speaking and nothing announces a bare side name. */}
-            <Drawer.Header px="4" pt="var(--blok-hdr-pt, 16px)" pb="2" display="block">
+            <Drawer.Header className={LANDSCAPE_CLASS.header} px="4" pt="var(--blok-hdr-pt, 16px)" pb="2" display="block">
                 <Drawer.Title
                     fontSize="xs"
                     fontWeight="bold"
@@ -661,7 +735,7 @@ function EntryForm({
                 one of the three things (with its colour and its name) that
                 identify it across every screen of the blok, so it must not
                 shuffle between deals. */}
-            <HStack px="4" pb="var(--blok-cards-pb, 12px)" gap="2" align="stretch" flex="0 0 auto">
+            <HStack className={LANDSCAPE_CLASS.cards} px="4" pb="var(--blok-cards-pb, 12px)" gap="2" align="stretch" flex="0 0 auto">
                 {BLOK_SIDES.map((side) => (
                     <SideCard
                         key={side}
@@ -679,7 +753,7 @@ function EntryForm({
                 ))}
             </HStack>
 
-            <Drawer.Body px="4" py="var(--blok-body-py, 8px)">
+            <Drawer.Body className={LANDSCAPE_CLASS.body} px="4" py="var(--blok-body-py, 8px)">
                 <VStack align="stretch" gap="var(--blok-entry-section-gap, 16px)">
                     <DeclarationChips
                         added={declarations[active]}
@@ -758,6 +832,7 @@ function EntryForm({
             </Drawer.Body>
 
             <Drawer.Footer
+                className={LANDSCAPE_CLASS.footer}
                 pt="var(--blok-body-py, 8px)"
                 display="block"
                 /* The sheet is `h: 100dvh` on a phone and therefore paints all

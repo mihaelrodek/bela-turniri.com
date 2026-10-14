@@ -74,6 +74,12 @@ feature. Answer for all: **None.**
 
 ## Minimum age suggested by the app's own Terms of Service
 
+> **Owner decision 2026-10-12: no age gate.** The ToS 16+ statement is kept
+> as is; no birthdate or age check is added at sign-up. Answer Apple's
+> *Age Assurance* question **No** and pick Play target age groups **16–17
+> and 18+**. For the games app (Belot Games) the alcohol section below does
+> not apply — it has no drink price list; see `aso/app-store.md` §6.
+
 `frontend/src/i18n/hr/legal.ts` (line ~98) states: *"Usluga nije namijenjena
 osobama mlađima od 16 godina. Ako ste mlađi od 16 godina, stranicu smijete
 koristiti isključivo uz privolu i nadzor roditelja ili skrbnika."* ("The

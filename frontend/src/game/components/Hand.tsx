@@ -195,9 +195,10 @@ export default function Hand({
     /** Cards that are OUT of the hand for the moment, their slots kept
      *  (2026-10-11): my declared cards while they lie on the felt during
      *  the reveal, with `CardFlight` carrying a clone there and back. The
-     *  slot stays in the grid at full size, invisible — exactly like the
-     *  empty slot a played card leaves, so nothing reflows and the page can
-     *  still measure where the card belongs (`data-card` on the slot). */
+     *  slot stays in the grid at full size, the card invisible and the
+     *  empty-slot OUTLINE in its place (2026-10-13, owner) — so nothing
+     *  reflows, the hand keeps its shape and the page can still measure
+     *  where the card belongs (`data-card` on the slot). */
     hiddenCards?: ReadonlySet<Card>
     onPlay: (card: Card) => void
     onInvalidPlay: (card: Card) => void
@@ -396,7 +397,10 @@ export default function Hand({
                     // (2026-09-20): `zoom`, not `transform`, because the grid
                     // has to take up its scaled size in the layout. A browser
                     // without `zoom` simply keeps the `sm` hand.
-                    zoom: columns === 4 || fan ? "var(--hand-k, 1)" : undefined,
+                    // The one-row hand too since 2026-10-12: a Fold held
+                    // sideways or a landscape tablet shrinks it a little
+                    // (`computeWideScale`); a desktop's factor is 1.
+                    zoom: "var(--hand-k, 1)",
                     // The fan's feet hang off the bottom edge (eighth pass,
                     // 2026-10-12): a negative margin INSIDE the zoom, so it
                     // is `FAN_HANG` × `--hand-k` on screen; the felt root's
@@ -444,6 +448,8 @@ export default function Hand({
                             }
                         })()
                         : undefined
+                    // Out on the felt for the reveal (or riding its clone).
+                    const out = card !== null && hiddenCards?.has(card) === true
                     return (
                         <Box
                             key={card ?? (slot === TALON_SLOT ? `talon-${index}` : `empty-${index}`)}
@@ -454,7 +460,8 @@ export default function Hand({
                             // alike: the landscape table measures the fan's
                             // real box from these (`useFanRect`, 2026-10-12).
                             data-hand-slot=""
-                            visibility={card !== null && hiddenCards?.has(card) ? "hidden" : undefined}
+                            visibility={out ? "hidden" : undefined}
+                            position="relative"
                             flexShrink={0}
                             // Every card owns the same full-width slot in the
                             // fixed grid — four columns on a phone, eight from
@@ -522,6 +529,29 @@ export default function Hand({
                                 />
                             )}
                         </Box>
+                        {/* The card is out (2026-10-13, owner): its slot
+                            shows the same outline an empty slot does,
+                            so the hand keeps its shape instead of a hole.
+                            `visible` inside the hidden slot; after the
+                            card box, so the card keeps its element. Shown
+                            in the fan too — there it is a card that will
+                            come back, not room. */}
+                        {out && (
+                            <Box
+                                position="absolute"
+                                left="0"
+                                right="0"
+                                bottom="0"
+                                h={isHungarianDeck(prefs.deck) ? MADJARICA_HEIGHT[cardSize] : CARD_METRICS[cardSize].h}
+                                visibility="visible"
+                                rounded={CARD_METRICS[cardSize].radius}
+                                borderWidth="1.5px"
+                                borderColor="border.emphasized"
+                                bg="transparent"
+                                pointerEvents="none"
+                                aria-hidden="true"
+                            />
+                        )}
                         </Box>
                     )
                 })}

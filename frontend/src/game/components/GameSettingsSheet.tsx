@@ -16,6 +16,8 @@ import GameOption from "./GameOption"
 import { FiBookOpen, FiChevronRight, FiInfo } from "react-icons/fi"
 import { Link } from "react-router-dom"
 import { gameLearnPath } from "../../site"
+import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
+import { BlockedPlayersList } from "./PlayerModerationMenu"
 
 /**
  * "Ime za igru" — the name this player wears at the card table, which is a
@@ -285,7 +287,7 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
             <Portal>
                 <Dialog.Backdrop backdropFilter="blur(6px)" />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW={{ base: "94%", md: "480px" }} rounded="2xl">
+                    <Dialog.Content maxW={{ base: "94%", sm: "480px" }} rounded="2xl" css={DIALOG_SHORT_LANDSCAPE}>
                         {/* No visible heading (2026-10-12, owner): on a phone,
                             and above all on the landscape table, "Postavke
                             igre" cost the row that should show my name and
@@ -357,6 +359,11 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
                                         </Button>
                                     ))}
                                 </SimpleGrid>
+                                {/* "Blokirani igrači" (App Store 1.2): only once
+                                    there is someone on it — a guest has no
+                                    profile page to unblock from, so this is
+                                    their only way back. */}
+                                <BlockedPlayersList showEmpty={false} />
                             </VStack>
                         </Dialog.Body>
                         <Dialog.Footer><Button colorPalette="brand" onClick={onClose}>{t("game.common.close")}</Button></Dialog.Footer>

@@ -331,7 +331,7 @@ const MAIN_OG_CARD = "https://bela-turniri.com/bela-turniri-og-card-v2.png"
  *  frontend/src/site.ts. */
 const GAMES_ORIGIN = "https://bela.games"
 /** Keep in step with GAMES_BRAND_NAME in frontend/src/site.ts. */
-const GAMES_NAME = "Bela Online"
+const GAMES_NAME = "Belot Games"
 const GAMES_TITLE = `${GAMES_NAME} — igraj belu i vodi zapisnik`
 const GAMES_DESCRIPTION = "Igraj belu online protiv prijatelja ili botova i vodi zapisnik partije u bloku. Besplatno, bez instalacije, u pregledniku i na mobitelu."
 

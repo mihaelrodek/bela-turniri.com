@@ -96,35 +96,37 @@ export const LANDSCAPE_FAN_PLACEMENT: Record<TablePosition, FanPlacement> = {
  *  own row at the foot of the felt. Every slot starts past its seat's fan
  *  (`SEAT_FAN_DEPTH`) plus some air, so the cards lie on the felt and never
  *  on a hand (sixth and seventh pass, 2026-10-12, owner). Each slot scales
- *  about the edge nearest its seat, so `--decl-k` always grows INWARD. */
+ *  about the edge nearest its seat, so `--decl-k` always grows INWARD —
+ *  `--decl-fit`, when `DeclarationsOnTable` has fitted the seat's rows to
+ *  the felt (2026-10-13), never above it. */
 export function landscapeDeclSlot(position: TablePosition, spectator: boolean): CSSProperties {
     switch (position) {
         case "top":
             return {
                 left: "50%",
                 top: `calc(var(--seat-h) + ${SEAT_FAN_DEPTH + DECL_TOP_AIR}px)`,
-                transform: "translate(-50%, 0) scale(var(--decl-k, 1))",
+                transform: "translate(-50%, 0) scale(var(--decl-fit, var(--decl-k, 1)))",
                 transformOrigin: "top center",
             }
         case "bottom":
             return {
                 left: "50%",
                 bottom: spectator ? `calc(var(--seat-h) + ${SEAT_FAN_DEPTH + DECL_TOP_AIR}px)` : "2px",
-                transform: "translate(-50%, 0) scale(var(--decl-k, 1))",
+                transform: "translate(-50%, 0) scale(var(--decl-fit, var(--decl-k, 1)))",
                 transformOrigin: "bottom center",
             }
         case "left":
             return {
                 left: `calc(var(--seat-gutter) + var(--seat-w) + ${SEAT_FAN_DEPTH + DECL_FLANK_AIR}px)`,
                 top: "var(--table-cy)",
-                transform: "translate(0, -50%) scale(var(--decl-k, 1))",
+                transform: "translate(0, calc(-50% + var(--decl-shift, 0px))) scale(var(--decl-fit, var(--decl-k, 1)))",
                 transformOrigin: "left center",
             }
         case "right":
             return {
                 right: `calc(var(--seat-gutter) + var(--seat-w) + ${SEAT_FAN_DEPTH + DECL_FLANK_AIR}px)`,
                 top: "var(--table-cy)",
-                transform: "translate(0, -50%) scale(var(--decl-k, 1))",
+                transform: "translate(0, calc(-50% + var(--decl-shift, 0px))) scale(var(--decl-fit, var(--decl-k, 1)))",
                 transformOrigin: "right center",
             }
     }

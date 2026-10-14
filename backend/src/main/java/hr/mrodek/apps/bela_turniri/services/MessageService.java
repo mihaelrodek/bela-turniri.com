@@ -35,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <h2>Encoding</h2>
  * The properties files are stored as UTF-8 with the diacritics written
- * literally (č ć ž š đ, and Slovenian č š ž) rather than {@code \\uXXXX}
+ * literally (č ć ž š đ, Slovenian č š ž, Serbian Latin č ć ž š đ) rather than {@code \\uXXXX}
  * escapes. We never go through {@link ResourceBundle#getBundle(String, Locale)}
  * — its charset handling changed across Java versions and depends on the
  * default {@code Control}. Instead the file is opened here and handed to
@@ -81,7 +81,7 @@ public class MessageService {
 
     /** Language tags with a bundle on the classpath. Adding a language = drop
      *  in {@code messages_xx.properties} and add it here. */
-    public static final Set<String> SUPPORTED_LANGUAGES = Set.of("hr", "sl", "en");
+    public static final Set<String> SUPPORTED_LANGUAGES = Set.of("hr", "sl", "en", "sr");
 
     private static final String BASE_PATH = "/i18n/messages";
 

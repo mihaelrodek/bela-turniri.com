@@ -24,6 +24,7 @@ import { learnIdentity, markLearnFinished } from "./learnStorage"
 import PracticeHand from "./PracticeHand"
 import { useCardNames } from "./useCardNames"
 import { usePracticeGame } from "./usePracticeGame"
+import { DIALOG_SHORT_LANDSCAPE } from "../components/dialogFit"
 
 /* ──────────────────────────────────────────────────────────────────────────
    PracticeGame — the game after the lessons (2026-09-29).
@@ -149,7 +150,7 @@ function DealReceipt({ score, onNext }: { score: DealScore; onNext: () => void }
             <Portal>
                 <Dialog.Backdrop backdropFilter="blur(4px)" />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW={{ base: "92%", md: "400px" }} rounded="2xl">
+                    <Dialog.Content maxW={{ base: "92%", sm: "400px" }} rounded="2xl" css={DIALOG_SHORT_LANDSCAPE}>
                         <Dialog.Header>
                             <Dialog.Title fontFamily="heading">{t("game.deal.summaryTitle", { n: score.dealNo })}</Dialog.Title>
                         </Dialog.Header>
@@ -190,7 +191,7 @@ function PracticeOver({ view, onAgain, onLessons }: { view: PlayerView; onAgain:
             <Portal>
                 <Dialog.Backdrop backdropFilter="blur(4px)" />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW={{ base: "92%", md: "420px" }} rounded="2xl">
+                    <Dialog.Content maxW={{ base: "92%", sm: "420px" }} rounded="2xl" css={DIALOG_SHORT_LANDSCAPE}>
                         <Dialog.Header>
                             <Dialog.Title fontFamily="heading" fontSize="2xl">
                                 {t(won ? "game.over.youWon" : "game.over.youLost")}
@@ -320,7 +321,11 @@ export default function PracticeGame({ reducedMotion, onLessons }: {
             // a 16 px inset and 24 px of vertical padding, which a phone's
             // table takes back; the height is the viewport minus the navbar.
             w={{ base: "calc(100% + 32px)", md: "100%" }}
-            maxW={{ base: "720px", md: "760px", lg: "880px", xl: "900px" }}
+            // No cap below `md` (2026-10-12, owner): with `mx="-16px"` a
+            // 720 px cap left the board hugging the left edge with a 24–47 px
+            // hole on the right between 752 and 767 px (an opened foldable,
+            // a portrait iPad mini). Below `md` it is simply full-bleed.
+            maxW={{ base: "none", md: "760px", lg: "880px", xl: "900px" }}
             mx={{ base: "-16px", md: "auto" }}
             mt={{ base: "-24px", md: "0" }}
             h={{

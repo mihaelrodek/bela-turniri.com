@@ -2,7 +2,7 @@ import { Box, Button, HStack } from "@chakra-ui/react"
 import { LOCALES, LOCALE_LABELS, setLocale, useLocale, type Locale } from "../i18n"
 
 /* ──────────────────────────────────────────────────────────────────────────
-   Language switcher — HR / SL / EN. Picking one calls `setLocale()` (src/i18n),
+   Language switcher — HR / SL / EN / SR. Picking one calls `setLocale()` (src/i18n),
    which re-renders every `useTranslation()` call site immediately and is also
    read by `api/http.ts`'s request interceptor (`X-Locale`), so server-produced
    strings (error envelopes, validation text) switch with it.

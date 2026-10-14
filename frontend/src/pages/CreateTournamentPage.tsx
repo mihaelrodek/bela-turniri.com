@@ -25,7 +25,7 @@ import {
     FiX,
 } from "react-icons/fi"
 import DatePicker, { registerLocale } from "react-datepicker"
-import { hr, sl, enGB } from "date-fns/locale"
+import { hr, sl, enGB, srLatn } from "date-fns/locale"
 import "react-datepicker/dist/react-datepicker.css"
 import "../datepicker.css"
 
@@ -79,6 +79,7 @@ import type { RewardType, TournamentDetails } from "../types/tournaments"
 registerLocale("hr", hr)
 registerLocale("sl", sl)
 registerLocale("en", enGB)
+registerLocale("sr", srLatn)
 
 /**
  * The wizard replaced the single long scroll this page used to be. Four

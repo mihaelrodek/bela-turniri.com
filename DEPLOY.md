@@ -291,7 +291,7 @@ for d in bela.games belot.games; do
   curl -sI "https://$d/" | head -1
   curl -s  "https://$d/" | grep -o '<title>[^<]*</title>'
 done
-# → <title>bela.games — igraj belu online i vodi zapisnik</title>  (both)
+# → <title>Belot Games — igraj belu i vodi zapisnik</title>  (both)
 
 # 2. The canonical is bela.games on BOTH — that is the duplicate-content fix.
 for d in bela.games belot.games; do
@@ -341,7 +341,7 @@ Then open both games domains in a browser and sign in on each.
   twin will be asked to sign in again on the other, with the same account.
 - **An installed PWA is per-origin too.** Installing from `bela.games` and
   from `belot.games` gives **two** home-screen apps (both named
-  "bela.games", both starting at `/igra`), each with its own service-worker
+  "Belot Games", both starting at `/igra`), each with its own service-worker
   cache and its own push subscription, alongside any existing "Bela Turniri"
   install. Worth pointing people at one of the two when you promote it.
 
@@ -1083,6 +1083,23 @@ it is the same credential native push already needs.
   **for the signed-in blocker only**. A blocked user's **pairs are still
   listed** in a tournament — the organiser needs the full roster and the other
   players need the draw.
+* **Online game (2026-10-12).** Players at the card table — guests included —
+  report and block over the game socket (`player.report` / `player.block` /
+  `player.unblock`, `game/README.md` §3.5). The game server forwards them to
+  `/api/internal/game-moderation/*` (same `GAME_RESULTS_TOKEN` as the profile
+  channel — nothing new to configure); they land in the same
+  `content_reports` (target type `GAME_PLAYER`, `target_id` = game uid) and
+  `user_blocks` tables. A block keeps the two apart at the table: no
+  reactions either way, the other's tables are hidden from the lobby list,
+  joining a table they sit at is refused with `BLOCKED`, and the blocker's
+  client drops the other's uploaded photo.
+* **One open report per reporter / target.** A second report on the same
+  thing while the first is unresolved is **409 `ALREADY_REPORTED`** (REST and
+  game alike). Profile reports from the web now resolve the slug the page
+  sends — before 2026-10-12 every one of them 404'd.
+* Migration `content_reports_game_players.xml`: `target_id` widened to
+  varchar(128) (a guest uid is 70 chars) + index
+  `idx_content_reports_reporter_target` for the dedupe check.
 * Caching: `PublicReadCacheFilter` now skips any request carrying an
   `Authorization` header outright, so only the uniform anonymous listing is
   ever cacheable by the browser or by Caddy.

@@ -36,6 +36,11 @@ public class AdminGameAnalyticsController {
      *
      * <p>Capped and sorted by games desc; the response still carries the true
      * distinct player count, so the heading never lies about the cap.
+     *
+     * <p>2026-10-13 (owner): the "Online igrači" tab passes
+     * {@code limit=5000} ({@code GameStatsService.MAX_ADMIN_PLAYERS}) and does
+     * its filtering, sorting and paging client-side — the list is a few
+     * hundred rows, far from needing server-side paging.
      */
     @GET
     @Path("/players")

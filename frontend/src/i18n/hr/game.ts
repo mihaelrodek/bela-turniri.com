@@ -44,7 +44,7 @@ export const game = {
     "declaring.status": "Provjera zvanja…",
     "declaring.timeLeft": "Još {seconds} s",
 
-    "lobby.heroLabel": "Bela online",
+    "lobby.heroLabel": "Belot Games",
     "lobby.heroTitle": "Tvoj stol. Tvoja ekipa.",
     "lobby.heroDescription": "Pronađi slobodan stol ili okupi svoju ekipu za novu partiju bele.",
     "room.visibility": "Vidljivost igre",
@@ -576,6 +576,20 @@ export const game = {
 
     /* ─── Jedna igra odjednom (game/README.md §3.2) ─────────────────────── */
     "error.ALREADY_IN_GAME": "Već imaš sjedalo u drugoj igri. Vrati se za stol ili je napusti.",
+    "error.BLOCKED": "Ne možeš ući u ovu sobu.",
+    "error.ALREADY_REPORTED": "Već si prijavio ovog igrača.",
+    "moderation.menuAria": "Mogućnosti za igrača {name}",
+    "moderation.report": "Prijavi igrača",
+    "moderation.block": "Blokiraj",
+    "moderation.unblock": "Odblokiraj",
+    "moderation.blockTitle": "Blokirati igrača {name}?",
+    "moderation.blockBody": "Nećeš vidjeti njegove reakcije ni profilnu fotografiju, njegove sobe bit će ti skrivene i nećete moći sjediti za istim stolom. Ova partija se nastavlja normalno. Blokadu možeš ukloniti u postavkama igre.",
+    "moderation.blocked": "{name} je blokiran",
+    "moderation.unblocked": "Blokada je uklonjena",
+    "moderation.failed": "Radnja nije uspjela",
+    "moderation.blockedHeading": "Blokirani igrači",
+    "moderation.blockedEmpty": "Nemaš blokiranih igrača.",
+    "moderation.blockedHint": "Njihove reakcije i fotografije su ti skrivene i ne sjedite za istim stolom.",
     "lobby.blockedByActive": "Već imaš igru u tijeku. Vrati se za stol ili pričekaj istek odbrojavanja.",
     "lobby.blockedRoom": "Ne možeš ući — već imaš aktivnu igru.",
 
@@ -587,7 +601,7 @@ export const game = {
        DODANO NA KRAJ — ne premještaj i ne briši ključeve iznad. */
     "comingSoon.metaTitle": "Igranje bele — uskoro — bela-turniri.com",
     "comingSoon.metaDescription": "Bela online je u pripremi. Turniri, kalendar, karta i bela blok rade kao i dosad.",
-    "comingSoon.label": "Bela online",
+    "comingSoon.label": "Belot Games",
     "comingSoon.title": "Igranje bele — dolazi uskoro",
     "comingSoon.description": "Još radimo na online beli. Dok ne bude spremna, sve ostalo radi kao i dosad — turniri, kalendar, karta i bela blok.",
     "comingSoon.backToTournaments": "Idi na turnire",
@@ -636,7 +650,7 @@ export const game = {
        `!isGamesSite`. `stripText`/`stripLink` su skupljena jedna linija
        nakon odbacivanja hero kartice.
        DODANO NA KRAJ — ne premještaj i ne briši ključeve iznad. */
-    "gamesSite.title": "Bela Online ima svoju stranicu",
+    "gamesSite.title": "Belot Games ima svoju stranicu",
     "gamesSite.titleShort": "Igraj online na bela.games",
     "gamesSite.subtitle":
         "Igraj belu online s prijateljima ili botovima na bela.games — bez računa, u pregledniku i na mobitelu.",
@@ -858,6 +872,24 @@ export const game = {
     "learn.score.ex.declaration": "Zvanje se pribraja kartama: {us} je više od {them}, prošli ste.",
     "learn.score.ex.stiglja": "Štiglja je svih osam štihova: karte nose {deal}, štiglja dodaje {bonus}. Upisuje se {total}.",
     "learn.score.task.written": "Koliko se upisuje za štiglju?",
+
+    /* Pozivnice, prazna stanja predvorja (2026-10-12). */
+    "invite.button": "Pozovi prijatelje",
+    "invite.title": "Pozovi prijatelje",
+    "invite.description": "Pošalji poveznicu — prijatelj ulazi ravno u ovu sobu.",
+    "invite.descriptionPrivate": "Pošalji poveznicu — šifra je već u njoj, pa prijatelj ulazi ravno u sobu.",
+    "invite.message": "Dođi na partiju bele! Sjedni za stol „{room}“ na {brand}:",
+    "invite.messageWithCode": "Dođi na partiju bele! Sjedni za stol „{room}“ na {brand} (šifra {code}):",
+    "invite.share": "Podijeli…",
+    "invite.copyLink": "Kopiraj poveznicu",
+    "invite.copied": "Poveznica je kopirana",
+    "invite.copyFailed": "Kopiranje nije uspjelo — evo poveznice",
+    "lobby.learn": "Nauči igrati",
+    "lobby.serverDown.title": "Poslužitelj igre se ne javlja",
+    "lobby.serverDown.description": "Provjeri internetsku vezu — spajamo se ponovno sami. Dok čekaš, lekcije i probna partija rade i bez njega.",
+    "lobby.empty.filteredTitle": "Nijedna soba ne odgovara filtrima",
+    "lobby.empty.filteredDescription": "Makni filtre ili pretragu da vidiš sve otvorene sobe.",
+    "lobby.empty.clearFilters": "Poništi filtre",
 }
 
 /** Ugovor koji svaki drugi jezik mora zadovoljiti za `game`. */

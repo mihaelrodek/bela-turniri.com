@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Badge, Box, CloseButton, Dialog, HStack, Portal, Text, VStack } from "@chakra-ui/react"
 import type { DealScore, Team } from "@bela/engine"
 import { useTranslation } from "../../i18n"
+import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
 
 /* ──────────────────────────────────────────────────────────────────────────
    DealSummary — what a deal actually paid, shown when the eighth trick is in.
@@ -152,7 +153,7 @@ export default function DealSummary({
             <Portal>
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW={{ base: "92%", md: "sm" }}>
+                    <Dialog.Content maxW={{ base: "92%", sm: "sm" }} css={DIALOG_SHORT_LANDSCAPE}>
                         <CloseButton
                             aria-label={t("common.close")}
                             position="absolute"

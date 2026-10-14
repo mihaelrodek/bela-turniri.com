@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { Box, Button, Dialog, HStack, IconButton, Portal, Text, VStack } from "@chakra-ui/react"
 import { FiArrowRight, FiPlus, FiRotateCcw, FiSave, FiShare2, FiX } from "react-icons/fi"
@@ -9,6 +9,7 @@ import { useAuth } from "../../auth/authContextValue"
 import { useDocumentHead } from "../../hooks/useDocumentHead"
 import { usePlural, useTranslation } from "../../i18n"
 import { publicOrigin } from "../../site"
+import { SHORT_LANDSCAPE } from "../../utils/shortLandscape"
 import { showError, showSuccess, toaster } from "../../toaster"
 import { fetchTournamentDetails } from "../../api/tournaments"
 import { linkWriteToken, revokeMyBlokLink } from "../blokLinkApi"
@@ -110,6 +111,42 @@ const linkPulse = keyframes`
  *  told to fill exactly the space that is left. `--nav-h` (index.css) is
  *  NAVBAR_H.base here, and the 40 px bar on a phone held sideways. */
 const PAGE_CHROME = "calc(var(--nav-h) + 48px + var(--safe-top))"
+
+/* ── EVERY SCREEN SHAPE GETS A FIXED-HEIGHT BOARD (2026-10-12, owner) ──────
+   "Skršeno" on tablets, foldables and phones held sideways. Three shapes now:
+
+     - PHONE PORTRAIT (base, also a fold's cover screen and an unfolded fold
+       held upright, ~690 px): the column described in the header above —
+       score card, one scroller, the fixed MI / VI bar.
+     - WIDE (md+: tablets either way round, an unfolded fold on its side,
+       desktop): two columns, and the page no longer scrolls either. It used
+       to, with only the score card sticky, so after twenty deals the MI / VI
+       buttons had scrolled away with the rail on exactly the devices that are
+       held like a phone. Now the rail is score card (scrolls inside itself if
+       it ever has to) / verdict (takes what is left) / buttons (pinned to the
+       rail's foot, under the thumb), and the deal history scrolls on its own
+       on the right.
+     - SHORT LANDSCAPE (a phone on its side, 667–932 × 375–430): the same two
+       columns even below md. The fixed bottom bar would have eaten 140 of
+       ~290 px and left the deal list a sliver (on a 667 px phone it was
+       literally zero rows), so the buttons move into the rail as on a tablet,
+       and the verdict shares the right-hand scroller with the deals, because
+       a 290 px rail has no room for a third block.
+
+   The rail is capped at a share of the width so a narrow landscape phone
+   still leaves the history a readable column. */
+const RAIL_COLUMNS = "minmax(0, min(25rem, 48%)) minmax(0, 1fr)"
+const RAIL_AREAS = `"head list" "summary list" "actions list"`
+/** Score card as tall as it needs up to what is there, the verdict the rest,
+ *  the buttons their own height at the bottom. `minmax(0, max-content)` is
+ *  what lets the card shrink (and scroll inside) instead of pushing the
+ *  buttons out of the board when the games panel is open on a short screen. */
+const RAIL_ROWS = "minmax(0, max-content) minmax(0, 1fr) auto"
+/** Short landscape: half and half — the score's four digits need the width. */
+const SL_COLUMNS = "minmax(0, 1fr) minmax(0, 1fr)"
+
+/** The big action buttons step down a little when the rail is short. */
+const ACTION_BUTTON_CSS = { [SHORT_LANDSCAPE]: { h: "3rem" } }
 
 /* The fixed action bar's geometry now lives in `../actionBar` — the active-game
    dock has to clear it too, and two components guessing the same number is how
@@ -236,6 +273,43 @@ export default function BlokPage() {
     // very field the keyboard just opened for.
     const keyboardOpen = useKeyboardOpen()
     const [barReserve, setBarReserve] = useState<string>(ACTION_BAR_RESERVE)
+
+    /* The chrome above (and the container padding below) the board, MEASURED
+       (2026-10-12, owner). `PAGE_CHROME` is the arithmetic for today's navbar
+       and Container, and stays as the first-paint value; but the navbar now
+       changes height and stickiness with the screen's shape, and any guess
+       that is off by a few pixels turns into a page that scrolls by exactly
+       that much — the one thing this layout exists to prevent. The board's
+       own document offset plus the page container's bottom padding is the
+       real number on every device, whatever the chrome turns into. */
+    const boardRef = useRef<HTMLDivElement | null>(null)
+    const [chrome, setChrome] = useState<string>(PAGE_CHROME)
+    useLayoutEffect(() => {
+        const el = boardRef.current
+        if (!el) return
+        const measure = () => {
+            const top = el.getBoundingClientRect().top + window.scrollY
+            const container = el.closest(".app-page-container") ?? el.parentElement
+            const below = container ? parseFloat(getComputedStyle(container).paddingBottom) || 0 : 0
+            const next = `${Math.max(0, Math.round(top + below))}px`
+            setChrome((prev) => (prev === next ? prev : next))
+        }
+        measure()
+        window.addEventListener("resize", measure)
+        window.addEventListener("orientationchange", measure)
+        // The navbar can change height without the window doing so (a banner,
+        // a font swap); the body resizing is the one signal that covers it.
+        // Re-measuring is idempotent, so the board's own height change does
+        // not loop.
+        const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
+        observer?.observe(document.body)
+        return () => {
+            window.removeEventListener("resize", measure)
+            window.removeEventListener("orientationchange", measure)
+            observer?.disconnect()
+        }
+    }, [])
+    const boardHeight = `calc(100dvh - ${chrome})`
     useEffect(() => {
         const el = actionBarRef.current
         if (!el || typeof ResizeObserver === "undefined") return
@@ -839,6 +913,7 @@ export default function BlokPage() {
                         minW="0"
                         size="lg"
                         h={{ base: "3.5rem", md: "3.25rem" }}
+                    css={ACTION_BUTTON_CSS}
                         px={{ base: "2", md: "3" }}
                         fontSize={actionFontSize}
                         fontWeight="bold"
@@ -867,6 +942,7 @@ export default function BlokPage() {
                         minW="0"
                         size="lg"
                         h={{ base: "3.5rem", md: "3.25rem" }}
+                    css={ACTION_BUTTON_CSS}
                         px={{ base: "2", md: "3" }}
                         fontSize={actionFontSize}
                         fontWeight="bold"
@@ -896,6 +972,7 @@ export default function BlokPage() {
                     minW="0"
                     size="lg"
                     h={{ base: "3.5rem", md: "3.25rem" }}
+                    css={ACTION_BUTTON_CSS}
                     px={{ base: "2", md: "3" }}
                     fontSize={actionFontSize}
                     fontWeight="bold"
@@ -931,14 +1008,16 @@ export default function BlokPage() {
     return (
         <>
             <Box
+                ref={boardRef}
                 className="fold-two-pane-grid"
                 display="grid"
                 gap={{ base: "3", md: "5" }}
-                // Base STRETCHES: the scroller is a `1fr` row and has to fill
-                // it. `start` would collapse the row back to its content and
-                // there would be nothing to scroll inside.
-                alignItems={{ base: "stretch", md: "start" }}
-                gridTemplateColumns={{ base: "1fr", md: "minmax(0, 23rem) minmax(0, 1fr)" }}
+                // STRETCH everywhere: the scrollers are `minmax(0, 1fr)` /
+                // `minmax(0, max-content)` tracks and have to fill them.
+                // `start` would collapse a row back to its content and there
+                // would be nothing to scroll inside.
+                alignItems="stretch"
+                gridTemplateColumns={{ base: "minmax(0, 1fr)", md: RAIL_COLUMNS }}
                 // Mobile: two rows — the fixed score card, then everything
                 // that scrolls. `minmax(0, 1fr)` (not plain `1fr`) is what
                 // lets that row be SHORTER than its content, which is the
@@ -951,16 +1030,13 @@ export default function BlokPage() {
                    with the buttons now in the action bar its two arrows —
                    "prethodne partije" up at the score card, "započni novu
                    igru" down at the controls — both pointed the wrong way. */
-                gridTemplateAreas={{
-                    base: `"head" "list"`,
-                    md: `"head list" "summary list" "actions list"`,
-                }}
-                gridTemplateRows={{ base: "auto minmax(0, 1fr)", md: "none" }}
-                // EXACT height on a phone, not a minimum: the page must not
-                // scroll, only the box inside it. `pb` is inside that height
-                // (border-box), so it reserves the fixed action bar's strip
-                // at the bottom exactly as it did before.
-                h={{ base: `calc(100dvh - ${PAGE_CHROME})`, md: "auto" }}
+                gridTemplateAreas={{ base: `"head" "list"`, md: RAIL_AREAS }}
+                gridTemplateRows={{ base: "auto minmax(0, 1fr)", md: RAIL_ROWS }}
+                // EXACT height, not a minimum, on every shape (2026-10-12):
+                // the page must not scroll, only the boxes inside it. `pb` is
+                // inside that height (border-box), so on a phone it reserves
+                // the fixed action bar's strip at the bottom.
+                h={boardHeight}
                 /* MEASURED, not assumed. `ACTION_BAR_RESERVE` is a constant
                    guess at the bar's height, and the bar has since grown a
                    second row ("Sljedeći dijeli"), so the guess was too small
@@ -970,6 +1046,15 @@ export default function BlokPage() {
                    offset, updated by a ResizeObserver, with the constant kept
                    only as the value used for the first paint. */
                 pb={{ base: barReserve, md: "0" }}
+                css={{
+                    [SHORT_LANDSCAPE]: {
+                        gap: "3",
+                        gridTemplateColumns: SL_COLUMNS,
+                        gridTemplateAreas: RAIL_AREAS,
+                        gridTemplateRows: RAIL_ROWS,
+                        pb: "0",
+                    },
+                }}
             >
                 {/* The score stays under the navbar even if mobile Safari
                     scrolls the document chrome in addition to the intended
@@ -978,9 +1063,18 @@ export default function BlokPage() {
                     outer document scroll seen on real devices. */}
                 <Box
                     gridArea="head"
-                    position="sticky"
-                    top={CONTENT_STICKY_TOP}
+                    position={{ base: "sticky", md: "relative" }}
+                    top={{ base: CONTENT_STICKY_TOP.base, md: "auto" }}
                     zIndex={5}
+                    /* In the rail (md+, short landscape) the card is a track
+                       of a fixed-height board and nothing scrolls past it, so
+                       it is not sticky; if the games panel makes it taller
+                       than the rail has room for, it scrolls inside itself
+                       and the buttons below it stay where they are. */
+                    minH="0"
+                    overflowY={{ base: "visible", md: "auto" }}
+                    overscrollBehavior="contain"
+                    css={{ [SHORT_LANDSCAPE]: { position: "relative", top: "auto", overflowY: "auto" } }}
                 >
                     <BlokHeader
                         names={names}
@@ -1102,7 +1196,11 @@ export default function BlokPage() {
                 <Box
                     gridArea="list"
                     minW="0"
+                    // Short landscape keeps the phone's flex scroller even
+                    // past md: its rail has no room for the verdict, so the
+                    // verdict scrolls on the right with (instead of) the deals.
                     display={{ base: "flex", md: "contents" }}
+                    css={{ [SHORT_LANDSCAPE]: { display: "flex" } }}
                     flexDirection="column"
                     gap="3"
                     minH="0"
@@ -1117,7 +1215,17 @@ export default function BlokPage() {
                         height and the wrapper scrolls, instead of the flex
                         column squeezing them to fit. A no-op on md, where
                         these are grid items. */}
-                    <Box gridArea="list" minW="0" flexShrink="0">
+                    <Box
+                        gridArea="list"
+                        minW="0"
+                        flexShrink="0"
+                        /* On md+ this IS the history column (its wrapper is
+                           `display: contents` there), so it is the scroller. */
+                        minH={{ base: "auto", md: "0" }}
+                        overflowY={{ base: "visible", md: "auto" }}
+                        overscrollBehavior={{ md: "contain" }}
+                        css={{ [SHORT_LANDSCAPE]: { minH: "auto", overflowY: "visible" } }}
+                    >
                         {/* THE OUTBOX, SAID ONCE AND QUIETLY.
 
                             Two facts, at most two lines, at the top of the deal
@@ -1174,7 +1282,20 @@ export default function BlokPage() {
                            it names and nothing has to scroll to see it.
                            `minH="0"` keeps the flex child able to shrink on a
                            short phone rather than forcing the scrollbar back. */
-                        <Box gridArea="summary" flex="1" minH="0" display="flex">
+                        /* `1 0 auto` (2026-10-12): it still grows to the
+                           floor, but never squeezes BELOW its content — on a
+                           short screen the card used to shrink and its last
+                           rows spilled out through its own border; now the
+                           scroller scrolls instead. On md+ it is the rail's
+                           middle track and scrolls inside itself. */
+                        <Box
+                            gridArea="summary"
+                            flex="1 0 auto"
+                            minH={{ base: "auto", md: "0" }}
+                            overflowY={{ base: "visible", md: "auto" }}
+                            display="flex"
+                            css={{ [SHORT_LANDSCAPE]: { minH: "auto", overflowY: "visible" } }}
+                        >
                             <BlokSummary
                                 winner={winner}
                                 names={names}
@@ -1198,7 +1319,11 @@ export default function BlokPage() {
 
                 {/* Desktop: the same buttons, in flow, in the scoreboard rail.
                     Hidden on base, where the fixed bar below takes over. */}
-                <Box gridArea="actions" display={{ base: "none", md: "block" }}>
+                <Box
+                    gridArea="actions"
+                    display={{ base: "none", md: "block" }}
+                    css={{ [SHORT_LANDSCAPE]: { display: "block" } }}
+                >
                     {actionBar}
                 </Box>
             </Box>
@@ -1209,6 +1334,13 @@ export default function BlokPage() {
             <Box
                 className="fold-mobile-action-bar"
                 display={{ base: keyboardOpen ? "none" : "block", md: "none" }}
+                // A phone on its side has the buttons in the rail instead.
+                css={{
+                    [SHORT_LANDSCAPE]: { display: "none" },
+                    paddingBottom: `calc(var(--chakra-spacing-3) + ${ACTION_BAR_GAP} + var(--safe-bottom))`,
+                    paddingInlineStart: "max(var(--chakra-spacing-3), var(--safe-left))",
+                    paddingInlineEnd: "max(var(--chakra-spacing-3), var(--safe-right))",
+                }}
                 ref={actionBarRef}
                 position="fixed"
                 left="0"
@@ -1221,11 +1353,6 @@ export default function BlokPage() {
                 boxShadow="sticky"
                 px="3"
                 pt="2.5"
-                css={{
-                    paddingBottom: `calc(var(--chakra-spacing-3) + ${ACTION_BAR_GAP} + var(--safe-bottom))`,
-                    paddingInlineStart: "max(var(--chakra-spacing-3), var(--safe-left))",
-                    paddingInlineEnd: "max(var(--chakra-spacing-3), var(--safe-right))",
-                }}
             >
                 {actionBar}
             </Box>
