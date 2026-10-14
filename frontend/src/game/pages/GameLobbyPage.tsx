@@ -20,7 +20,8 @@ import GameSettingsSheet from "../components/GameSettingsSheet"
 import RoomListItem from "../components/RoomListItem"
 import { preloadDeck } from "../cards/madjarice/preload"
 import { useGamePrefs } from "../hooks/useGamePrefs"
-import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion"
+import { usePrefersReducedMotion, useReduceMotionAttribute } from "../hooks/usePrefersReducedMotion"
+import { DESIGN } from "../../designFlags"
 import { formatCountdown, useHoldCountdown } from "../hooks/useHoldCountdown"
 import { useGameSocket } from "../hooks/useGameSocket"
 import { useSlowConnection } from "../hooks/useSlowConnection"
@@ -83,7 +84,14 @@ function ActiveGameCard({
                 whole thing reads as one line: [badge] name … [resume]. */}
             <Flex align="center" justify="space-between" gap="2" wrap={{ base: "wrap", md: "nowrap" }}>
                 <HStack gap="2" minW="0" flex="1">
-                    <Badge size="sm" variant="subtle" colorPalette={status === "PLAYING" ? "green" : "gray"} flexShrink={0}>
+                    <Badge size="sm" variant="subtle"
+                        /* "Igra u tijeku" is `live` (orange → live in system.ts),
+                           like the card's own border — the badge was `green`
+                           (= teal "plaćeno / uspjeh"), two colours for one
+                           state in one card (2026-10-14, design review,
+                           art-director-critique C1). */
+                        colorPalette={status === "PLAYING" ? (DESIGN.oneColourOneMeaning ? "orange" : "green") : "gray"}
+                        flexShrink={0}>
                         {t(`game.active.status.${status}`)}
                     </Badge>
                     <Text fontFamily="heading" fontWeight="semibold" minW="0" truncate>{roomName}</Text>
@@ -300,6 +308,9 @@ export default function GameLobbyPage() {
 
     const systemReducedMotion = usePrefersReducedMotion()
     const reducedMotion = systemReducedMotion || gamePrefs.reduceMotion
+    // The lobby's dialogs and sheets fade instead of sliding when reduced
+    // (2026-10-14, design review; the global rule lives in index.css).
+    useReduceMotionAttribute(reducedMotion)
 
     /* Text and chips combine (AND). "Ima mjesta" is `seatsTaken` against the
        four seats the summary always carries, narrowed to LOBBY — a PLAYING

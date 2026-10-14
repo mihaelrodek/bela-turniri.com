@@ -1,5 +1,12 @@
 import { Box, Card, Heading, HStack, Text, VStack, Button } from "@chakra-ui/react"
-import { FiMoon, FiSun } from "react-icons/fi"
+import { FiBookOpen, FiLogOut, FiMoon, FiSun, FiVolume2 } from "react-icons/fi"
+import { Link as RouterLink, useNavigate } from "react-router-dom"
+import ThemeChoice from "../../components/ThemeChoice"
+import { NATIVE_TAB_BAR } from "../../components/nativeTabBarState"
+import { DESIGN } from "../../designFlags"
+import { useAuth } from "../../auth/authContextValue"
+import { homePath } from "../../site"
+import { open as openWhatsNew } from "../../whatsNew/store"
 import { useColorMode } from "../../color-mode-hooks"
 import LanguagePicker from "../../components/LanguagePicker"
 import { updateColorMode } from "../../api/userMe"
@@ -31,6 +38,16 @@ export function SettingsCard() {
     const { t } = useTranslation()
     const { colorMode, setColorMode } = useColorMode()
     const invalidateMyProfile = useInvalidateMyProfile()
+    const { signOut } = useAuth()
+    const navigate = useNavigate()
+
+    async function onSignOut() {
+        try {
+            await signOut()
+        } finally {
+            navigate(homePath)
+        }
+    }
 
     const setTheme = async (mode: "light" | "dark") => {
         // Flip the local theme immediately for an instant visual response,
@@ -61,6 +78,11 @@ export function SettingsCard() {
 
                     <Box>
                         <Text fontSize="sm" fontWeight="medium" mb="2">{t("profile.settings.theme")}</Text>
+                        {DESIGN.systemTheme ? (
+                            /* Sustav · Svijetla · Tamna (2026-10-14, design
+                               review) — the same control as the navbar menu. */
+                            <ThemeChoice />
+                        ) : (
                         <HStack gap="2" wrap="wrap">
                             <Button
                                 size="sm"
@@ -79,6 +101,7 @@ export function SettingsCard() {
                                 <FiMoon /> {t("profile.settings.dark")}
                             </Button>
                         </HStack>
+                        )}
                         <Text fontSize="xs" color="fg.muted" mt="2">
                             {t("profile.settings.themeHint")}
                         </Text>
@@ -94,6 +117,26 @@ export function SettingsCard() {
                             {t("profile.settings.languageHint")}
                         </Text>
                     </Box>
+
+                    {/* The games app's native shell has no header menu
+                        (2026-10-14, design review — the tab bar replaced the
+                        hamburger), so what only lived there lives here:
+                        Pravila, Novosti, Odjava. Theme and language are
+                        already above. */}
+                    {NATIVE_TAB_BAR && (
+                        <VStack align="stretch" gap="1" pt="2" borderTopWidth="1px" borderColor="border.subtle">
+                            <Button asChild variant="ghost" justifyContent="flex-start" minH="44px" gap="3">
+                                <RouterLink to="/pravila"><FiBookOpen /> {t("common.nav.pravila")}</RouterLink>
+                            </Button>
+                            <Button variant="ghost" justifyContent="flex-start" minH="44px" gap="3" onClick={() => openWhatsNew()}>
+                                <FiVolume2 /> {t("common.nav.novosti")}
+                            </Button>
+                            <Button variant="ghost" justifyContent="flex-start" minH="44px" gap="3" color="fg.error"
+                                onClick={() => { void onSignOut() }}>
+                                <FiLogOut /> {t("common.nav.logout")}
+                            </Button>
+                        </VStack>
+                    )}
                 </VStack>
             </Card.Body>
         </Card.Root>

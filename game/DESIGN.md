@@ -2,6 +2,7 @@
 
 Analiza bela.fun (odigrana partija 1 čovjek + 3 bota, 2026-09-07) i **naš cilj**.
 Ovaj dokument je ugovor za UI; `README.md` ostaje ugovor za pravila/protokol.
+Načela zajednička igri, bloku i bela-turniri.com (boje po značenju, sheetovi, tab traka u nativnoj ljusci, smanjeno kretanje): [`docs/DESIGN-PRINCIPLES.md`](../docs/DESIGN-PRINCIPLES.md) (2026-10-14).
 NE kopiramo njihove assete (PNG špil `decks/modern2`, avatari) — samo obrasce.
 
 ## 1. Što bela.fun radi dobro (preuzeti obrasce)
@@ -1532,8 +1533,21 @@ belot slavlje netaknuto, adut 650 ms, bacanje zvanja (620 ms) netaknuto.
   vremenu, uvijek iz apsolutnog roka servera); `aria-valuenow` i natpis se
   osvježavaju jednom u sekundi izravno na čvoru. Moj avatar (prsten) tika
   u vlastitoj maloj komponenti (`MyClockAvatar`). Crveni blink je
-  nepromijenjen. Prsten tuđih sjedala i dalje tika u `Table` (`Seat.tsx`
-  nije dio ovog prolaza).
+  nepromijenjen. Prsten sjedala (tuđih i mog) od 2026-10-14 je SVG krug
+  (`TurnRing` u `Seat.tsx`): jedna WAAPI `stroke-dashoffset` animacija po
+  roku, ista boja, debljina (3 px), smjer (od 12 h u smjeru kazaljke) i
+  crvena urgentna boja kao stari `conic-gradient`; `Table` i
+  `MyClockAvatar` više ne tikaju (`useTurnClock`). SVG, ne `@property`,
+  jer iOS Safari `@property` ima tek od 16.4. Zastavica isključena = stari
+  stepenasti conic s tickom.
+- **Keyframeovi overlaya na razini modula**: `BelaFlash`, `TrumpFlash`,
+  `DeclarationsReveal`, `BelaPrompt`, `DeclarePrompt` i `TrickHistory`
+  više nemaju ugniježđeni `"@keyframes"` u `css` propu nego Emotion
+  `keyframes()` u `components/overlayKeyframes.ts`, s istim trajanjima i
+  krivuljama. Smanjene animacije (sustav ILI „Smanji animacije”,
+  `useTableReducedMotion`) su fade od 120 ms. `BelotShowcase` netaknut.
+- **Prijava/blokiranje gledatelja**: redak „Gledatelji” u `RoomPanel`u
+  ima ⋮ (`PlayerModerationMenu`) uz svakog drugog čovjeka, kao i sjedala.
 - **Prekidivi štih** (`skipTrick`): kad ja izlazim, dodir legalne karte za
   vrijeme dwella prethodnog štiha (800 ms beat četvrte karte + 1550 ms
   TRICK_WON) više ne čeka: ruka nije zaključana, karta se odmah šalje

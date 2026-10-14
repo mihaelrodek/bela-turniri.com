@@ -13,10 +13,13 @@ import { useGameSocket } from "../hooks/useGameSocket"
 import { readGuest, saveGuest } from "../hooks/guestIdentity"
 import PlayingCard from "./PlayingCard"
 import GameOption from "./GameOption"
-import { FiBookOpen, FiChevronRight, FiInfo } from "react-icons/fi"
+import { FiBookOpen, FiChevronRight, FiInfo, FiLogOut } from "react-icons/fi"
 import { Link } from "react-router-dom"
-import { gameLearnPath } from "../../site"
+import { gameLearnPath, gameLobbyPath } from "../../site"
 import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
+import { BottomSheet, SheetBody, SheetFooter, SheetTitle } from "../../components/sheet/AdaptiveSheet"
+import { usePhoneSheet } from "../../components/sheet/usePhoneSheet"
+import { DESIGN } from "../../designFlags"
 import { BlockedPlayersList } from "./PlayerModerationMenu"
 
 /**
@@ -78,7 +81,7 @@ function GameNameSetting() {
                         <IconButton
                             aria-label={t("game.settings.gameNameHint")}
                             title={t("game.settings.gameNameHint")}
-                            size="2xs"
+                            size="xs" // was 2xs (24 px) — 2026-10-14, design review: HIG ≥ 28 pt, now 32 px
                             variant="ghost"
                             color="fg.muted"
                         >
@@ -282,19 +285,28 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
        screen. */
     const canEditRoom =
         room != null && room.status !== "PLAYING" && isHost && onChangeOptions !== undefined
-    return (
-        <Dialog.Root open={open} onOpenChange={(e) => { if (!e.open) onClose() }} placement="center" scrollBehavior="inside">
-            <Portal>
-                <Dialog.Backdrop backdropFilter="blur(6px)" />
-                <Dialog.Positioner>
-                    <Dialog.Content maxW={{ base: "94%", sm: "480px" }} rounded="2xl" css={DIALOG_SHORT_LANDSCAPE}>
+    /* A real bottom sheet on a phone (2026-10-14, design review, Faza 2),
+       resting at half height first — name, avatar and the first switches —
+       and dragged up to the whole list. `DESIGN.nativeSheets` off → the
+       centred dialog everywhere, as before. */
+    const phoneSheet = usePhoneSheet()
+    /* The way out of a running table (2026-10-14, design review). With the
+       NavBar gone from the portrait table (`DESIGN.hideNavInRoom`) the
+       portrait header has the gear and nothing else, so leaving lives here:
+       a plain link to the lobby, which `GameRoomExitGuard` intercepts and
+       turns into its usual "Napustiti stol?" confirmation — the same path
+       the NavBar's links took. */
+    const showLeave = DESIGN.hideNavInRoom && room != null && room.status === "PLAYING"
+
+    const parts = (
+                    <>
                         {/* No visible heading (2026-10-12, owner): on a phone,
                             and above all on the landscape table, "Postavke
                             igre" cost the row that should show my name and
                             the first row of faces the moment the sheet
                             opens. The title stays for assistive tech. */}
-                        <Dialog.Title srOnly>{t("game.settings.title")}</Dialog.Title>
-                        <Dialog.Body pt="4">
+                        <SheetTitle srOnly>{t("game.settings.title")}</SheetTitle>
+                        <SheetBody pt="4">
                             <VStack gap="3" align="stretch">
                                 {/* Name and avatar FIRST, before the host's room
                                     settings — they are what everyone opens the
@@ -364,9 +376,37 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
                                     profile page to unblock from, so this is
                                     their only way back. */}
                                 <BlockedPlayersList showEmpty={false} />
+                                {showLeave && (
+                                    <Button asChild variant="outline" colorPalette="red" minH="44px" mt="2"
+                                        justifyContent="flex-start" gap="2" onClick={onClose}>
+                                        <Link to={gameLobbyPath}>
+                                            <FiLogOut />
+                                            {t("game.exit.leave")}
+                                        </Link>
+                                    </Button>
+                                )}
                             </VStack>
-                        </Dialog.Body>
-                        <Dialog.Footer><Button colorPalette="brand" onClick={onClose}>{t("game.common.close")}</Button></Dialog.Footer>
+                        </SheetBody>
+                        <SheetFooter><Button colorPalette="brand" onClick={onClose}>{t("game.common.close")}</Button></SheetFooter>
+                    </>
+    )
+
+    if (phoneSheet) {
+        return (
+            <BottomSheet open={open} onOpenChange={(next) => { if (!next) onClose() }}
+                snapPoints={[0.55, 1]} defaultSnapPoint={0.55}>
+                {parts}
+            </BottomSheet>
+        )
+    }
+
+    return (
+        <Dialog.Root open={open} onOpenChange={(e) => { if (!e.open) onClose() }} placement="center" scrollBehavior="inside">
+            <Portal>
+                <Dialog.Backdrop backdropFilter="blur(6px)" />
+                <Dialog.Positioner>
+                    <Dialog.Content maxW={{ base: "94%", sm: "480px" }} rounded="2xl" css={DIALOG_SHORT_LANDSCAPE}>
+                        {parts}
                     </Dialog.Content>
                 </Dialog.Positioner>
             </Portal>

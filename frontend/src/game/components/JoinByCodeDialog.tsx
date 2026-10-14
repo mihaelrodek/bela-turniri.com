@@ -9,6 +9,8 @@ import { playHaptic } from "../util/haptics"
 import { installAudioUnlock, playSound, preloadSounds } from "../util/sounds"
 import type { GameError } from "../types"
 import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
+import { BottomSheet, SheetBody, SheetCloseTrigger, SheetHeader, SheetTitle } from "../../components/sheet/AdaptiveSheet"
+import { usePhoneSheet } from "../../components/sheet/usePhoneSheet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    JoinByCodeDialog — "Pridruži se šifrom" (game/DESIGN.md §1 "Lobby").
@@ -203,42 +205,26 @@ export default function JoinByCodeDialog({
     }, [open, appendDigit, backspace, onOpenChange, onSubmit])
 
     const digitsAria = t("game.lobby.joinByCode.enteredAria", { count: code.length, total: CODE_LENGTH })
+    /* A real bottom sheet on a phone (2026-10-14, design review, Faza 2):
+       Chakra's `slide-in-bottom` moved the card 0.5 rem, a fade rather than
+       a sheet (motion-review F4). `DESIGN.nativeSheets` off → as before. */
+    const phoneSheet = usePhoneSheet()
 
-    return (
-        <Dialog.Root
-            open={open}
-            onOpenChange={(e) => onOpenChange(e.open)}
-            // Bottom sheet on phones only (2026-10-12, owner): `sm`, not
-            // `md`, so an opened foldable or a portrait iPad mini gets the
-            // centred card instead of a 700 px wide sheet.
-            placement={{ base: "bottom", sm: "center" }}
-            motionPreset={{ base: "slide-in-bottom", sm: "scale" }}
-        >
-            <Portal>
-                <Dialog.Backdrop />
-                <Dialog.Positioner>
-                    <Dialog.Content
-                        maxW={{ base: "100%", sm: "380px" }}
-                        w={{ base: "100%", sm: "380px" }}
-                        m={{ base: "0", sm: "auto" }}
-                        roundedTop={{ base: "2xl", sm: "2xl" }}
-                        roundedBottom={{ base: "0", sm: "2xl" }}
-                        pb={{ base: "calc(14px + var(--safe-bottom))", sm: "5" }}
-                        css={DIALOG_SHORT_LANDSCAPE}
-                    >
-                        <Dialog.Header>
+    const parts = (
+                    <>
+                        <SheetHeader>
                             <HStack justify="space-between" align="flex-start" w="full" gap="3">
-                                <Dialog.Title fontFamily="heading">{roomName
+                                <SheetTitle fontFamily="heading">{roomName
                                     ? t("game.lobby.joinByCode.privateTitle", { name: roomName })
-                                    : t("game.lobby.joinByCode.title")}</Dialog.Title>
-                                <Dialog.CloseTrigger asChild>
+                                    : t("game.lobby.joinByCode.title")}</SheetTitle>
+                                <SheetCloseTrigger>
                                     <IconButton aria-label={t("common.close")} variant="ghost" size="sm" flexShrink={0}>
                                         <FiX />
                                     </IconButton>
-                                </Dialog.CloseTrigger>
+                                </SheetCloseTrigger>
                             </HStack>
-                        </Dialog.Header>
-                        <Dialog.Body pt="0">
+                        </SheetHeader>
+                        <SheetBody pt="0">
                             <VStack gap="5" align="stretch">
                                 <Text fontSize="sm" color="fg.muted">
                                     {t(roomName ? "game.lobby.joinByCode.privateDescription" : "game.lobby.joinByCode.description")}
@@ -338,7 +324,41 @@ export default function JoinByCodeDialog({
                                     })}
                                 </SimpleGrid>
                             </VStack>
-                        </Dialog.Body>
+                        </SheetBody>
+                    </>
+    )
+
+    if (phoneSheet) {
+        return (
+            <BottomSheet open={open} onOpenChange={onOpenChange} contentProps={{ pb: "calc(14px + var(--safe-bottom))" }}>
+                {parts}
+            </BottomSheet>
+        )
+    }
+
+    return (
+        <Dialog.Root
+            open={open}
+            onOpenChange={(e) => onOpenChange(e.open)}
+            // Bottom sheet on phones only (2026-10-12, owner): `sm`, not
+            // `md`, so an opened foldable or a portrait iPad mini gets the
+            // centred card instead of a 700 px wide sheet.
+            placement={{ base: "bottom", sm: "center" }}
+            motionPreset={{ base: "slide-in-bottom", sm: "scale" }}
+        >
+            <Portal>
+                <Dialog.Backdrop />
+                <Dialog.Positioner>
+                    <Dialog.Content
+                        maxW={{ base: "100%", sm: "380px" }}
+                        w={{ base: "100%", sm: "380px" }}
+                        m={{ base: "0", sm: "auto" }}
+                        roundedTop={{ base: "2xl", sm: "2xl" }}
+                        roundedBottom={{ base: "0", sm: "2xl" }}
+                        pb={{ base: "calc(14px + var(--safe-bottom))", sm: "5" }}
+                        css={DIALOG_SHORT_LANDSCAPE}
+                    >
+                        {parts}
                     </Dialog.Content>
                 </Dialog.Positioner>
             </Portal>

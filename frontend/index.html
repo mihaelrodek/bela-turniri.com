@@ -168,13 +168,19 @@
          class during parse. next-themes re-applies it identically on mount:
          a head start, not a second source of truth.
 
-         `enableSystem` is false in color-mode.tsx (light is the default when
-         nothing is stored), so `prefers-color-scheme` gets no vote here
-         either. #1c1d20 is the `bg.canvas` dark token / THEME_COLOR_DARK. -->
+         2026-10-14, design review (`DESIGN.systemTheme` in
+         src/designFlags.ts): nothing stored, or "system", follows
+         `prefers-color-scheme`, as color-mode.tsx now does. With that flag
+         off a dark-OS visitor sees one dark frame before React repaints
+         light — turn this branch off together with the flag.
+         #1c1d20 is the `bg.canvas` dark token / THEME_COLOR_DARK. -->
     <script>
       (function () {
           try {
-              if (localStorage.getItem("theme") !== "dark") return
+              var stored = localStorage.getItem("theme")
+              var followOs = stored === null || stored === "system"
+              var osDark = followOs && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+              if (stored !== "dark" && !osDark) return
               document.documentElement.classList.add("dark")
               document.documentElement.style.colorScheme = "dark"
               var meta = document.querySelector('meta[name="theme-color"]')

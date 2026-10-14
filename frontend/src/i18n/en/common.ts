@@ -79,6 +79,11 @@ export const common: CommonDict = {
     "nav.profileMenuAriaLabel": "Profile menu",
     "nav.avatarAlt": "Profile picture",
     "nav.themeLabel": "Theme",
+    // 2026-10-14, design review: the theme choice gains "system" (follow the OS).
+    "nav.themeSystem": "System",
+    "nav.themeLight": "Light",
+    "nav.themeDark": "Dark",
+    "nav.themeSystemHint": "System follows your device's light or dark setting.",
     "nav.menuAriaLabel": "Menu",
     "mobileNav.ariaLabel": "Mobile navigation",
     "mobileNav.kreiraj": "Create",

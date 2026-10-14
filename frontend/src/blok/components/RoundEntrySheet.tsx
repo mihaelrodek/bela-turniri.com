@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
 import { Box, Button, chakra, Drawer, Grid, HStack, IconButton, Portal, Text, VStack } from "@chakra-ui/react"
+import { BottomSheet, SheetBody, SheetFallback, SheetFooter, SheetHeader, SheetTitle } from "../../components/sheet/AdaptiveSheet"
+import { usePhoneSheet } from "../../components/sheet/usePhoneSheet"
 import { FiTrash2 } from "react-icons/fi"
 import { scoreManualDeal, type RoundOutcome } from "@bela/engine"
 import ConfirmDialog from "../../components/ConfirmDialog"
@@ -19,7 +21,7 @@ import {
     type BlokSide,
     type BlokSuit,
 } from "../types"
-import { sidePalette, useSideNames } from "./blokSide"
+import { sidePalette, useSideNames, type SidePalette } from "./blokSide"
 import DeclarationChips from "./DeclarationChips"
 import Keypad from "./Keypad"
 
@@ -98,6 +100,10 @@ import Keypad from "./Keypad"
    gets `pointer-events: none`, so neither the confirm's backdrop nor its
    buttons can close the drawer underneath.
    ────────────────────────────────────────────────────────────────────── */
+
+/** The phone sheet's own chrome: the 20 px grabber row plus the 8 px of page
+ *  left above the sheet (2026-10-14, design review). */
+const SHEET_CHROME_PX = 28
 
 /** The sheet defines a smaller value on shorter screens (`STEP_VARS`). */
 const CONTROL_H = "var(--blok-entry-control-h, 52px)"
@@ -290,8 +296,55 @@ export default function RoundEntrySheet({
      *  what is already in a deal is untouched. */
     declarationsRule?: BlokDeclarationsRule
 }) {
-    const step = stepFor(useVisibleHeight())
     const landscape = useShortLandscape()
+    /* A real bottom sheet on a portrait phone (2026-10-14, design review,
+       Faza 2): a grabber, swipe down = Odustani, in and out through the
+       bottom edge — and ONLY the grabber drags (`contentDraggable={false}`),
+       so a swipe across the pad can never throw away the typed points
+       (motion-review F4). It stops short of the status bar like every iOS
+       sheet; the grabber row and that gap (~28 px) come off the height the
+       fit steps below measure, so the pad still sizes itself to what is
+       really there. A phone on its side and every ≥ sm screen keep the
+       Chakra drawer exactly as it was. `DESIGN.nativeSheets` off → as before. */
+    const phoneSheet = usePhoneSheet() && !landscape
+    const step = stepFor(useVisibleHeight() - (phoneSheet ? SHEET_CHROME_PX : 0))
+    const form = (
+        <EntryForm
+            caller={caller}
+            names={names}
+            target={target}
+            initial={initial}
+            onCancel={onCancel}
+            onSave={onSave}
+            onDelete={onDelete}
+            declarationsRule={declarationsRule}
+        />
+    )
+    if (phoneSheet) {
+        return (
+            <BottomSheet
+                kind="drawer"
+                open={open}
+                // Backdrop tap, Escape and a swipe down all mean Odustani.
+                onOpenChange={(next) => { if (!next) onCancel() }}
+                contentDraggable={false}
+                contentProps={{
+                    h: "calc(100dvh - var(--safe-top) - 8px)",
+                    // The footer pays for the home indicator itself (below).
+                    pb: "0",
+                    "data-step": step,
+                    css: {
+                        ...STEP_VARS[step],
+                        ...(step === "xxs"
+                            ? { overflowY: "auto", "& [data-part='body']": { flex: "none", overflow: "visible" } }
+                            : {}),
+                    },
+                }}
+            >
+                {form}
+            </BottomSheet>
+        )
+    }
     return (
         <Drawer.Root
             open={open}
@@ -335,16 +388,7 @@ export default function RoundEntrySheet({
                                   }
                         }
                     >
-                        <EntryForm
-                            caller={caller}
-                            names={names}
-                            target={target}
-                            initial={initial}
-                            onCancel={onCancel}
-                            onSave={onSave}
-                            onDelete={onDelete}
-                            declarationsRule={declarationsRule}
-                        />
+                        <SheetFallback kind="drawer">{form}</SheetFallback>
                     </Drawer.Content>
                 </Drawer.Positioner>
             </Portal>
@@ -671,8 +715,8 @@ function EntryForm({
                 dialog — and each chip carries the full "Zvao MI" sentence as
                 its accessible name, so `round.calledBy` still does the
                 speaking and nothing announces a bare side name. */}
-            <Drawer.Header className={LANDSCAPE_CLASS.header} px="4" pt="var(--blok-hdr-pt, 16px)" pb="2" display="block">
-                <Drawer.Title
+            <SheetHeader className={LANDSCAPE_CLASS.header} px="4" pt="var(--blok-hdr-pt, 16px)" pb="2" display="block">
+                <SheetTitle
                     fontSize="xs"
                     fontWeight="bold"
                     color="fg.muted"
@@ -682,7 +726,7 @@ function EntryForm({
                     display="var(--blok-title-display, block)"
                 >
                     {t("blok.entry.caller")}
-                </Drawer.Title>
+                </SheetTitle>
                 {/* Each chip takes half the width and sits directly above its
                     own side card (same `px`, same `gap`, `flex="1"`), so "who
                     called" is answered in the same column the points are typed
@@ -728,7 +772,7 @@ function EntryForm({
                         )
                     })}
                 </HStack>
-            </Drawer.Header>
+            </SheetHeader>
 
             {/* Pinned: the two cards never scroll out from under the pad.
                 `BLOK_SIDES` order, never caller-first — the side's position is
@@ -753,7 +797,7 @@ function EntryForm({
                 ))}
             </HStack>
 
-            <Drawer.Body className={LANDSCAPE_CLASS.body} px="4" py="var(--blok-body-py, 8px)">
+            <SheetBody className={LANDSCAPE_CLASS.body} px="4" py="var(--blok-body-py, 8px)">
                 <VStack align="stretch" gap="var(--blok-entry-section-gap, 16px)">
                     <DeclarationChips
                         added={declarations[active]}
@@ -829,9 +873,9 @@ function EntryForm({
                         </Grid>
                     </VStack>
                 </VStack>
-            </Drawer.Body>
+            </SheetBody>
 
-            <Drawer.Footer
+            <SheetFooter
                 className={LANDSCAPE_CLASS.footer}
                 pt="var(--blok-body-py, 8px)"
                 display="block"
@@ -930,7 +974,7 @@ function EntryForm({
                         }}
                     />
                 )}
-            </Drawer.Footer>
+            </SheetFooter>
         </>
     )
 }
@@ -962,7 +1006,7 @@ function SideCard({
     /** This side's colour, from the feature-wide mapping in `blokSide.ts` —
      *  the same hue the header total and the deal rows give it, so the card
      *  in the sheet is recognisably the same team. */
-    palette: "green" | "red"
+    palette: SidePalette
     isActive: boolean
     /** Card points, or `null` while nothing valid has been entered. */
     points: number | null

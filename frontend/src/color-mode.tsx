@@ -1,6 +1,7 @@
 "use client"
 import * as React from "react"
 import { ThemeProvider, useTheme } from "next-themes"
+import { DESIGN } from "./designFlags"
 
 // `useColorMode` / `useColorModeValue` live in the sibling `color-mode-hooks.ts`
 // now — react-refresh/only-export-components wants a file that exports a
@@ -46,6 +47,21 @@ function ThemeColorSync() {
 }
 
 export function ColorModeProvider({ children }: { children: React.ReactNode }) {
+    /* 2026-10-14, design review (look-review.md Ekran 8, dark-mode.md "avoid
+       an app-specific appearance setting … they may think your app is
+       broken"): with `DESIGN.systemTheme` a visitor with NOTHING stored
+       follows the OS, and the switch gains a third choice, "Sustav". A
+       stored "light"/"dark" (localStorage "theme", or the profile through
+       ThemeSync) is untouched and still wins. index.html's pre-paint script
+       makes the same call. The comment below is the flag-off behaviour. */
+    if (DESIGN.systemTheme) {
+        return (
+            <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+                <ThemeColorSync />
+                {children}
+            </ThemeProvider>
+        )
+    }
     // Light is the app's default on first visit, ignoring the OS preference.
     // Users can still toggle to dark via the theme control in the navbar;
     // their choice persists in localStorage on this device

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useGamePrefs } from "./useGamePrefs"
 
 const QUERY = "(prefers-reduced-motion: reduce)"
 
@@ -51,4 +52,16 @@ export function useReduceMotionAttribute(reduced: boolean): void {
             delete root.dataset.reduceMotion
         }
     }, [reduced])
+}
+
+/**
+ * The OS preference OR the in-game "Smanji animacije" — the same rule
+ * `GameRoomPage` applies — for the overlays that mount on their own and are
+ * not handed a `reducedMotion` prop (2026-10-14, motion review: BelaFlash,
+ * TrumpFlash, the declarations / trick-history overlays, the bela prompt).
+ */
+export function useTableReducedMotion(): boolean {
+    const system = usePrefersReducedMotion()
+    const [prefs] = useGamePrefs()
+    return system || prefs.reduceMotion
 }

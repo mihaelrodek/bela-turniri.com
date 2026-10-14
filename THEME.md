@@ -2,6 +2,8 @@
 
 Ovaj dokument je **jedini izvor istine** za boje i tipografiju. Sve ostalo u aplikaciji ostaje nepromijenjeno.
 
+Kako se te vrijednosti smiju upotrijebiti (jedna boja = jedno značenje, tri radijusa, staklo samo kad lebdi …) piše u [`docs/DESIGN-PRINCIPLES.md`](docs/DESIGN-PRINCIPLES.md) (2026-10-14).
+
 ---
 
 ## PROMPT ZA CLAUDE CODE

@@ -22,6 +22,8 @@ import { useTranslation, usePlural } from "../i18n"
 import UserAvatar from "./avatars/UserAvatar"
 import { InstallAppButton } from "./InstallAppButton"
 import LanguagePicker from "./LanguagePicker"
+import ThemeChoice from "./ThemeChoice"
+import { DESIGN } from "../designFlags"
 import LiveDot from "./LiveDot"
 import { NAVBAR_H, NAV_TOP, NAV_TOP_QUERY } from "./navChrome"
 import { useMediaQuery } from "../hooks/useMediaQuery"
@@ -431,10 +433,20 @@ function PreferencesSection({ installPrompt }: { installPrompt: InstallPromptSta
                 borderColor="border.subtle"
                 onClick={(e) => e.stopPropagation()}
             >
-                <HStack justify="space-between">
-                    <MenuSectionLabel>{t("common.nav.themeLabel")}</MenuSectionLabel>
-                    <ThemeSwitch />
-                </HStack>
+                {/* Three choices since 2026-10-14 (design review): Sustav ·
+                    Svijetla · Tamna, stacked like the language picker below —
+                    a two-state switch cannot say "follow the device". */}
+                {DESIGN.systemTheme ? (
+                    <>
+                        <MenuSectionLabel>{t("common.nav.themeLabel")}</MenuSectionLabel>
+                        <Box mt="1.5"><ThemeChoice size="xs" /></Box>
+                    </>
+                ) : (
+                    <HStack justify="space-between">
+                        <MenuSectionLabel>{t("common.nav.themeLabel")}</MenuSectionLabel>
+                        <ThemeSwitch />
+                    </HStack>
+                )}
             </Box>
             <Box
                 px="3"

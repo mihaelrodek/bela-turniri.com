@@ -1,11 +1,15 @@
-import { Suspense, useEffect, useState, type ComponentType } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useState, type ComponentType } from 'react'
 import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import { homePath, isFullSiteOnlyPath, isGamesSite, mainSiteUrl } from './site'
 import { isNative } from './platform'
-import { Container, Flex, Text } from '@chakra-ui/react'
+import { Box, Container, Flex, Text } from '@chakra-ui/react'
 import NavBar from './components/NavBar'
 import { useLandscapeTable } from './game/hooks/useLandscapeTable'
+import { useTablePlaying } from './game/landscapeTableStore'
 import MobileTabBar from './components/MobileTabBar'
+import NativeTabBar from './components/NativeTabBar'
+import { NATIVE_TAB_BAR, NATIVE_TAB_BAR_H, RAW_SAFE_BOTTOM, useNativeTabBarVisible } from './components/nativeTabBarState'
+import { DESIGN } from './designFlags'
 import PushBootstrap from './components/PushBootstrap'
 import ThemeSync from './components/ThemeSync'
 import LocaleSync from './components/LocaleSync'
@@ -270,6 +274,35 @@ export default function App() {
        is route + `matchMedia`, so a rotation back to portrait brings the
        chrome straight back. */
     const landscapeTable = useLandscapeTable()
+    /* The PORTRAIT table loses the web header too (2026-10-14, design review,
+       Faza 2 item 3; look-review.md "ukloniti web NavBar iz sobe"): same
+       store flag the landscape table reads (`tablePlaying`, written by
+       GameRoomPage), same route. The 48 pt go to the felt. The way out stays
+       on the table: Android back and every in-app link go through
+       `GameRoomExitGuard`, and the settings gear's sheet carries
+       "Izađi iz sobe" (GameSettingsSheet). `DESIGN.hideNavInRoom`. */
+    const { pathname } = useLocation()
+    const tablePlaying = useTablePlaying()
+    const roomTable = DESIGN.hideNavInRoom && tablePlaying && pathname.startsWith('/igra/soba/')
+    /* The games app's native shell has no web header at all: a bottom tab
+       bar (NativeTabBar) carries Igraj · Blok · Profil instead
+       (2026-10-14, design review, Faza 3 item 2). `DESIGN.nativeTabBar`. */
+    const tabBarVisible = useNativeTabBarVisible()
+    const headerless = !landscapeTable && (roomTable || NATIVE_TAB_BAR)
+    /* Without the header, every "fit under the bar" length (`--nav-h`,
+       `--nav-pin`, navChrome.ts) must read 0, or the room box and the blok
+       board come up a header short. An inline style on <html> outranks the
+       media-query values in index.css; removing it restores them. */
+    useLayoutEffect(() => {
+        if (!headerless) return
+        const root = document.documentElement.style
+        root.setProperty('--nav-h', '0px')
+        root.setProperty('--nav-pin', '0px')
+        return () => {
+            root.removeProperty('--nav-h')
+            root.removeProperty('--nav-pin')
+        }
+    }, [headerless])
     // Warm the heaviest "next click" chunk while the browser is idle. From the
     // tournaments list the overwhelmingly common navigation is into a
     // tournament's detail page, so we prefetch that lazy chunk after first
@@ -295,6 +328,17 @@ export default function App() {
 
     return (
         <>
+            {/* While the native tab bar is up, everything the PAGE docks to the
+                bottom edge (the lobby's "Nova igra" dock, the blok's MI / VI
+                bar, footers, the active-room widget) must clear it. They all
+                already add `--safe-bottom`, so the page subtree gets a
+                `--safe-bottom` that includes the bar. Portalled dialogs and
+                sheets sit on <body>, outside this box, and keep the real
+                inset — they cover the bar. `display: contents` = no box. */}
+            <Box
+                display="contents"
+                css={tabBarVisible ? { '--safe-bottom': `calc(${NATIVE_TAB_BAR_H}px + ${RAW_SAFE_BOTTOM})` } : undefined}
+            >
             {/* Sticky-footer pattern: this column is at least one viewport
                 tall, so SiteFooter (mt="auto" below) sits at the bottom of
                 the viewport on short pages and right after content on long
@@ -302,7 +346,11 @@ export default function App() {
                 sibling OUTSIDE this column: it's position:fixed, so its own
                 place in the DOM doesn't matter, only that it paints last. */}
             <Flex direction="column" minH="100dvh">
-                {!landscapeTable && <NavBar />}
+                {!landscapeTable && !headerless && <NavBar />}
+                {/* The header used to pay for the status bar / notch; without
+                    it the column starts under it (StatusBarSafeArea paints
+                    the strip itself). */}
+                {headerless && <Box h="var(--safe-top)" flexShrink={0} aria-hidden="true" />}
                 {/* Auto-subscribes the user to Web Push once we know who they
                     are. Also listens for SW notification-click navigation
                     messages and routes the SPA without a reload. */}
@@ -490,11 +538,13 @@ export default function App() {
                 flex column above: it's position:fixed, so paint order is all
                 that matters, and keeping it a sibling means the column's
                 min-height math never has to account for it. */}
-            {!landscapeTable && <MobileTabBar />}
+            {!landscapeTable && !NATIVE_TAB_BAR && <MobileTabBar />}
             {/* Seat-hold chrome: the exit prompt on a table, the "active room"
                 dock everywhere else. Sibling of the tab bar for the same
                 reason — it is position:fixed and only paint order matters. */}
             <GameChrome />
+            </Box>
+            {!landscapeTable && <NativeTabBar />}
         </>
     )
 }

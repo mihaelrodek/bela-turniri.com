@@ -221,11 +221,12 @@ public class UserMeController {
         // INVALID_AVATAR_PRESET. Picking one never touches the photo; which of
         // the two shows is decided in AvatarPresetService.presetFor.
         avatarPresets.applyFromRequest(existing, body.avatarPreset());
-        // Theme: accept "light" or "dark", silently ignore anything else
+        // Theme: accept "light", "dark" or "system" (follow the OS — added
+        // 2026-10-14, design review), silently ignore anything else
         // (defensive against stale clients).
         if (body.colorMode() != null) {
             String cm = body.colorMode().trim().toLowerCase();
-            if ("light".equals(cm) || "dark".equals(cm)) {
+            if ("light".equals(cm) || "dark".equals(cm) || "system".equals(cm)) {
                 existing.setColorMode(cm);
             }
         }

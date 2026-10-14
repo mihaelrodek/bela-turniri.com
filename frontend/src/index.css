@@ -141,3 +141,42 @@
         --tabbar-h: 0px;
     }
 }
+
+/* ── Reduced motion for dialogs, drawers and sheets (2026-10-14, design review)
+   motion-review.md F7: "reduced motion" must be a short cross-fade, not a
+   cut, and the game's own "Smanji animacije" switch has to reach the Chakra
+   dialogs/drawers and the Ark bottom sheets (components/sheet/AdaptiveSheet)
+   too. Game pages set `data-reduce-motion` on <html> while either the OS or
+   that switch asks for it (`useReduceMotionAttribute`, usePrefersReducedMotion.ts);
+   this swaps every slide/scale for a 150 ms opacity fade. */
+@keyframes bela-rm-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes bela-rm-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+[data-reduce-motion] [data-scope="dialog"][data-part="content"][data-state="open"],
+[data-reduce-motion] [data-scope="drawer"][data-part="content"][data-state="open"],
+[data-reduce-motion] [data-scope="dialog"][data-part="backdrop"][data-state="open"],
+[data-reduce-motion] [data-scope="drawer"][data-part="backdrop"][data-state="open"] {
+    animation: bela-rm-fade-in 150ms ease-out !important;
+    transition: none !important;
+}
+
+[data-reduce-motion] [data-scope="dialog"][data-part="content"][data-state="closed"],
+[data-reduce-motion] [data-scope="drawer"][data-part="content"][data-state="closed"],
+[data-reduce-motion] [data-scope="dialog"][data-part="backdrop"][data-state="closed"],
+[data-reduce-motion] [data-scope="drawer"][data-part="backdrop"][data-state="closed"] {
+    animation: bela-rm-fade-out 150ms ease-in forwards !important;
+    transition: none !important;
+}
+
+[data-reduce-motion] [data-scope="dialog"][data-part="positioner"],
+[data-reduce-motion] [data-scope="drawer"][data-part="positioner"] {
+    animation: none !important;
+    transition: none !important;
+}

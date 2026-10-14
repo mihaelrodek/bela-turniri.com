@@ -15,6 +15,35 @@ import { SeatKarmaPill, SeatStatPill } from "./GameStatsPills"
 import PlayerModerationMenu from "./PlayerModerationMenu"
 import { useShortLandscape } from "../../hooks/useShortLandscape"
 
+/** "Gledatelji: Ana, Marko" with "Prijavi / Blokiraj" (⋮) beside every
+ *  other human (2026-10-14, motion review leftovers / App Review 1.2): the
+ *  seat rows had it, the people watching did not. Spectators are always
+ *  humans; never offered for myself. */
+function SpectatorList({ spectators, myUid, compact }: {
+    spectators: RoomState["spectators"]
+    myUid: string | null
+    compact: boolean
+}) {
+    const { t } = useTranslation()
+    if (spectators.length === 0) return null
+    const fontSize = compact ? "xs" : { base: "xs", md: "sm" }
+    return (
+        <Flex wrap="wrap" align="center" columnGap="1.5" rowGap="0.5" px={compact ? "1" : undefined} minW="0">
+            <Text fontSize={fontSize} color="fg.muted" flexShrink={0}>{t("game.room.spectators")}:</Text>
+            {spectators.map((user, index) => (
+                <HStack key={user.uid} gap="0" minW="0">
+                    <Text fontSize={fontSize} color="fg.muted" truncate>
+                        {user.name}{index < spectators.length - 1 ? "," : ""}
+                    </Text>
+                    {myUid !== null && user.uid !== myUid && (
+                        <PlayerModerationMenu size={compact ? "xs" : "sm"} uid={user.uid} name={user.name} />
+                    )}
+                </HStack>
+            ))}
+        </Flex>
+    )
+}
+
 /** A Ne/Da setting as one tight inline group for the sideways lobby's bottom
  *  bar (2026-10-12, owner): the label never truncates, the two answers are
  *  ~36 px each. Same semantics as `GameOption` — a named group of two
@@ -264,7 +293,7 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                     )}
                 </HStack>
 
-                {room.spectators.length > 0 && <Text fontSize="xs" color="fg.muted" px="1" truncate>{t("game.room.spectators")}: {room.spectators.map((u) => u.name).join(", ")}</Text>}
+                <SpectatorList spectators={room.spectators} myUid={myUid} compact />
                 {inviteDialog}
             </VStack>
         )
@@ -500,7 +529,7 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                     start button is disabled either way. A sentence restating a
                     picture is a sentence nobody reads twice. */}
             </VStack>
-            {room.spectators.length > 0 && <Text fontSize={{ base: "xs", md: "sm" }} color="fg.muted">{t("game.room.spectators")}: {room.spectators.map((u) => u.name).join(", ")}</Text>}
+            <SpectatorList spectators={room.spectators} myUid={myUid} compact={false} />
             {inviteDialog}
         </VStack>
     )

@@ -100,6 +100,11 @@ export const common = {
     "nav.profileMenuAriaLabel": "Profil meni",
     "nav.avatarAlt": "Profilna slika",
     "nav.themeLabel": "Tema",
+    // 2026-10-14, design review: the theme choice gains "system" (follow the OS).
+    "nav.themeSystem": "Sustav",
+    "nav.themeLight": "Svijetla",
+    "nav.themeDark": "Tamna",
+    "nav.themeSystemHint": "Sustav prati svijetlu ili tamnu temu uređaja.",
     "nav.menuAriaLabel": "Izbornik",
     "mobileNav.ariaLabel": "Mobilna navigacija",
     "mobileNav.kreiraj": "Kreiraj",

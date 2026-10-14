@@ -73,6 +73,11 @@ export const common: CommonDict = {
     "nav.profileMenuAriaLabel": "Meni profila",
     "nav.avatarAlt": "Profilna slika",
     "nav.themeLabel": "Tema",
+    // 2026-10-14, design review: the theme choice gains "system" (follow the OS).
+    "nav.themeSystem": "Sistem",
+    "nav.themeLight": "Svetla",
+    "nav.themeDark": "Tamna",
+    "nav.themeSystemHint": "Sistem prati svetlu ili tamnu temu uređaja.",
     "nav.menuAriaLabel": "Meni",
     "mobileNav.ariaLabel": "Mobilna navigacija",
     "mobileNav.kreiraj": "Napravi",

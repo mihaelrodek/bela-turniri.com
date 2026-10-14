@@ -1,5 +1,7 @@
 import { useState } from "react"
 import { Box, Button, Dialog, HStack, NativeSelect, Portal, Text, VStack, useBreakpointValue } from "@chakra-ui/react"
+import { BottomSheet, SheetBody, SheetFooter, SheetHeader, SheetTitle } from "../../components/sheet/AdaptiveSheet"
+import { usePhoneSheet } from "../../components/sheet/usePhoneSheet"
 import { FiArrowRight, FiChevronDown, FiChevronUp } from "react-icons/fi"
 import { GAME_END_RULES, TRICK_REVIEWS, WIN_RATE_REQUIREMENTS } from "@bela/protocol"
 import type { ClientMessage, GameEndRule, TargetScore, TrickReview, WinRateRequirement } from "@bela/protocol"
@@ -39,24 +41,19 @@ export default function CreateGameDialog({ open, onOpenChange, onCreate, busy = 
        — below `sm` (2026-10-12, owner): an opened foldable (690–744 px) or a
        small tablet in portrait got a 700 px wide sheet glued to the floor. */
     const sheet = useBreakpointValue({ base: true, sm: false }) ?? false
+    /* A real bottom sheet on a phone (2026-10-14, design review, Faza 2):
+       grabber, swipe-to-dismiss with velocity, in and out through the
+       bottom edge. `DESIGN.nativeSheets` off → the Chakra sheet above. */
+    const phoneSheet = usePhoneSheet()
 
-    return (
-        <Dialog.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement={sheet ? "bottom" : "center"} scrollBehavior="inside">
-            <Portal>
-                <Dialog.Backdrop backdropFilter="blur(6px)" />
-                <Dialog.Positioner px={sheet ? "0" : undefined} pb={sheet ? "0" : undefined}>
-                    <Dialog.Content maxW={sheet ? "100%" : "480px"} w={sheet ? "100%" : undefined}
-                        mb={sheet ? "0" : undefined} rounded={sheet ? undefined : "2xl"}
-                        roundedTop={sheet ? "2xl" : undefined} roundedBottom={sheet ? "0" : undefined}
-                        pb={sheet ? "var(--safe-bottom, 0px)" : undefined}
-                        maxH={sheet ? "calc(100dvh - 3rem)" : undefined}
-                        css={DIALOG_SHORT_LANDSCAPE}>
-                        <Dialog.Header pb="2" justifyContent="center">
-                            <Dialog.Title fontSize="xl" fontFamily="heading" textAlign="center" w="100%">
+    const parts = (
+                    <>
+                        <SheetHeader pb="2" justifyContent="center">
+                            <SheetTitle fontSize="xl" fontFamily="heading" textAlign="center" w="100%">
                                 {t("game.lobby.newGame")}
-                            </Dialog.Title>
-                        </Dialog.Header>
-                        <Dialog.Body>
+                            </SheetTitle>
+                        </SheetHeader>
+                        <SheetBody>
                             <VStack gap="3" align="stretch">
                                 <VStack align="stretch" gap="1.5">
                                     <Text fontSize="sm" fontWeight="semibold">{t("game.lobby.form.target")}</Text>
@@ -216,14 +213,33 @@ export default function CreateGameDialog({ open, onOpenChange, onCreate, busy = 
                                     </VStack>
                                 )}
                             </VStack>
-                        </Dialog.Body>
-                        <Dialog.Footer>
+                        </SheetBody>
+                        <SheetFooter>
                             <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>{t("game.common.cancel")}</Button>
                             <Button colorPalette="brand" size="lg" disabled={busy} flex={sheet ? "1" : undefined}
                                 onClick={() => onCreate({ targetScore, gameEndRule: quickGame ? "prolaz" : gameEndRule, private: isPrivate, allowSpectators, noDeclarations: effectiveNoDeclarations, allowBela: effectiveAllowBela, trickReview, minWinRatePercent })}>
                                 {t("game.lobby.newGame")} <FiArrowRight />
                             </Button>
-                        </Dialog.Footer>
+                        </SheetFooter>
+                    </>
+    )
+
+    if (phoneSheet) {
+        return <BottomSheet open={open} onOpenChange={onOpenChange}>{parts}</BottomSheet>
+    }
+
+    return (
+        <Dialog.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement={sheet ? "bottom" : "center"} scrollBehavior="inside">
+            <Portal>
+                <Dialog.Backdrop backdropFilter="blur(6px)" />
+                <Dialog.Positioner px={sheet ? "0" : undefined} pb={sheet ? "0" : undefined}>
+                    <Dialog.Content maxW={sheet ? "100%" : "480px"} w={sheet ? "100%" : undefined}
+                        mb={sheet ? "0" : undefined} rounded={sheet ? undefined : "2xl"}
+                        roundedTop={sheet ? "2xl" : undefined} roundedBottom={sheet ? "0" : undefined}
+                        pb={sheet ? "var(--safe-bottom, 0px)" : undefined}
+                        maxH={sheet ? "calc(100dvh - 3rem)" : undefined}
+                        css={DIALOG_SHORT_LANDSCAPE}>
+                        {parts}
                     </Dialog.Content>
                 </Dialog.Positioner>
             </Portal>

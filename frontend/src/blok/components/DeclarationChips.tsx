@@ -2,6 +2,7 @@ import { Box, Button, chakra, Grid, Text, VStack } from "@chakra-ui/react"
 import { FiX } from "react-icons/fi"
 import { useTranslation, usePlural } from "../../i18n"
 import { BELA_VALUE, DECLARATION_VALUES, declarationCap, type BlokDeclarationsRule } from "../types"
+import type { SidePalette } from "./blokSide"
 
 /* ──────────────────────────────────────────────────────────────────────────
    DeclarationChips — the zvanja block of the round-entry sheet (BLOK.md §3.2).
@@ -188,7 +189,7 @@ export default function DeclarationChips({
      *  rows already give it — that is the fastest possible answer to "which
      *  side am I typing into". Set once on the root; `colorPalette` is a CSS
      *  variable cascade, so the buttons below just read `colorPalette.*`. */
-    palette: "green" | "red"
+    palette: SidePalette
     /**
      * Which declarations the table plays with (2026-10-03, linked tournament):
      *  - "all"      — everything, as always;

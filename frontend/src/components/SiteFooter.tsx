@@ -6,6 +6,7 @@ import { isGameRoute, publicOrigin } from "../site"
 import KodekCredit from "./KodekCredit"
 import { SHORT_LANDSCAPE } from "../utils/shortLandscape"
 import { NAV_TOP } from "./navChrome"
+import { NATIVE_TAB_BAR } from "./nativeTabBarState"
 
 /** "https://bela-turniri.com" → "bela-turniri.com" (or whichever games twin
  *  the visitor is on — see `publicOrigin` in site.ts) — the copyright line
@@ -81,7 +82,10 @@ export default function SiteFooter(props: BoxProps) {
             // plus the iOS home-indicator inset), and `mt="auto"` from App.tsx
             // keeps that reserve pinned to the bottom of short pages. md+
             // hides the tab bar, so the reserve drops and the footer shows.
-            mb="calc(100px + var(--safe-bottom))"
+            // The games app's native shell (2026-10-14, design review): its
+            // tab bar is 49 pt, not the web bar's raised 100 px, and App.tsx
+            // already folds it into `--safe-bottom` for the page.
+            mb={NATIVE_TAB_BAR ? "var(--safe-bottom)" : "calc(100px + var(--safe-bottom))"}
             // Desktop: always on screen, pinned to the viewport bottom
             // (2026-09-29, owner). `sticky`, not `fixed`: it stays the last
             // in-flow child of App.tsx's 100dvh column, so it never covers the
@@ -119,7 +123,10 @@ export default function SiteFooter(props: BoxProps) {
             {...props}
         >
             <Flex
-                display="none"
+                // Native games app (2026-10-14, design review): no hamburger
+                // any more, so Pravila / Kontakt / Privatnost / Uvjeti live
+                // here at every width.
+                display={NATIVE_TAB_BAR ? "flex" : "none"}
                 maxW="6xl"
                 mx="auto"
                 px={{ base: "4", md: "6" }}

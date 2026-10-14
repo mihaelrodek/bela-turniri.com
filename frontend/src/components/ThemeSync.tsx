@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react"
 import { useAuth } from "../auth/authContextValue"
 import { useColorMode } from "../color-mode-hooks"
 import { useMyProfile } from "../hooks/useMyProfile"
+import { DESIGN } from "../designFlags"
 
 /**
  * Mounted once at the app root. Pulls the user's saved colorMode from
@@ -12,7 +13,7 @@ import { useMyProfile } from "../hooks/useMyProfile"
  * Order of precedence:
  *   1. Server-side preference (this component, on every login)
  *   2. Local next-themes value (last picked on this device)
- *   3. App default ("light", from ColorModeProvider)
+ *   3. App default (the OS — "system" — with DESIGN.systemTheme, else "light")
  *
  * Writes (when the user toggles the theme in Postavke) go in the other
  * direction — see updateColorMode in api/userMe.ts. ThemeSync is read-only.
@@ -23,7 +24,7 @@ import { useMyProfile } from "../hooks/useMyProfile"
  */
 export default function ThemeSync() {
     const { user, loading } = useAuth()
-    const { colorMode, setColorMode } = useColorMode()
+    const { preference, setColorMode } = useColorMode()
     const { data: profile } = useMyProfile()
     // Apply the server value at most once per signed-in UID. Otherwise a
     // refetch (e.g. after an avatar upload invalidates the profile) would
@@ -43,9 +44,12 @@ export default function ThemeSync() {
 
         const serverMode = profile.colorMode
         if (serverMode === "light" || serverMode === "dark") {
-            if (serverMode !== colorMode) setColorMode(serverMode)
+            if (serverMode !== preference) setColorMode(serverMode)
+        } else if (serverMode === "system" && DESIGN.systemTheme) {
+            // "Sustav" (2026-10-14, design review) follows the account too.
+            if (preference !== "system") setColorMode("system")
         }
-        // colorMode/setColorMode intentionally omitted — we don't want
+        // preference/setColorMode intentionally omitted — we don't want
         // this effect to re-fire when the user toggles locally.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user?.uid, loading, profile])

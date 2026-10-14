@@ -35,7 +35,8 @@ export type UserProfile = {
      */
     avatarPreset?: string | null
     /** "light" or "dark"; null until the user picks one. */
-    colorMode?: "light" | "dark" | null
+    /** "system" since 2026-10-14 (design review): follow the OS. */
+    colorMode?: "light" | "dark" | "system" | null
     /** BCP-47 base tag ("hr" | "sl" | "en" | "sr"); null until the user picks one.
      *  Deliberately `string` rather than the `Locale` union: the column may
      *  hold a value written by an older or newer client, and `LocaleSync`
@@ -112,7 +113,7 @@ export async function updateProfile(
  * because the toggle lives outside the contact-form UX. Silent — the
  * UI flips colors instantly, a "saved" toast would be redundant noise.
  */
-export async function updateColorMode(mode: "light" | "dark"): Promise<UserProfile> {
+export async function updateColorMode(mode: "light" | "dark" | "system"): Promise<UserProfile> {
     const { data } = await http.put<UserProfile>(
         "/user/me/profile",
         { colorMode: mode },
