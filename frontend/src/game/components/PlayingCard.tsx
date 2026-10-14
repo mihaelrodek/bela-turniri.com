@@ -20,6 +20,7 @@ import {
 import { useGamePrefs } from "../hooks/useGamePrefs"
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion"
 import { MadjaricaCard } from "../cards/madjarice"
+import { MOTION } from "../util/spring"
 import DeckSuitIcon from "./DeckSuitIcon"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -46,6 +47,10 @@ import DeckSuitIcon from "./DeckSuitIcon"
    whole contract.
    ────────────────────────────────────────────────────────────────────── */
 
+/** The pressed card's scale — and the pending one's, which is the press
+ *  held until the server answers (2026-10-14, motion review). */
+const PRESS_SCALE = 0.97
+
 export default function PlayingCard({
     card,
     size = "md",
@@ -58,6 +63,7 @@ export default function PlayingCard({
     deck,
     actionHint,
     stableRoot = false,
+    pending = false,
 }: {
     /** Omit together with `faceDown` for an anonymous back (another seat's hand). */
     card?: Card
@@ -79,6 +85,11 @@ export default function PlayingCard({
     /** Keep this card on a <button> even while it is not interactive — see
      *  the note on `Root` below. The hand passes it; the trick does not. */
     stableRoot?: boolean
+    /** Tapped and sent, the server has not answered yet (2026-10-14,
+     *  motion review F1, `MOTION.optimisticPlay`): held at the pressed
+     *  scale and dimmed until the card leaves for the trick — or comes
+     *  back, if the play is refused. */
+    pending?: boolean
 }) {
     const { t } = useTranslation()
     const [prefs] = useGamePrefs()
@@ -87,6 +98,7 @@ export default function PlayingCard({
     const metrics = CARD_METRICS[size]
     const height = isHungarianDeck(style) ? MADJARICA_HEIGHT[size] : metrics.h
     const interactive = !!onSelect && !disabled && !faceDown && !!card
+    const press = MOTION.pressFeedback && interactive
 
     if (faceDown || !card) return <CardBack size={size} deck={style} />
 
@@ -119,7 +131,14 @@ export default function PlayingCard({
                 ? {
                       type: "button" as const,
                       ...(interactive
-                          ? { onClick: () => onSelect?.(card) }
+                          ? {
+                                onClick: () => onSelect?.(card),
+                                // iOS WebKit only applies `:active` to an
+                                // element with a touch listener on its way
+                                // up; this no-op makes the press state
+                                // below certain on an iPhone (2026-10-14).
+                                ...(press ? { onTouchStart: () => {} } : {}),
+                            }
                           : { "aria-disabled": true, onClick: undefined }),
                   }
                 : {})}
@@ -141,7 +160,7 @@ export default function PlayingCard({
             borderColor="cardline"
             borderWidth="0"
             boxShadow="none"
-            opacity={dimmed ? 0.42 : 1}
+            opacity={dimmed ? 0.42 : pending ? 0.6 : 1}
             // A borderless card needs a shadow to separate from the felt and
             // from its neighbour in the fan — an alpha-following drop-shadow,
             // never a box-shadow (see CARD_SHADOW).
@@ -149,8 +168,10 @@ export default function PlayingCard({
                 .filter(Boolean)
                 .join(" ") || undefined}
             cursor={interactive ? "pointer" : "default"}
-            transform={raised ? "translateY(-10px)" : undefined}
-            transition={reducedMotion ? "none" : "transform 0.14s ease, opacity 0.14s ease"}
+            transform={raised ? "translateY(-10px)" : pending && !reducedMotion ? `scale(${PRESS_SCALE})` : undefined}
+            // The press answers in 100 ms, ease-out (skill §1); the hover
+            // lift rides the same transition.
+            transition={reducedMotion ? "opacity 0.12s ease" : press ? "transform 100ms ease-out, opacity 0.14s ease" : "transform 0.14s ease, opacity 0.14s ease"}
             _hover={
                 interactive
                     ? {
@@ -180,6 +201,27 @@ export default function PlayingCard({
                 WebkitTouchCallout: "none",
                 WebkitUserSelect: "none",
                 WebkitUserDrag: "none",
+                // PRESS (2026-10-14, motion review F1, `MOTION.pressFeedback`):
+                // the card under the finger answers on pointer-down — not on
+                // the click, not on the server. Only the card actually
+                // touched, legal or not alike (Hand rule 2: a response to a
+                // touch, never a recommendation). `:active` is not inside
+                // Chakra's hover media query, so it fires on a phone; in the
+                // overlapped fan it hits only the topmost card. A hovered
+                // card on a desktop keeps its lift while pressed. Reduced
+                // motion presses with opacity instead of scale.
+                ...(press
+                    ? {
+                          "&:active:not([aria-disabled])": reducedMotion
+                              ? { opacity: 0.8 }
+                              : { transform: `scale(${PRESS_SCALE})` },
+                          "@media (hover: hover)": {
+                              "&:hover:active:not([aria-disabled])": reducedMotion
+                                  ? { opacity: 0.8 }
+                                  : { transform: `translateY(-16px) scale(${PRESS_SCALE})` },
+                          },
+                      }
+                    : {}),
             }}
         >
             {hungarian ? (

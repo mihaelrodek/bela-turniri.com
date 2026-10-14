@@ -3,6 +3,7 @@ import { Box, Portal } from "@chakra-ui/react"
 import type { Card } from "@bela/protocol"
 import { useGamePrefs } from "../hooks/useGamePrefs"
 import { CARD_METRICS, MADJARICA_HEIGHT, isHungarianDeck } from "../util/cards"
+import { MOTION, mix, springForDuration } from "../util/spring"
 import PlayingCard from "./PlayingCard"
 import type { FlightRect } from "./TrumpFlight"
 
@@ -37,7 +38,8 @@ import type { FlightRect } from "./TrumpFlight"
    the keyframes carry centre-to-centre moves and plain scales.
 
    Reduced motion never reaches this component — the page swaps the cards
-   over in place instead.
+   over in place instead, and the felt layer cross-fades them
+   (`DeclarationsOnTable`, 2026-10-14).
 
    THE HAND-OFFS (2026-10-13, owner: "flickering" on both legs, iPhone).
    The source card used to be hidden in the very commit that mounted the
@@ -166,7 +168,12 @@ export default function CardFlight({
                   },
                   { offset: 1, transform: at(dx, dy, toScale) },
               ]
-            : [
+            : MOTION.springs
+              // The way home as a critically damped spring at the same
+              // 320 ms (2026-10-14, motion review F9): sampled keyframes,
+              // played linearly. The throw out is the owner's and stays.
+              ? springForDuration(CARD_RETURN_MS).map((p) => ({ transform: at(mix(0, dx, p), mix(0, dy, p), mix(fromScale, toScale, p)), easing: "linear" }))
+              : [
                   { transform: at(0, 0, fromScale), easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" },
                   { transform: at(dx, dy, toScale) },
               ]

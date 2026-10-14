@@ -6,6 +6,7 @@ import { useTranslation } from "../../i18n"
 import { useGamePrefs } from "../hooks/useGamePrefs"
 import { CARD_METRICS, MADJARICA_HEIGHT, isHungarianDeck } from "../util/cards"
 import { SEATS, positionOf, positionVector, teamOf, type TablePosition } from "../util/seats"
+import { REDUCED_FADE_MS } from "../util/spring"
 import PlayingCard from "./PlayingCard"
 import { SHORT, TEAM, WIDE, type TeamSide } from "./tableStyles"
 
@@ -344,7 +345,14 @@ export default function DeclarationsOnTable({
     // fixed for the life of one reveal, and the page remounts the layer
     // per reveal.)
     useLayoutEffect(() => {
-        if (reducedMotion) return
+        if (reducedMotion) {
+            // Reduced motion (2026-10-14, motion review F7): the layer
+            // cross-fades in, 120 ms — never a one-frame pop.
+            const layer = layerRef.current
+            if (!layer || !canAnimate(layer)) return
+            const fade = layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REDUCED_FADE_MS, easing: "ease-out" })
+            return () => fade.cancel()
+        }
         const animations: Animation[] = []
         for (const { node, dx, dy } of cardNodes.current.values()) {
             if (!canAnimate(node)) continue
@@ -412,7 +420,19 @@ export default function DeclarationsOnTable({
     // page unmounts the layer; a layout effect, so the frame `leaving`
     // commits is already the deal-out's first.
     useLayoutEffect(() => {
-        if (!leaving || reducedMotion) return
+        if (!leaving) return
+        if (reducedMotion) {
+            // …and out the same way; the page waits `REDUCED_FADE_MS`
+            // before it drops the layer (2026-10-14).
+            const layer = layerRef.current
+            if (!layer) return
+            if (!canAnimate(layer)) {
+                layer.style.opacity = "0"
+                return
+            }
+            const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: REDUCED_FADE_MS, easing: "ease-in", fill: "forwards" })
+            return () => fade.cancel()
+        }
         const animations: Animation[] = []
         for (const { node, dx, dy } of cardNodes.current.values()) {
             if (!canAnimate(node)) {

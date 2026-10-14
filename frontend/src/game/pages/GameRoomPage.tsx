@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { Box, Button, Flex, HStack, Spinner, Text, useBreakpointValue, VStack } from "@chakra-ui/react"
 import { FiArrowLeft } from "react-icons/fi"
@@ -18,7 +18,7 @@ import DeclarePrompt from "../components/DeclarePrompt"
 import DeclarationsReveal, { BelaFlash, BelotFlash, TrumpFlash, TRUMP_FLASH_SUIT_SIZE } from "../components/DeclarationsReveal"
 import DeclarationsOnTable, { DECL_DEAL_MS } from "../components/DeclarationsOnTable"
 import CardFlight from "../components/CardFlight"
-import TrumpFlight, { type FlightRect } from "../components/TrumpFlight"
+import TrumpFlight, { TrumpBackdropOut, type FlightRect } from "../components/TrumpFlight"
 import type { TrumpGlyphState } from "../components/TrumpBadge"
 import GameOverDialog from "../components/GameOverDialog"
 import GameSettingsSheet from "../components/GameSettingsSheet"
@@ -36,7 +36,7 @@ import { SeatAvatar, type SeatBid } from "../components/Seat"
 import Table from "../components/Table"
 import TableHeader, { StatusChip, TableActions, TableTitle, TricksPill } from "../components/TableHeader"
 import TrickHistory from "../components/TrickHistory"
-import { COLLECT_MS } from "../components/TrickArea"
+import { COLLECT_MS, REDUCED_COLLECT_MS } from "../components/TrickArea"
 import TurnPill, { type TurnTone } from "../components/TurnPill"
 import TurnProgressBar from "../components/TurnProgressBar"
 import { useReactionBubbles } from "../components/reactionBubbles"
@@ -46,14 +46,16 @@ import { useSlowConnection } from "../hooks/useSlowConnection"
 import { useGamePrefs } from "../hooks/useGamePrefs"
 import { useGameSocket } from "../hooks/useGameSocket"
 import { useLiveActivity } from "../hooks/useLiveActivity"
-import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion"
+import { usePrefersReducedMotion, useReduceMotionAttribute } from "../hooks/usePrefersReducedMotion"
 import SpectatorIntro from "../components/SpectatorIntro"
 import SpectatorPromo from "../components/SpectatorPromo"
-import { useTurnCountdown } from "../hooks/useTurnCountdown"
+import { useTurnClock, useTurnCountdown } from "../hooks/useTurnCountdown"
 import { preloadDeck } from "../cards/madjarice/preload"
 import { cardRank, cardSuit, makeCard } from "../util/cards"
 import { occupantName, otherTeam, positionVector, teamOf } from "../util/seats"
 import { playHaptic } from "../util/haptics"
+import { MOTION, REDUCED_FADE_MS } from "../util/spring"
+import { RUSH_COLLECT_MS, resetRush, rushCollect, setPendingPlay, usePendingPlay } from "../util/trickMotion"
 import { installAudioUnlock, playSound, primeAudio } from "../util/sounds"
 import { useKeepAwake } from "../hooks/useKeepAwake"
 import { useTableScale } from "../hooks/useTableScale"
@@ -132,6 +134,32 @@ const DECL_EXIT_MS = DECL_DEAL_MS + 40
 /** My seat is the bottom one: my cards rise DOWN, away from the centre. */
 const MY_CARD_DIRECTION = positionVector("bottom")
 
+/** The page's own turn clock (2026-10-14, motion review F6): no 4 Hz tick
+ *  with `MOTION.timerOffReact` — the bar drains itself (`TurnProgressBar`)
+ *  and only my avatar's ring ticks, in its own small component below. */
+const usePageTurnClock = MOTION.timerOffReact ? useTurnClock : useTurnCountdown
+
+/** A sent card the server never answered for (a lost frame): the hand
+ *  stops waiting after this long (`MOTION.optimisticPlay`). */
+const PENDING_PLAY_GIVE_UP_MS = 8000
+
+/** My own avatar with its turn ring ticking ON ITS OWN (2026-10-14, motion
+ *  review F6): the ring's conic gradient needs the 4 Hz fraction, the page
+ *  around it no longer re-renders for it. */
+function MyClockAvatar({
+    deadline,
+    totalMs,
+    counting,
+    ...avatar
+}: Omit<ComponentProps<typeof SeatAvatar>, "countdown"> & {
+    deadline: number | null
+    totalMs: number
+    counting: boolean
+}) {
+    const countdown = useTurnCountdown(counting ? deadline : null, counting ? totalMs : 0)
+    return <SeatAvatar {...avatar} countdown={counting ? countdown : null} />
+}
+
 /** Nothing hidden in the hand — a stable identity for the common case. */
 const NO_HIDDEN_CARDS: ReadonlySet<Card> = new Set()
 
@@ -199,6 +227,9 @@ export default function GameRoomPage() {
     // The OS preference and the in-game "Smanji animacije" toggle are two
     // ways of saying the same thing; either one is enough.
     const reducedMotion = systemReducedMotion || prefs.reduceMotion
+    // …and say so on the root element, for the overlays this page cannot
+    // reach (Chakra dialogs; 2026-10-14, motion review F7).
+    useReduceMotionAttribute(reducedMotion)
     /* A phone held sideways on this route (2026-10-12, owner): the same
        state and effects below, a different arrangement of the same
        components (`GameRoomLandscape`), and the root pinned to the viewport
@@ -211,7 +242,7 @@ export default function GameRoomPage() {
 
     const socket = useGameSocket({ roomId, mock })
     const slowConnection = useSlowConnection(socket.status)
-    const { active, pending, companion, settled } = useEventQueue(socket.events, reducedMotion)
+    const { active, pending, companion, settled, skip: skipEvent } = useEventQueue(socket.events, reducedMotion)
     const bubbles = useReactionBubbles(socket.reactions)
 
     const room = socket.room
@@ -474,6 +505,10 @@ export default function GameRoomPage() {
        old behaviour: the banner goes and the badge simply shows. */
     const [trumpFlight, setTrumpFlight] = useState<{ suit: Suit; from: FlightRect; to: FlightRect } | null>(null)
     const [trumpGlyph, setTrumpGlyph] = useState<TrumpGlyphState>("plain")
+    /* The banner's dim + blur fading out over 200 ms after the banner
+       itself has gone (2026-10-14, motion review F8) — `TrumpBackdropOut`
+       is mounted in the very commit that unmounts `TrumpFlash`. */
+    const [trumpBackdropOut, setTrumpBackdropOut] = useState(false)
     const flashGlyphRef = useRef<HTMLDivElement | null>(null)
     const badgeGlyphRef = useRef<HTMLDivElement | null>(null)
     useEffect(() => {
@@ -481,6 +516,7 @@ export default function GameRoomPage() {
             setTrumpFlash(null)
             setTrumpFlight(null)
             setTrumpGlyph("plain")
+            setTrumpBackdropOut(false)
             return
         }
         const suit = trumpFlashSuit
@@ -489,6 +525,7 @@ export default function GameRoomPage() {
         setTrumpGlyph(reducedMotion ? "plain" : "hidden")
         const id = setTimeout(() => {
             setTrumpFlash(null)
+            setTrumpBackdropOut(true)
             if (reducedMotion) return
             const from = flashGlyphRef.current?.getBoundingClientRect()
             const to = badgeGlyphRef.current?.getBoundingClientRect()
@@ -593,11 +630,36 @@ export default function GameRoomPage() {
     const flyIn: Card | null = active !== null && active.type === "CARD_PLAYED" ? active.card : null
 
     const [collectTo, setCollectTo] = useState<Seat | null>(null)
+    /* THE RUSH (2026-10-14, motion review F5, `MOTION.skipTrick`). When it
+       is MY lead, a tap on a card during the previous trick's dwell (the
+       fourth card's 800 ms beat, then TRICK_WON's 1550 ms) does not wait it
+       out: the sweep runs now, fast (`RUSH_COLLECT_MS`, from wherever the
+       cards are), the queue skips the rest of the dwell, and the card I
+       tapped — sent at once, held pending in my hand — flies next. Every
+       other seat keeps the full dwell: the beat is client-side only. */
+    const [rushing, setRushing] = useState(false)
+    useEffect(() => {
+        if (trickWon !== null) return
+        setRushing(false)
+        resetRush()
+    }, [trickWon])
     useEffect(() => {
         if (!trickWon) return
+        if (rushing) {
+            // Sweeping already (hurried by `rushCollect`), or starting now
+            // at the rushed pace — either way, gone within the budget.
+            setCollectTo(trickWon.winner)
+            const done = setTimeout(() => {
+                setQueuedTrick(NO_TRICK)
+                setCollectTo(null)
+                skipEvent()
+            }, reducedMotion ? REDUCED_COLLECT_MS : RUSH_COLLECT_MS)
+            return () => clearTimeout(done)
+        }
         setCollectTo(null)
         const hold = reducedMotion ? 60 : TRICK_HOLD_MS
-        const sweep = reducedMotion ? 40 : COLLECT_MS
+        // Reduced motion: a 120 ms fade where the cards lie (TrickArea).
+        const sweep = reducedMotion ? REDUCED_COLLECT_MS : COLLECT_MS
         const start = setTimeout(() => setCollectTo(trickWon.winner), hold)
         // The felt is cleared when the SWEEP finishes, not when the event
         // does. Leaving the four cards in place for the tail of the dwell put
@@ -611,7 +673,13 @@ export default function GameRoomPage() {
             clearTimeout(start)
             clearTimeout(done)
         }
-    }, [trickWon, reducedMotion])
+    }, [trickWon, reducedMotion, rushing, skipEvent])
+
+    // "My pair took it" — on the frame the sweep starts (F3, 2026-10-14).
+    useEffect(() => {
+        if (collectTo === null || mySeat === null) return
+        if (teamOf(collectTo) === myTeam) playHaptic("trickWon")
+    }, [collectTo, mySeat, myTeam])
 
     /* The end of the game, announced once. The dialog waits for the queue so
        the last trick is collected first, and it is dismissable: what is
@@ -890,8 +958,9 @@ export default function GameRoomPage() {
     useEffect(() => {
         if (!revealLeaving || !myCardsHome) return
         if (reducedMotion) {
-            setTableReveal(null)
-            return
+            // The layer cross-fades out first (2026-10-14, F7).
+            const id = setTimeout(() => setTableReveal(null), REDUCED_FADE_MS)
+            return () => clearTimeout(id)
         }
         // With cards of mine the deal-out (220 ms) finished during their
         // 320 ms flight home.
@@ -903,6 +972,55 @@ export default function GameRoomPage() {
        the ~half second the cards take to go home the turn marks stay off
        and the hand stays disabled (owner, 2026-10-11). */
     const playResumed = tableReveal === null && myCards === "inHand"
+
+    /* ── the card I just sent (2026-10-14, motion review F1) ────────────
+       `MOTION.optimisticPlay`: a tap marks the card pending at once — the
+       hand draws it pressed and dimmed and blocks a second send — instead
+       of nothing happening for the round trip. It stays IN the hand until
+       the felt shows it (`displayedHand` below keeps it while the server's
+       state, which no longer holds it, waits for the queue), so the card is
+       never in neither place; the commit that puts it on the felt drops it
+       from the hand, and its flight starts from that slot (F2). A refusal,
+       a dropped socket, a turn that moved on without it, or a frame that
+       never came restores it. */
+    const pendingPlay = usePendingPlay()
+    const pendingOnFelt = pendingPlay !== null && trickCards.some((entry) => entry.card === pendingPlay)
+    useEffect(() => {
+        if (pendingOnFelt) setPendingPlay(null)
+    }, [pendingOnFelt])
+    useEffect(() => {
+        if (socket.error || socket.status !== "open") setPendingPlay(null)
+    }, [socket.error, socket.status])
+    useEffect(() => {
+        if (pendingPlay === null || !view) return
+        // Still in my hand while the turn has gone elsewhere (the clock ran
+        // out and the server played another card), or the deal moved on.
+        if ((view.hand.includes(pendingPlay) && view.turn !== mySeat) || view.phase !== "PLAYING") setPendingPlay(null)
+    }, [pendingPlay, view, mySeat])
+    useEffect(() => {
+        if (pendingPlay === null) return
+        const id = setTimeout(() => setPendingPlay(null), PENDING_PLAY_GIVE_UP_MS)
+        return () => clearTimeout(id)
+    }, [pendingPlay])
+    useEffect(() => () => setPendingPlay(null), [])
+
+    /* ── haptics for the moments the table shows (F3, 2026-10-14) ──────
+       "Your turn" on the frame the marker lights — not when the server
+       says so while a trick is still being swept — and never for a turn I
+       have already answered (a card pending). Quiet on the first look (a
+       rejoin onto my own turn). "Bela" with the flash. */
+    const myTurnVisible = view !== null && mySeat !== null && view.turn === mySeat
+        && (view.phase === "PLAYING" || view.phase === "BIDDING")
+        && turnShown && playResumed && pendingPlay === null
+    const myTurnSeen = useRef<boolean | null>(null)
+    useEffect(() => {
+        const was = myTurnSeen.current
+        myTurnSeen.current = myTurnVisible
+        if (was === false && myTurnVisible) playHaptic("yourTurn")
+    }, [myTurnVisible])
+    useEffect(() => {
+        if (bela !== null) playHaptic("bela")
+    }, [bela])
 
     /* "Gledanje štihova" (game/README.md §1.8). Whether we may look at all is
        the SERVER's answer: `view.trickHistory` is null when the room's rule
@@ -1187,7 +1305,7 @@ export default function GameRoomPage() {
     // One server-synchronised clock drives both the active avatar ring and
     // the straight progress bar between the felt and the turn label. A bot's
     // think pause intentionally starts no client-side clock at all.
-    const turnCountdown = useTurnCountdown(
+    const turnCountdown = usePageTurnClock(
         isBotTurn ? null : turnDeadline,
         isBotTurn ? 0 : (socket.turnDurationMs ?? 0),
     )
@@ -1301,17 +1419,50 @@ export default function GameRoomPage() {
        type cannot forget it. */
     const clearMissedTurn = () => setMissedTurn(false)
 
+    /* May the tap of a legal card rush the previous trick off the felt?
+       Only MY lead, with the server already past that trick, nothing but
+       its own TRICK_WON still queued, and nothing else holding play. */
+    const canRush = MOTION.skipTrick
+        && !turnShown
+        && pending <= 1
+        && mySeat !== null
+        && view !== null
+        && view.phase === "PLAYING"
+        && view.turn === mySeat
+        && view.trick.cards.length === 0
+        && view.legalMoves.length > 0
+        && !socket.declarationsPending
+        && socket.status === "open"
+        && pendingPlay === null
+
+    /** The move leaves: pending in the hand, a light tap in it, and — when I
+     *  lead into a trick still being shown — the rush. */
+    const sendPlay = (card: Card, bela?: boolean) => {
+        clearMissedTurn()
+        if (MOTION.optimisticPlay) setPendingPlay(card)
+        playHaptic("cardCommit")
+        if (canRush) {
+            setRushing(true)
+            rushCollect()
+            // Still on the fourth card's own beat: on to TRICK_WON now (the
+            // effect above sweeps it at once).
+            if (active?.type === "CARD_PLAYED") skipEvent()
+        }
+        socket.send(bela === undefined ? { t: "game.play", card } : { t: "game.play", card, bela })
+    }
+
     /** Send the move, asking about the bela first when this card raises it. */
     const playCard = (card: Card) => {
         if (shouldAskBela(card)) {
             setBelaAsk(card)
             return
         }
-        clearMissedTurn()
-        socket.send({ t: "game.play", card })
+        sendPlay(card)
     }
 
     const rejectCard = () => {
+        // With the tapped card's own shake (`Hand`), on the same frame.
+        playHaptic("illegal")
         const id = "game-illegal-card"
         const toast = {
             // Warning has an opaque orange surface and an icon in the shared
@@ -1328,8 +1479,7 @@ export default function GameRoomPage() {
 
     const answerBela = (bela: boolean) => {
         if (belaAsk === null) return
-        clearMissedTurn()
-        socket.send({ t: "game.play", card: belaAsk, bela })
+        sendPlay(belaAsk, bela)
         setBelaAsk(null)
     }
 
@@ -1372,9 +1522,13 @@ export default function GameRoomPage() {
     const retainedBiddingHand = storedBiddingHand !== null && storedBiddingHand.dealNo === view?.dealNo
         ? storedBiddingHand.cards
         : null
-    const displayedHand = view === null || view.phase === "BIDDING" || talonVisible
+    const shownHand = view === null || view.phase === "BIDDING" || talonVisible
         ? view?.hand ?? []
         : retainedBiddingHand ?? view.hand.slice(0, 6)
+    // The card I sent stays in its slot until the felt shows it (F1).
+    const displayedHand = pendingPlay !== null && !pendingOnFelt && !shownHand.includes(pendingPlay) && view?.phase === "PLAYING"
+        ? [...shownHand, pendingPlay]
+        : shownHand
     const displayedHandPhase = view !== null && talonVisible ? view.phase : "BIDDING"
 
     /* Short, visible milestones occupy the table as overlays, so explaining
@@ -1455,7 +1609,12 @@ export default function GameRoomPage() {
        for a second it was nowhere (2026-09-20, user report). `!playResumed`:
        the declared cards are still on the felt or on their way back
        (2026-10-11) — the hand is whole first. */
-    const handDisabled = busy || !turnShown || !playResumed || declarationsOpen || tricksOpen || belaAsk !== null
+    /* …except for the leader during that dwell (`canRush`, 2026-10-14,
+       F5): the tap rushes the sweep and the card waits pending in the hand
+       until the felt is clear, so it is never nowhere. And not while a sent
+       card waits for its answer (F1). */
+    const handDisabled = (busy && !canRush) || (!turnShown && !canRush) || !playResumed || declarationsOpen || tricksOpen || belaAsk !== null
+        || (MOTION.optimisticPlay && pendingPlay !== null)
 
     // Keyed by the deal so a rematch's first reveal mounts fresh (its deal-in
     // plays once, on mount). The landscape table has its own slot map.
@@ -1557,6 +1716,7 @@ export default function GameRoomPage() {
             {trumpFlash && (
                 <TrumpFlash seats={room.seats} seat={trumpFlash.seat} suit={trumpFlash.suit} glyphRef={flashGlyphRef} />
             )}
+            {trumpBackdropOut && <TrumpBackdropOut onDone={() => setTrumpBackdropOut(false)} />}
             {trumpFlight && (
                 <TrumpFlight
                     suit={trumpFlight.suit}
@@ -2081,7 +2241,9 @@ export default function GameRoomPage() {
                                     filter={declarationsVisible ? "blur(2px)" : undefined}
                                     opacity={declarationsVisible ? 0.65 : undefined}
                                 >
-                                    <SeatAvatar
+                                    <MyClockAvatar
+                                        deadline={turnDeadline}
+                                        totalMs={socket.turnDurationMs ?? 0}
                                         occupant={room.seats[mySeat].occupant}
                                         name={occupantName(room.seats[mySeat].occupant, t("game.seat.empty"))}
                                         size={myAvatarSize}
@@ -2091,7 +2253,7 @@ export default function GameRoomPage() {
                                         // "I called this deal" reads the same way
                                         // wherever the caller happens to be sitting.
                                         callerTrump={!trumpHidden && view.bidding.caller === mySeat ? view.bidding.trump : null}
-                                        countdown={turnShown && playResumed && view.turn === mySeat ? turnCountdown : null}
+                                        counting={turnShown && playResumed && view.turn === mySeat}
                                         reaction={bubbles[mySeat] ?? null}
                                         // Same convention as the felt's own left-flank
                                         // seat (Table.tsx): pins the bubble's LEFT edge

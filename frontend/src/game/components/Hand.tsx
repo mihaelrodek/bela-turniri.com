@@ -9,6 +9,8 @@ import { useGamePrefs } from "../hooks/useGamePrefs"
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion"
 import PlayingCard, { CardBack } from "./PlayingCard"
 import { SHORT } from "./tableStyles"
+import { MOTION, REDUCED_FADE_MS } from "../util/spring"
+import { rememberPlayOrigin, usePendingPlay } from "../util/trickMotion"
 import { CARD_WIDTH, FAN_EXPOSURE, FAN_HANG, FAN_PAD_TOP, HAND_CARD_SIZE, SLOT_GAP, type HandCardSize } from "./handLayout"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -77,6 +79,24 @@ const DEAL_IN = keyframes({
     "70%": { transform: "translateY(-4px) rotate(0.6deg) scale(1.01)", opacity: 1 },
     "100%": { transform: "translateY(0) rotate(0deg) scale(1)", opacity: 1 },
 })
+/** Reduced motion (2026-10-14, motion review F7): the deal-in, the talon and
+ *  the re-sort are a short cross-fade in place — never nothing. */
+const FADE_IN = keyframes({
+    "0%": { opacity: 0 },
+    "100%": { opacity: 1 },
+})
+/** An illegal tap (2026-10-14, motion review F3, `MOTION.pressFeedback`):
+ *  the tapped card — only that one — shakes once, 120 ms, transform only,
+ *  with the error haptic the page fires. Reduced motion dips its opacity. */
+const SHAKE_MS = 120
+const SHAKE: Keyframe[] = [
+    { transform: "translateX(0)" },
+    { transform: "translateX(-4px)" },
+    { transform: "translateX(4px)" },
+    { transform: "translateX(-2px)" },
+    { transform: "translateX(0)" },
+]
+const DIP: Keyframe[] = [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }]
 /** Stagger between two cards dealing in. */
 const DEAL_STEP_MS = 60
 const DEAL_MS = 420
@@ -221,6 +241,12 @@ export default function Hand({
     const cellWidth = fan ? Math.round(cardWidth * FAN_EXPOSURE) : cardWidth
     const gap = fan ? 0 : SLOT_GAP
     const gridWidth = cellWidth * (columns - 1) + cardWidth + gap * (columns - 1)
+    /* The card tapped and sent, waiting for the server (2026-10-14, motion
+       review F1, `MOTION.optimisticPlay`): drawn pressed and dimmed in its
+       slot until it leaves for the trick. The page keeps it in `cards`
+       until then, so it is never in neither place. A store rather than a
+       prop, so both layouts' hands see it. */
+    const pendingCard = usePendingPlay()
     const legalSet = new Set(legal)
     const myTurn = legal.length > 0 && !disabled
 
@@ -330,6 +356,9 @@ export default function Hand({
     useLayoutEffect(() => {
         const grid = gridRef.current
         if (!grid) return
+        const fade = (node: HTMLElement) => {
+            if (typeof node.animate === "function") node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REDUCED_FADE_MS, easing: "ease-out" })
+        }
         const origin = grid.getBoundingClientRect()
         const zoom = Number.parseFloat(getComputedStyle(grid).zoom) || 1
         const next = new Map<Card, { index: number; x: number; y: number }>()
@@ -341,7 +370,11 @@ export default function Hand({
             const place = { index, x: rect.left - origin.left, y: rect.top - origin.top }
             next.set(slot, place)
             const before = lastPlace.current.get(slot)
-            if (!before || before.index === index || reducedMotion) return
+            if (!before || before.index === index) return
+            if (reducedMotion) {
+                fade(node)
+                return
+            }
             const dx = (before.x - place.x) / zoom
             const dy = (before.y - place.y) / zoom
             if (dx === 0 && dy === 0) return
@@ -352,6 +385,26 @@ export default function Hand({
         })
         lastPlace.current = next
     })
+
+    /* The tap, before it reaches the page. A legal card records where its
+       slot is for the flight to the trick (`MOTION.flightFromSlot`); an
+       illegal one shakes (`MOTION.pressFeedback`). */
+    const play = (card: Card) => {
+        if (MOTION.flightFromSlot) {
+            const rect = cardNodes.current.get(card)?.getBoundingClientRect()
+            if (rect && rect.width > 0) {
+                rememberPlayOrigin(card, { left: rect.left, top: rect.top, width: rect.width, height: rect.height })
+            }
+        }
+        onPlay(card)
+    }
+    const refuse = (card: Card) => {
+        const node = cardNodes.current.get(card)
+        if (MOTION.pressFeedback && node && typeof node.animate === "function") {
+            node.animate(reducedMotion ? DIP : SHAKE, { duration: SHAKE_MS, easing: "ease-out" })
+        }
+        onInvalidPlay(card)
+    }
 
     return (
         <Box
@@ -422,7 +475,7 @@ export default function Hand({
                                   // card (the initial six, or the two dealt
                                   // after bidding) mounts fresh and deals in.
                                   ...(reducedMotion
-                                      ? {}
+                                      ? { animation: `${FADE_IN} ${REDUCED_FADE_MS}ms ease-out backwards` }
                                       : talonCardsRef.current.has(card)
                                         ? {
                                               animation: `${TALON_IN} ${TALON_MS}ms cubic-bezier(0.22,1,0.36,1) backwards, ${TALON_RING} 1100ms ease-out backwards`,
@@ -511,7 +564,8 @@ export default function Hand({
                                     // explains why it cannot be played.
                                     disabled={!myTurn}
                                     actionHint={myTurn && !isLegal ? t("game.hand.illegalPlay") : undefined}
-                                    onSelect={myTurn ? (isLegal ? onPlay : onInvalidPlay) : undefined}
+                                    onSelect={myTurn ? (isLegal ? play : refuse) : undefined}
+                                    pending={MOTION.optimisticPlay && slot === pendingCard}
                                 />
                             ) : (
                                 <Box

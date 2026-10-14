@@ -1476,3 +1476,77 @@ traje, pitanje o zvanjima). Okomite trake više nema.
   gornji rub mog reda), centriran na grupu, `zIndex` iznad karata; razmak
   između grupa 12 px. Bokovi i dalje nose bedž na unutarnjoj strani stupca.
   Vrijedi za portretne i landscape slotove.
+
+### Pokret: odziv, let iz ruke, prekidivi štih (2026-10-14, motion review)
+
+Faza 1 (1–6) i Faza 2 (2, 7) iz `docs/design/review-2026-10-14/motion-review.md`.
+Svaka promjena je iza jedne zastavice u `MOTION` (`game/util/spring.ts`) i
+može se vratiti zasebno. Odluke vlasnika ostaju: bez staggera na zvanjima,
+bez treptanja osim crvenog urgentnog timera, bez podizanja legalnih karata,
+belot slavlje netaknuto, adut 650 ms, bacanje zvanja (620 ms) netaknuto.
+
+- **Haptika** (`haptics`): `yourTurn` kad se oznaka poteza stvarno upali
+  (ne dok se štih još skuplja, ne za potez na koji je karta već poslana,
+  ne pri ulasku u sobu), `trickWon` u frameu kad kreće sweep prema mom
+  paru, `bela` s „Bela!” bljeskom, nova `cardCommit` (lagani udar) na
+  poslanu kartu i `illegal` (error obavijest) na nelegalnu. Sve iza `sound`
+  postavke kao i prije; web ih ne dobiva (samo `turnHurry`/`keyTap`).
+- **Odziv na dodir** (`pressFeedback`): dotaknuta karta na pointer-down ide
+  na `scale(0.97)`, 100 ms ease-out (`:active`, ne u hover media queryju,
+  pa radi na telefonu; u lepezi samo vršna karta). Samo karta koju je prst
+  dotaknuo, legalna ili ne — odgovor na dodir, ne preporuka (pravilo 2).
+  Nelegalna karta se jednom trese (±4 px, 120 ms, samo `transform`) uz
+  `illegal` haptiku i postojeći toast.
+- **Optimistični potez** (`optimisticPlay`): dodir legalne karte odmah je
+  označi kao poslanu (ostaje stisnuta na 0,97 i zatamni se na 60 %), ruka
+  je zaključana do odgovora. Karta ostaje u svom utoru dok je štih ne
+  prikaže (state servera je već nema, red je još ne pušta) — nikad nije
+  nigdje. Odbijanje, pad veze, potez koji je otišao dalje bez nje ili 8 s
+  bez odgovora vraćaju je. Stanje je mali store (`util/trickMotion.ts`),
+  pa ga vide obje ruke (portret i landscape) bez novih propova.
+- **Moja karta leti iz svog utora** (`flightFromSlot`): `Hand` pri dodiru
+  zapamti pravokutnik utora, `TrickArea` iz layout effecta (WAAPI, prvi
+  iscrtani kadar = prvi keyframe) pokreće let iz njega — uspravno, u
+  veličini utora, puna neprozirnost. Tuđe karte i dalje dolaze iz smjera
+  sjedala (45 %). Stari start (`requestAnimationFrame` + `setState`) je
+  maknut iz istog razloga kao kod zvanja („Bez treptanja”).
+- **Springovi** (`springs`): `util/spring.ts` (~1 KB, bez biblioteke)
+  simulira Appleov (damping, response) spring na 60 Hz i daje keyframeove
+  za WAAPI s `linear` easingom (radi i na iOS 15/16 bez CSS `linear()`).
+  `springForDuration` rješava response za zadano trajanje, pa ugođeni
+  tempo ostaje: let u štih 320 ms, sweep 500 ms, povratak zvanja u ruku
+  320 ms, znak aduta 650 ms. Sve kritično prigušeno (1,0); 0,8 je
+  rezerviran za pokret iza kojeg stoji bacanje prstom (još ne postoji).
+  Sweep kreće iz *trenutnog* položaja karte (ako je još u letu, iz
+  sredine leta).
+- **Adut** (`springs`): znak leti po luku — X i Y su dva springa (X se
+  smiri u ~60 % vremena, Y u 650 ms), pa znak prvo krene u stranu i tek na
+  kraju padne u bedž. Pokreće se iz layout effecta. Zatamnjenje ekrana više
+  ne nestaje u jednom frameu: `TrumpBackdropOut` (ista boja, blur i
+  z-index) montira se u commitu u kojem `TrumpFlash` nestaje i blijedi
+  200 ms ispod leta; kartica s tekstom ide odmah.
+- **Timer izvan Reacta** (`timerOffReact`): `GameRoomPage` koristi
+  `useTurnClock` — bez ticka, re-render samo na novi rok i jednom kad sat
+  postane urgentan (jedan `setTimeout`). Traka se prazni jednom WAAPI
+  `scaleX` animacijom po roku (od udjela koji je ostao do 0 u preostalom
+  vremenu, uvijek iz apsolutnog roka servera); `aria-valuenow` i natpis se
+  osvježavaju jednom u sekundi izravno na čvoru. Moj avatar (prsten) tika
+  u vlastitoj maloj komponenti (`MyClockAvatar`). Crveni blink je
+  nepromijenjen. Prsten tuđih sjedala i dalje tika u `Table` (`Seat.tsx`
+  nije dio ovog prolaza).
+- **Prekidivi štih** (`skipTrick`): kad ja izlazim, dodir legalne karte za
+  vrijeme dwella prethodnog štiha (800 ms beat četvrte karte + 1550 ms
+  TRICK_WON) više ne čeka: ruka nije zaključana, karta se odmah šalje
+  (pending u ruci), sweep kreće odmah ili ubrzava već pokrenuti
+  (`rushCollect`, ≤ 220 ms), red preskače ostatak dwella
+  (`useEventQueue().skip()`), pa moja karta leti. Redoslijed događaja se
+  ne mijenja; ostali igrači zadržavaju puni dwell (on je samo klijentski).
+- **Smanjene animacije = kratki cross-fade, nikad „ništa”**
+  (`REDUCED_FADE_MS` 120): karta u štih se pojavi fadeom na mjestu, sweep
+  je fade na mjestu (stranica čeka 120 ms prije čišćenja), dijeljenje,
+  talon i presortiranje u ruci su fade, sloj zvanja na filcu ulazi i
+  izlazi fadeom (stranica ga skida 120 ms kasnije), pritisak karte je
+  `opacity 0.8` umjesto skaliranja, a trešnja nelegalne karte kratki pad
+  neprozirnosti. Stranica dok je stol otvoren stavlja
+  `data-reduce-motion` na `<html>` (`useReduceMotionAttribute`) da globalni
+  CSS za Chakra dialoge/drawere može isto.
