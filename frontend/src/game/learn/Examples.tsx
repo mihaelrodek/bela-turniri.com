@@ -40,7 +40,7 @@ export function PhaseLabel({ kind, index, count }: { kind: "example" | "task"; i
             fontWeight="bold"
             textTransform="uppercase"
             letterSpacing="wider"
-            color={kind === "example" ? "gold" : "brand.fg"}
+            color={kind === "example" ? "gold.fg" : "brand.fg"} // was "gold" — 2026-10-14, HIG review: 2.81 → 5.33:1
         >
             {t(kind === "example" ? "game.learn.exampleOf" : "game.learn.taskOf", { n: index + 1, total: count })}
         </Text>

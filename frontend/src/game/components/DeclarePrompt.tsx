@@ -160,7 +160,9 @@ export default function DeclarePrompt({
                     aria-label={t("game.declaring.switch")}
                     position="relative"
                     flexShrink={0}
-                    h={compact ? "30px" : "34px"}
+                    // 2026-10-14, HIG review: minH, not h (scaled text grows the
+                    // track), and each radio 32 px (28 compact) instead of 26/22.
+                    minH={compact ? "36px" : "40px"} // was h 30px / 34px
                     p="3px"
                     rounded="full"
                     bg="bg.muted"
@@ -192,6 +194,7 @@ export default function DeclarePrompt({
                             position="relative"
                             zIndex={1}
                             minW={compact ? "48px" : "52px"}
+                            minH={compact ? "28px" : "32px"} // was none (≈ 22/26 px from the track) — 2026-10-14, HIG review
                             px="3"
                             rounded="full"
                             fontSize="sm"

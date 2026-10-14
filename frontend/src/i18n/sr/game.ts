@@ -16,6 +16,7 @@ export const game: GameDict = {
     "guest.name": "Ime igrača",
     "guest.nameHint": "Unesi ime za stolom. Zapamtićemo ga u ovom pretraživaču.",
     "guest.avatarHint": "Izaberi lik koji te predstavlja za stolom.",
+    "guest.avatar": "Lik",
     "guest.play": "Igraj kao gost",
     "guest.statsHint": "Prijavi se da bi se statistika čuvala na svim uređajima.",
     "guest.chooseHint": "Kako želiš da igraš?",
@@ -312,6 +313,16 @@ export const game: GameDict = {
     /* ─── Rezultat ──────────────────────────────────────────── */
     "score.us": "Mi",
     "score.them": "Oni",
+    // iOS Live Activity labels, handed to the widget at start (2026-10-14, HIG review).
+    "liveActivity.yourTurn": "Tvoj red",
+    "liveActivity.bidding": "Licitacija",
+    "liveActivity.dealDone": "Kraj deljenja",
+    "liveActivity.victory": "Pobeda 🎉",
+    "liveActivity.defeat": "Poraz",
+    "liveActivity.gameOver": "Kraj igre",
+    "liveActivity.waiting": "Čeka ažuriranje",
+    "liveActivity.turnOf": "Na potezu: igrač {seat}",
+    "liveActivity.target": "do {target}",
     "score.target": "do {target}",
     "score.currentDeal": "+{points} poena · {tricks}",
     "score.calledBy": "zove {name}",
@@ -346,6 +357,7 @@ export const game: GameDict = {
 
     /* ─── Kraj deljenja ─────────────────────────────────────── */
     "deal.summaryTitle": "{n}. deljenje",
+    "deal.autoCloseHint": "Zatvara se samo za nekoliko sekundi. Dodirni za zatvaranje.",
     "deal.cardPoints": "Poeni iz karata",
     "deal.declarationPoints": "Zvanja",
     "deal.awarded": "Upisano",

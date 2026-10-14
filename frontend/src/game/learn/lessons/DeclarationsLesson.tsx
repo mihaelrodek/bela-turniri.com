@@ -327,7 +327,7 @@ export default function DeclarationsLesson({ onSolved, reducedMotion, cardSize }
                 {VALUES.map((row) => (
                     <HStack key={row.label} justify="space-between" gap="3">
                         <Text fontSize="sm">{t(row.label, rankParams)}</Text>
-                        <Text fontSize="sm" fontFamily="mono" fontWeight="bold" color="gold" fontVariantNumeric="tabular-nums">
+                        <Text fontSize="sm" fontFamily="mono" fontWeight="bold" color="gold.fg" /* was gold — 2026-10-14, HIG review */ fontVariantNumeric="tabular-nums">
                             {row.points}
                         </Text>
                     </HStack>

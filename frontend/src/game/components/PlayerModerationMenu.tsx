@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react"
+import { useState, useSyncExternalStore, type ReactElement } from "react"
 import { Box, Button, HStack, IconButton, Menu, Portal, Stack, Text } from "@chakra-ui/react"
 import { FiFlag, FiMoreVertical, FiSlash } from "react-icons/fi"
 import type { BlockedPlayer, ReportReason } from "@bela/protocol"
@@ -31,10 +31,16 @@ function gameErrorText(err: unknown, fallback: string): string | undefined {
     return message && message !== "timeout" ? message : fallback
 }
 
-export default function PlayerModerationMenu({ uid, name, size = "xs" }: {
+export default function PlayerModerationMenu({ uid, name, size = "xs", children }: {
     uid: string
     name: string
     size?: "xs" | "sm"
+    /** A custom trigger instead of the ⋮ button — the seat avatar on the
+     *  table (2026-10-14, HIG review / App Review 1.2: report and block have
+     *  to be reachable WHILE the game runs, not only in the room lobby). Must
+     *  be one element that forwards its ref and props (`Menu.Trigger asChild`)
+     *  and carries its own accessible name. */
+    children?: ReactElement
 }) {
     const { t } = useTranslation()
     const blocked = useSyncExternalStore(subscribe, selectBlocked, selectBlocked)
@@ -69,11 +75,13 @@ export default function PlayerModerationMenu({ uid, name, size = "xs" }: {
         <>
             <Menu.Root>
                 <Menu.Trigger asChild>
-                    <IconButton size={size} flexShrink={0} variant="ghost" rounded="full"
-                        aria-label={t("game.moderation.menuAria", { name })}
-                        title={t("game.moderation.menuAria", { name })}>
-                        <FiMoreVertical />
-                    </IconButton>
+                    {children ?? (
+                        <IconButton size={size} flexShrink={0} variant="ghost" rounded="full"
+                            aria-label={t("game.moderation.menuAria", { name })}
+                            title={t("game.moderation.menuAria", { name })}>
+                            <FiMoreVertical />
+                        </IconButton>
+                    )}
                 </Menu.Trigger>
                 <Portal>
                     <Menu.Positioner>

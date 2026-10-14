@@ -28,12 +28,12 @@ function InlineOption({ label, groupLabel, checked, disabled, onChange }: {
 }) {
     const { t } = useTranslation()
     return (
-        <HStack gap="1.5" flexShrink={0} h="36px" ps="2.5" pe="1" rounded="lg" bg="bg.subtle"
+        <HStack gap="1.5" flexShrink={0} minH="36px" /* was h — 2026-10-14, HIG review */ ps="2.5" pe="1" rounded="lg" bg="bg.subtle"
             borderWidth="1px" borderColor="border.subtle" opacity={disabled ? 0.6 : 1}>
             <Text fontSize="sm" fontWeight="semibold" whiteSpace="nowrap">{label}</Text>
             <HStack role="group" aria-label={groupLabel} gap="1">
                 {([false, true] as const).map((value) => (
-                    <Button key={String(value)} type="button" size="xs" h="28px" minW="36px" px="1.5"
+                    <Button key={String(value)} type="button" size="xs" h="32px" /* was 28px — 2026-10-14, HIG review */ minW="36px" px="1.5"
                         colorPalette="brand" variant={checked === value ? "solid" : "outline"}
                         aria-pressed={checked === value} disabled={disabled} onClick={() => onChange(value)}>
                         {t(value ? "common.yes" : "common.no")}
@@ -155,15 +155,15 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
        and desktop never take this branch. */
     if (shortLandscape) {
         const chip = (key: string, icon: React.ReactNode, label: string) => (
-            <HStack key={key} gap="1" flexShrink={0} h="22px" px="2"
+            <HStack key={key} gap="1" flexShrink={0} minH="28px" /* was h 22px — 2026-10-14, HIG review */ px="2"
                 rounded="full" bg="bg.panel" borderWidth="1px" borderColor="border.subtle">
                 <Box color="brand.500" flexShrink={0} fontSize="xs" display="flex">{icon}</Box>
-                <Text fontSize="2xs" fontWeight="semibold" whiteSpace="nowrap">{label}</Text>
+                <Text fontSize="11px" /* was 2xs (10px) */ fontWeight="semibold" whiteSpace="nowrap">{label}</Text>
             </HStack>
         )
         return (
             <VStack gap="2" align="stretch" p="2" pb="calc(8px + var(--safe-bottom))" flex="1" minH="0">
-                <HStack gap="2" h="40px" flexShrink={0} px="2.5" bg="brand.subtle" rounded="xl"
+                <HStack gap="2" minH="40px" /* was h — 2026-10-14, HIG review */ flexShrink={0} px="2.5" bg="brand.subtle" rounded="xl"
                     borderWidth="1px" borderColor="border.subtle" shadow="sm">
                     <Heading fontSize="md" lineHeight="short" whiteSpace="nowrap" truncate flexShrink={1} minW="0" maxW="35%">
                         {room.name}
@@ -173,12 +173,12 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                     <HStack gap="1" flex="1" minW="0" overflowX="auto"
                         css={{ scrollbarWidth: "none", "&::-webkit-scrollbar": { display: "none" } }}>
                         {room.private ? (
-                            <Button size="xs" h="22px" minH="0" px="2" rounded="full" variant="subtle" colorPalette="brand"
+                            <Button size="xs" h="28px" /* was 22px — 2026-10-14, HIG review: ≥ 28 pt */ minH="0" px="2" rounded="full" variant="subtle" colorPalette="brand"
                                 fontFamily="mono" fontVariantNumeric="tabular-nums" flexShrink={0} onClick={copyCode}>
                                 <FiCopy /> {t("game.room.codeLabel", { code: room.code })}
                             </Button>
                         ) : (
-                            <Badge h="22px" display="inline-flex" alignItems="center" gap="1" rounded="full" px="2" flexShrink={0} variant="subtle" colorPalette="gray">
+                            <Badge minH="28px" /* was h 22px — 2026-10-14, HIG review */ display="inline-flex" alignItems="center" gap="1" rounded="full" px="2" flexShrink={0} variant="subtle" colorPalette="gray">
                                 <FiGlobe /> {t("game.room.public")}
                             </Badge>
                         )}
@@ -326,10 +326,10 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                     Chips wrap as needed within each group. */}
                 <Flex wrap="wrap" gap={{ base: "1.5", md: "2" }} mt={{ base: "2", md: "3" }}>
                     {ruleFacts.map((fact) => (
-                        <HStack key={fact.key} gap={{ base: "1", md: "1.5" }} flexShrink={0} h={{ base: "26px", sm: "28px", md: "32px" }} px={{ base: "2", md: "3" }}
+                        <HStack key={fact.key} gap={{ base: "1", md: "1.5" }} flexShrink={0} minH={{ base: "26px", sm: "28px", md: "32px" }} /* was h — 2026-10-14, HIG review */ px={{ base: "2", md: "3" }}
                             rounded="full" bg="bg.panel" borderWidth="1px" borderColor="border.subtle">
                             <Box color="brand.500" flexShrink={0} fontSize={{ base: "xs", md: "sm" }} display="flex">{fact.icon}</Box>
-                            <Text fontSize={{ base: "2xs", sm: "xs", md: "sm" }} fontWeight="semibold" whiteSpace="nowrap">
+                            <Text fontSize={{ base: "11px", sm: "xs", md: "sm" }} /* base was 2xs (10px) — 2026-10-14, HIG review */ fontWeight="semibold" whiteSpace="nowrap">
                                 {fact.label}
                             </Text>
                         </HStack>
@@ -337,10 +337,10 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                 </Flex>
                 <Flex wrap="wrap" gap={{ base: "1.5", md: "2" }} mt={{ base: "1.5", md: "2" }}>
                     {viewingFacts.map((fact) => (
-                        <HStack key={fact.key} gap={{ base: "1", md: "1.5" }} flexShrink={0} h={{ base: "26px", sm: "28px", md: "32px" }} px={{ base: "2", md: "3" }}
+                        <HStack key={fact.key} gap={{ base: "1", md: "1.5" }} flexShrink={0} minH={{ base: "26px", sm: "28px", md: "32px" }} /* was h — 2026-10-14, HIG review */ px={{ base: "2", md: "3" }}
                             rounded="full" bg="bg.panel" borderWidth="1px" borderColor="border.subtle">
                             <Box color="brand.500" flexShrink={0} fontSize={{ base: "xs", md: "sm" }} display="flex">{fact.icon}</Box>
-                            <Text fontSize={{ base: "2xs", sm: "xs", md: "sm" }} fontWeight="semibold" whiteSpace="nowrap">
+                            <Text fontSize={{ base: "11px", sm: "xs", md: "sm" }} /* base was 2xs (10px) — 2026-10-14, HIG review */ fontWeight="semibold" whiteSpace="nowrap">
                                 {fact.label}
                             </Text>
                         </HStack>

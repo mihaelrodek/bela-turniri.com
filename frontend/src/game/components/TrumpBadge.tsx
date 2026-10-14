@@ -225,7 +225,7 @@ export default function TrumpBadge({
                 caller named above an empty slot gave the flight away. */}
             {callerName && (
                 <Text
-                    fontSize="10px"
+                    fontSize="11px" // was 10px — 2026-10-14, HIG review: iOS minimum 11 pt
                     lineHeight="1.2"
                     fontWeight="bold"
                     color={INK}

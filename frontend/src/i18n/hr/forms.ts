@@ -50,7 +50,7 @@ export const forms = {
     "login.heading": "Prijava",
     "login.subtitle": "Prijavi se i nastavi gdje si stao.",
     "login.googleButton": "Nastavi s Googleom",
-    "login.appleButton": "Prijavi se s Appleom",
+    "login.appleButton": "Nastavi s Appleom", // was "Prijavi se s Appleom" — 2026-10-14, HIG review
     "login.submit": "Prijavi se",
     "login.forgotPassword": "Zaboravljena lozinka?",
     "login.noAccount": "Nemaš račun?",

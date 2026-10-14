@@ -271,7 +271,7 @@ function Asked({ question, reducedMotion, onDone }: { question: Question; reduce
                 <HStack justify="space-between" mb="2">
                     <Side label={t("game.score.us")} value={shown.us} align="start" />
                     {declared > 0 && !done && (
-                        <Text fontSize="xs" fontWeight="bold" color="gold">
+                        <Text fontSize="xs" fontWeight="bold" color="gold.fg" /* was gold — 2026-10-14, HIG review */>
                             {t("game.learn.score.withDeclaration", { cards: question.deal.cards.us, points: declared })}
                         </Text>
                     )}

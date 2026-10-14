@@ -44,7 +44,7 @@ export const forms: FormsDict = {
     "login.heading": "Sign in",
     "login.subtitle": "Sign in and pick up where you left off.",
     "login.googleButton": "Continue with Google",
-    "login.appleButton": "Sign in with Apple",
+    "login.appleButton": "Continue with Apple", // was "Sign in with Apple" — 2026-10-14, HIG review
     "login.submit": "Sign in",
     "login.forgotPassword": "Forgot password?",
     "login.noAccount": "Don't have an account?",

@@ -624,7 +624,9 @@ function ScoreLine({ view, myTeam, targetScore, onOpen }: { view: PlayerView; my
         )
     }
     const label = (text: string, side: "us" | "them") => (
-        <Text as="span" color={TEAM[side]} fontWeight="bold" fontSize="10px" letterSpacing="widest" textAlign="center">
+        // 2026-10-14, HIG review: 12 px (was 10px) at `wider` tracking (was
+        // widest) so the label clears 11 pt without widening the column much.
+        <Text as="span" color={TEAM[side]} fontWeight="bold" fontSize="12px" letterSpacing="wider" textAlign="center">
             {text.toUpperCase()}
         </Text>
     )
@@ -652,7 +654,7 @@ function ScoreLine({ view, myTeam, targetScore, onOpen }: { view: PlayerView; my
         </Box>
     )
     const total = (value: number) => (
-        <Text as="span" color={INK_MUTED} fontSize="11px" textAlign="center">{value}</Text>
+        <Text as="span" color={INK_MUTED} fontSize="12px" /* was 11px — 2026-10-14, HIG review */ textAlign="center">{value}</Text>
     )
     return (
         <chakra.button

@@ -338,7 +338,7 @@ export default function ScoreBoard({
                     {/* Two unlabeled columns of numbers were guesswork: which
                         one is mine? The header names them, in the same words
                         the score row above uses. */}
-                    <HStack gap="2" justify="space-between" pb="1" fontSize="2xs" fontWeight="bold" textTransform="uppercase" letterSpacing="wider" color={INK_MUTED}>
+                    <HStack gap="2" justify="space-between" pb="1" fontSize="11px" /* was 2xs (10px) — 2026-10-14, HIG review: ≥ 11 pt */ fontWeight="bold" textTransform="uppercase" letterSpacing="wider" color={INK_MUTED}>
                         <Text>{t("game.score.historyTitle")}</Text>
                         <HStack gap="2" flexShrink={0}>
                             <Text minW="34px" textAlign="end" fontFamily="mono">{usLabel}</Text>
@@ -395,7 +395,7 @@ function RuleChip({ children }: { children: ReactNode }) {
             color="live"
             borderWidth="1px"
             borderColor="live"
-            fontSize="9px"
+            fontSize="11px" // was 9px — 2026-10-14, HIG review: iOS minimum 11 pt
             fontWeight="bold"
             lineHeight="1.4"
             textTransform="uppercase"
@@ -441,7 +441,7 @@ function TeamCard({
             borderColor="transparent"
         >
             <Text
-                fontSize="2xs"
+                fontSize="12px" // was 2xs (10px) — 2026-10-14, HIG review: ≥ 11 pt
                 color={TEAM[team]}
                 textTransform="uppercase"
                 letterSpacing="widest"
@@ -544,7 +544,7 @@ function MatchProgress({
                 />
             </Box>
             <Text
-                fontSize="2xs"
+                fontSize="xs" // was 2xs (10px) — 2026-10-14, HIG review: ≥ 11 pt
                 lineHeight="1.2"
                 color={INK_MUTED}
                 fontFamily="mono"

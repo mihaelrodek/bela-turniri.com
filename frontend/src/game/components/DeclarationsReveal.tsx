@@ -14,6 +14,7 @@ import { botAvatarPreset } from "../util/botAvatar"
 import { EVENT_DWELL_MS } from "../hooks/useEventQueue"
 import { GLASS_STRONG, INK, INK_MUTED, TEAM } from "./tableStyles"
 import { OVERLAY_SAFE_INSET } from "../../components/navChrome"
+import { useOverlayDialog } from "../hooks/useOverlayDialog"
 
 /* ──────────────────────────────────────────────────────────────────────────
    DeclarationsReveal — the overlay that answers "who had what, and who got
@@ -316,6 +317,8 @@ export default function DeclarationsReveal({
     }, [defaultTeam])
     const selectedRows = seatRowsFor(selectedTeam)
     const selectedBela = belaDeclared === selectedTeam
+    // role=dialog + aria-modal + Esc + focus trap/return (2026-10-14, HIG review C5).
+    const { titleId, dialogProps } = useOverlayDialog(onDismiss)
 
     return (
         <Portal>
@@ -343,6 +346,7 @@ export default function DeclarationsReveal({
                 }}
             >
             <VStack
+                {...dialogProps}
                 gap="2"
                 align="stretch"
                 {...GLASS_STRONG}
@@ -385,7 +389,7 @@ export default function DeclarationsReveal({
                         <FiX />
                     </IconButton>
                 )}
-                <Text fontSize="sm" fontFamily="heading" fontWeight="bold" textAlign="center" color={INK} letterSpacing="wide">
+                <Text id={titleId} fontSize="sm" fontFamily="heading" fontWeight="bold" textAlign="center" color={INK} letterSpacing="wide">
                     {t("game.declarations.title")}
                 </Text>
 
@@ -437,7 +441,7 @@ export default function DeclarationsReveal({
                                         _focusVisible={{ outline: "2px solid", outlineColor: TEAM[side], outlineOffset: "2px" }}
                                     >
                                         <Text
-                                            fontSize="2xs"
+                                            fontSize="11px" // was 2xs (10px) — 2026-10-14, HIG review
                                             fontFamily="mono"
                                             fontWeight="bold"
                                             color={TEAM[side]}
@@ -492,7 +496,7 @@ export default function DeclarationsReveal({
                                                     fontSize="xs"
                                                     fontFamily="mono"
                                                     fontWeight="black"
-                                                    color="gold"
+                                                    color="gold.fg" // was gold (#B88A24, 2.91:1) — 2026-10-14, HIG review
                                                     fontVariantNumeric="tabular-nums"
                                                     flexShrink={0}
                                                 >
@@ -534,7 +538,7 @@ export default function DeclarationsReveal({
                                                     {t("game.declarations.bela")}
                                                 </Text>
                                                 <Text
-                                                    fontSize="2xs"
+                                                    fontSize="11px" // was 2xs (10px) — 2026-10-14, HIG review
                                                     fontFamily="mono"
                                                     fontWeight="bold"
                                                     color={TEAM[belaRow.side]}
@@ -558,7 +562,7 @@ export default function DeclarationsReveal({
                                         // propagated to this snapshot yet — see
                                         // `trumpSuit` doc above; a plain line
                                         // beats a missing block.
-                                        <Text fontSize="2xs" fontWeight="bold" color={INK_MUTED} textAlign="center">
+                                        <Text fontSize="11px" /* was 2xs (10px) — 2026-10-14, HIG review */ fontWeight="bold" color={INK_MUTED} textAlign="center">
                                             {t("game.declarations.bela")}
                                         </Text>
                                     )

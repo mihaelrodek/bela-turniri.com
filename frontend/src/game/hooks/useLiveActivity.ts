@@ -4,7 +4,8 @@ import type { ClientMessage, LiveActivityState, RoomState, Seat } from "@bela/pr
 import type { PlayerView } from "@bela/engine"
 import { isNative } from "../../platform"
 import { nativeLiveActivity } from "../../platform/native"
-import type { BelaLiveActivityPlugin } from "../../platform/liveActivityPlugin"
+import type { BelaLiveActivityPlugin, LiveActivityLabels } from "../../platform/liveActivityPlugin"
+import { useTranslation } from "../../i18n"
 import { teamOf } from "../util/seats"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -74,6 +75,24 @@ export interface UseLiveActivityArgs {
 
 export function useLiveActivity({ room, view, yourSeat, turnDeadline, send }: UseLiveActivityArgs): void {
     const mySeat: Seat | null = view?.seat ?? yourSeat
+    const { t } = useTranslation()
+    // The widget's strings in the app's language, read at `start` (the
+    // activity keeps them for its lifetime). "ONI", not the old "VI", for the
+    // other pair — the table's own word (2026-10-14, HIG review).
+    const labelsRef = useRef<LiveActivityLabels | null>(null)
+    labelsRef.current = {
+        us: t("game.score.us").toUpperCase(),
+        them: t("game.score.them").toUpperCase(),
+        yourTurn: t("game.liveActivity.yourTurn"),
+        bidding: t("game.liveActivity.bidding"),
+        dealDone: t("game.liveActivity.dealDone"),
+        victory: t("game.liveActivity.victory"),
+        defeat: t("game.liveActivity.defeat"),
+        gameOver: t("game.liveActivity.gameOver"),
+        waiting: t("game.liveActivity.waiting"),
+        turnOf: t("game.liveActivity.turnOf"),
+        target: t("game.liveActivity.target"),
+    }
 
     const roomId = room?.id ?? null
     const roomPlaying = room?.status === "PLAYING"
@@ -136,7 +155,8 @@ export function useLiveActivity({ room, view, yourSeat, turnDeadline, send }: Us
                 s.running = true
                 s.room = state.roomId
                 s.last = state
-                run((plugin) => plugin.start({ state }))
+                const labels = labelsRef.current ?? undefined
+                run((plugin) => plugin.start({ state, labels }))
             } else if (s.last === null || !sameState(s.last, state)) {
                 s.room = state.roomId
                 s.last = state

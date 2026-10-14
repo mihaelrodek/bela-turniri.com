@@ -186,6 +186,7 @@ function SideTotal({
                 justifyContent="center"
                 px="1.5"
                 py="0.5"
+                minH="28px" // was none (≈ 23 px with a one-line name) — 2026-10-14, HIG review: ≥ 28 pt
                 rounded="l2"
                 _hover={{ bg: "bg.subtle" }}
                 _focusVisible={{ outline: "2px solid", outlineColor: "colorPalette.focusRing", outlineOffset: "1px" }}
@@ -507,7 +508,11 @@ export default function BlokHeader({
                             // Shallower than a tap target's 44px on purpose:
                             // it is a wide strip, easy to hit across, and the
                             // height it gives back goes to the deal list.
-                            h="5"
+                            // 2026-10-14, HIG review: 28 px target (was h="5",
+                            // 20 px), the extra 8 px taken back by a −4 px
+                            // margin so the card does not grow.
+                            h="7"
+                            my="-1" // was none
                             rounded="l2"
                             color="fg.subtle"
                             _hover={{ bg: "bg.subtle", color: "fg.muted" }}

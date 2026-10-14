@@ -89,6 +89,9 @@ public class BelaLiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("Invalid 'state': \(error.localizedDescription)")
                 return
             }
+            // Localised widget strings (2026-10-14, HIG review) — optional;
+            // anything that is not a flat string map is ignored.
+            let labels = call.options["labels"] as? [String: String]
             Task { [weak self] in
                 // One live game at a time: a new game replaces the old one.
                 for existing in Activity<BelaActivityAttributes>.activities {
@@ -101,7 +104,7 @@ public class BelaLiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
                         staleDate: Date().addingTimeInterval(Self.lingerSeconds)
                     )
                     let activity = try Activity.request(
-                        attributes: BelaActivityAttributes(roomId: state.roomId),
+                        attributes: BelaActivityAttributes(roomId: state.roomId, labels: labels),
                         content: content,
                         pushType: .token
                     )

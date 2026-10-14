@@ -16,6 +16,7 @@ export const game: GameDict = {
     "guest.name": "Player name",
     "guest.nameHint": "Enter the name you'll use at the table. We'll remember it in this browser.",
     "guest.avatarHint": "Pick an avatar to represent you at the table.",
+    "guest.avatar": "Avatar",
     "guest.play": "Play as guest",
     "guest.statsHint": "Sign in to save your stats across devices.",
     "guest.chooseHint": "How do you want to play?",
@@ -343,6 +344,16 @@ export const game: GameDict = {
     /* ─── Score ─────────────────────────────────────────────── */
     "score.us": "Us",
     "score.them": "Them",
+    // iOS Live Activity labels, handed to the widget at start (2026-10-14, HIG review).
+    "liveActivity.yourTurn": "Your turn",
+    "liveActivity.bidding": "Bidding",
+    "liveActivity.dealDone": "Deal over",
+    "liveActivity.victory": "Victory 🎉",
+    "liveActivity.defeat": "Defeat",
+    "liveActivity.gameOver": "Game over",
+    "liveActivity.waiting": "Waiting for update",
+    "liveActivity.turnOf": "Turn: player {seat}",
+    "liveActivity.target": "to {target}",
     "score.target": "to {target}",
     "score.currentDeal": "+{points} points · {tricks}",
     "score.calledBy": "{name} calls",
@@ -384,6 +395,7 @@ export const game: GameDict = {
 
     /* ─── End of deal ───────────────────────────────────────── */
     "deal.summaryTitle": "Deal {n}",
+    "deal.autoCloseHint": "Closes by itself in a few seconds. Tap to close.",
     "deal.cardPoints": "Points from cards",
     "deal.declarationPoints": "Declarations",
     "deal.awarded": "Awarded",

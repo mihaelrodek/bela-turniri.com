@@ -116,7 +116,7 @@ export default function GameOverDialog({
 function Side({ label, value, won }: { label: string; value: number; won: boolean }) {
     return (
         <VStack gap="0" minW="72px">
-            <Text fontSize="2xs" fontFamily="mono" color="fg.muted" textTransform="uppercase" letterSpacing="widest">
+            <Text fontSize="11px" /* was 2xs (10px) — 2026-10-14, HIG review */ fontFamily="mono" color="fg.muted" textTransform="uppercase" letterSpacing="widest">
                 {label}
             </Text>
             <Text

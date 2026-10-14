@@ -1249,12 +1249,12 @@ export default function BlokPage() {
                             that never ends or an evening that quietly
                             evaporates. */}
                         {pendingSessions.length > 0 ? (
-                            <Text fontSize="2xs" color="fg.muted" mb="2">
+                            <Text fontSize="xs" /* was 2xs (10px) — 2026-10-14, HIG review */ color="fg.muted" mb="2">
                                 {tp("blok.archive.pending", pendingSessions.length)}
                             </Text>
                         ) : null}
                         {rejectedSessions.length > 0 ? (
-                            <Text fontSize="2xs" color="orange.fg" mb="2">
+                            <Text fontSize="xs" /* was 2xs (10px) — 2026-10-14, HIG review */ color="orange.fg" mb="2">
                                 {tp("blok.archive.rejected", rejectedSessions.length)}
                             </Text>
                         ) : null}

@@ -1,6 +1,6 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { keyframes } from "@emotion/react"
-import { Box, Flex, Text } from "@chakra-ui/react"
+import { Box, Flex, Text, chakra } from "@chakra-ui/react"
 import BelaAvatar from "../../components/avatars/BelaAvatar"
 import { isAvatarId } from "../../components/avatars/avatarArt"
 import type { SeatInfo, Suit } from "@bela/protocol"
@@ -11,7 +11,9 @@ import { occupantName, type Occupant } from "../util/seats"
 import { botAvatarPreset } from "../util/botAvatar"
 import { REACTION_TEXT_KEYS } from "../util/reactions"
 import { useGamePrefs } from "../hooks/useGamePrefs"
+import { getSnapshot, subscribe } from "../gameConnection"
 import AvatarPhoto from "./AvatarPhoto"
+import PlayerModerationMenu from "./PlayerModerationMenu"
 import {
     SEAT_AVATAR_CY,
     SEAT_FAN_BACK_H as FAN_BACK_H,
@@ -481,6 +483,8 @@ function Mark({
     )
 }
 
+const selectMyUid = () => getSnapshot().me?.uid ?? null
+
 export default function Seat({
     info,
     isMe = false,
@@ -523,6 +527,30 @@ export default function Seat({
     const occupant = info.occupant
     const name = occupantName(occupant, t("game.seat.empty"))
     const disconnected = occupant?.kind === "PLAYER" && !occupant.connected
+    // "Prijavi / Blokiraj" from the table itself (2026-10-14, HIG review /
+    // App Review 1.2 — until now only the room lobby had it). Another HUMAN
+    // only: never a bot, never me (checked by seat AND by uid, so a second
+    // tab of mine across the table is not offered either).
+    const myUid = useSyncExternalStore(subscribe, selectMyUid, selectMyUid)
+    const moderated = occupant?.kind === "PLAYER" && !isMe && occupant.user.uid !== myUid
+        ? occupant.user
+        : null
+
+    const avatar = (
+        <SeatAvatar
+            occupant={occupant}
+            name={name}
+            size={42}
+            isTurn={isTurn}
+            isDealer={isDealer}
+            callerTrump={callerTrump}
+            countdown={countdown}
+            reaction={reaction}
+            reactionAlign={reactionAlign}
+            reducedMotion={reducedMotion}
+            team={team}
+        />
+    )
 
     // At most one chip, in falling order of urgency, in a slot that keeps its
     // height when empty. Anything PERMANENT about the seat — dealer or called
@@ -578,19 +606,26 @@ export default function Seat({
                 transition="border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease"
                 aria-current={isTurn ? "true" : undefined}
             >
-                <SeatAvatar
-                    occupant={occupant}
-                    name={name}
-                    size={42}
-                    isTurn={isTurn}
-                    isDealer={isDealer}
-                    callerTrump={callerTrump}
-                    countdown={countdown}
-                    reaction={reaction}
-                    reactionAlign={reactionAlign}
-                    reducedMotion={reducedMotion}
-                    team={team}
-                />
+                {/* A tap on another human's avatar opens the same menu the
+                    lobby's ⋮ does — no visible chrome on the felt, the avatar
+                    (48 px frame) is the target. */}
+                {moderated ? (
+                    <PlayerModerationMenu uid={moderated.uid} name={moderated.name}>
+                        <chakra.button
+                            type="button"
+                            display="block"
+                            p="0"
+                            bg="transparent"
+                            rounded="full"
+                            cursor="pointer"
+                            aria-label={t("game.moderation.menuAria", { name: moderated.name })}
+                            title={t("game.moderation.menuAria", { name: moderated.name })}
+                            _focusVisible={{ outline: "2px solid", outlineColor: "brand.300", outlineOffset: "2px" }}
+                        >
+                            {avatar}
+                        </chakra.button>
+                    </PlayerModerationMenu>
+                ) : avatar}
 
                 <Box
                     mt="0.5"
@@ -639,7 +674,7 @@ export default function Seat({
                 was 76, +8 in step with `SEAT_BLOCK` growing for the badge-
                 clipping fix above); the two have to move together. */}
             <Flex
-                h="17px"
+                minH="17px" // was h 17px — 2026-10-14, HIG review: scaled text grows the slot instead of clipping
                 mt="0.5"
                 align="center"
                 justify="center"
@@ -740,14 +775,14 @@ function Chip({ children, tone }: { children: ReactNode; tone: "muted" | "accent
             gap="1"
             px="1.5"
             rounded="full"
-            h="100%"
+            alignSelf="stretch" // was h 100% (a % of a min-height parent does not resolve)
             maxW="100%"
             flexShrink={0}
             bg={palette.bg}
             color={palette.color}
             borderWidth="1px"
             borderColor={palette.border}
-            fontSize="9px"
+            fontSize="11px" // was 9px — 2026-10-14, HIG review: iOS minimum 11 pt
             fontWeight="bold"
             lineHeight="1"
             textTransform="uppercase"

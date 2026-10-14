@@ -149,11 +149,28 @@ export default function DealSummary({
     const goodForUs = dealScore.passed === weCalled
 
     return (
-        <Dialog.Root open={shown} placement="center" closeOnInteractOutside={false}>
+        // 2026-10-14, HIG review C5: the auto-close stays, but Esc, a tap on
+        // the backdrop (was closeOnInteractOutside={false}) or a tap anywhere
+        // on the receipt closes it too — same `dismiss`, so the ack still goes
+        // once. It has a (visually hidden) title and says that it will close.
+        <Dialog.Root
+            open={shown}
+            placement="center"
+            onOpenChange={(e: { open: boolean }) => {
+                if (!e.open) dismiss(dealScore.dealNo)
+            }}
+        >
             <Portal>
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW={{ base: "92%", sm: "sm" }} css={DIALOG_SHORT_LANDSCAPE}>
+                    <Dialog.Content
+                        maxW={{ base: "92%", sm: "sm" }}
+                        css={DIALOG_SHORT_LANDSCAPE}
+                        cursor="pointer"
+                        onClick={() => dismiss(dealScore.dealNo)}
+                    >
+                        <Dialog.Title srOnly>{t("game.deal.summaryTitle", { n: dealScore.dealNo })}</Dialog.Title>
+                        <Dialog.Description srOnly>{t("game.deal.autoCloseHint")}</Dialog.Description>
                         <CloseButton
                             aria-label={t("common.close")}
                             position="absolute"
@@ -185,10 +202,10 @@ export default function DealSummary({
                                 </HStack>
 
                                 <HStack justify="end" gap="4" pt="1">
-                                    <Text fontSize="2xs" fontFamily="mono" color="fg.muted" minW="42px" textAlign="end">
+                                    <Text fontSize="11px" /* was 2xs (10px) — 2026-10-14, HIG review */ fontFamily="mono" color="fg.muted" minW="42px" textAlign="end">
                                         {t("game.score.us")}
                                     </Text>
-                                    <Text fontSize="2xs" fontFamily="mono" color="fg.muted" minW="42px" textAlign="end">
+                                    <Text fontSize="11px" /* was 2xs (10px) — 2026-10-14, HIG review */ fontFamily="mono" color="fg.muted" minW="42px" textAlign="end">
                                         {t("game.score.them")}
                                     </Text>
                                 </HStack>

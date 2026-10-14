@@ -40,7 +40,7 @@ export default function DealScoreCell({
     const declaration = declarations > 0 ? (
         <Text
             fontSize="2xs"
-            color="gold"
+            color="gold.fg" // was gold — 2026-10-14, HIG review: 2.81 → 5.33:1
             lineHeight="1"
             whiteSpace="nowrap"
             fontFamily="mono"

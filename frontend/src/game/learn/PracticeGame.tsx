@@ -166,7 +166,7 @@ function DealReceipt({ score, onNext }: { score: DealScore; onNext: () => void }
                                 <Box h="1px" bg="border.subtle" />
                                 <Row strong label={t("game.deal.awarded")} us={score.total[MY_TEAM]} them={score.total[THEIR_TEAM]} />
                                 {score.stiglja !== null && (
-                                    <Text fontSize="sm" color="gold" fontWeight="semibold">
+                                    <Text fontSize="sm" color="gold.fg" /* was gold — 2026-10-14, HIG review */ fontWeight="semibold">
                                         {t(score.stiglja === MY_TEAM ? "game.deal.stigljaUs" : "game.deal.stigljaThem")}
                                     </Text>
                                 )}

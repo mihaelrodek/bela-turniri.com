@@ -11,17 +11,18 @@ import SwiftUI
  * only from here — and on the iOS SDK; nothing reaches into app code.
  * `BelaActivityBundle` below is the extension's `@main` entry point.
  *
- * Every user-facing string lives in `L10n` below: widget extensions cannot
- * share the web app's `hr`/`sl` dictionaries (`src/i18n`), so Croatian is
- * hard-coded on purpose, but kept in one place for whoever adds Slovenian
- * later.
+ * Every user-facing string comes from `Words` below (2026-10-14, HIG
+ * review): the app sends its own translations with `start`
+ * (`BelaActivityAttributes.labels`, filled from `src/i18n` in the user's
+ * app language), and `L10n` is only the Croatian fallback for an activity
+ * started without them (a remote push-to-start).
  */
 
 // MARK: - Strings
 
 private enum L10n {
     static let usAbbrev = "MI"
-    static let themAbbrev = "VI"
+    static let themAbbrev = "ONI" // was "VI" — the table says ONI (2026-10-14, HIG review)
     static let yourTurn = "Tvoj red"
     static let bidding = "Licitacija"
     static let dealDone = "Kraj podjele"
@@ -31,6 +32,37 @@ private enum L10n {
     static let waitingForUpdate = "Čeka ažuriranje"
     static func turnOf(seat: Int) -> String { "Na potezu: igrač \(seat)" }
     static func target(_ n: Int) -> String { "do \(n)" }
+}
+
+/** The strings one activity shows: the app's translations when it sent
+ *  them, `L10n` (Croatian) for any key it did not. */
+private struct Words {
+    let labels: [String: String]
+
+    init(_ labels: [String: String]?) { self.labels = labels ?? [:] }
+
+    private func word(_ key: String, _ fallback: String) -> String {
+        guard let value = labels[key], !value.isEmpty else { return fallback }
+        return value
+    }
+
+    var usAbbrev: String { word("us", L10n.usAbbrev) }
+    var themAbbrev: String { word("them", L10n.themAbbrev) }
+    var yourTurn: String { word("yourTurn", L10n.yourTurn) }
+    var bidding: String { word("bidding", L10n.bidding) }
+    var dealDone: String { word("dealDone", L10n.dealDone) }
+    var victory: String { word("victory", L10n.victory) }
+    var defeat: String { word("defeat", L10n.defeat) }
+    var gameOver: String { word("gameOver", L10n.gameOver) }
+    var waitingForUpdate: String { word("waiting", L10n.waitingForUpdate) }
+    func turnOf(seat: Int) -> String {
+        guard let template = labels["turnOf"], !template.isEmpty else { return L10n.turnOf(seat: seat) }
+        return template.replacingOccurrences(of: "{seat}", with: String(seat))
+    }
+    func target(_ n: Int) -> String {
+        guard let template = labels["target"], !template.isEmpty else { return L10n.target(n) }
+        return template.replacingOccurrences(of: "{target}", with: String(n))
+    }
 }
 
 // MARK: - Brand palette (frontend/CLAUDE.md: felt green / deep / mađarice red / gold / cream)
@@ -88,20 +120,20 @@ private struct AcornGlyph: View {
 
 // MARK: - Shared status text (phase → label, both surfaces)
 
-private func statusLabel(for state: BelaActivityAttributes.ContentState) -> String {
+private func statusLabel(for state: BelaActivityAttributes.ContentState, _ words: Words) -> String {
     switch state.phase {
     case "bidding":
-        return L10n.bidding
+        return words.bidding
     case "dealDone":
-        return L10n.dealDone
+        return words.dealDone
     case "gameOver":
         switch state.winner {
-        case "us": return L10n.victory
-        case "them": return L10n.defeat
-        default: return L10n.gameOver
+        case "us": return words.victory
+        case "them": return words.defeat
+        default: return words.gameOver
         }
     default: // "playing"
-        return state.yourTurn ? L10n.yourTurn : L10n.turnOf(seat: (state.turnSeat ?? 0) + 1)
+        return state.yourTurn ? words.yourTurn : words.turnOf(seat: (state.turnSeat ?? 0) + 1)
     }
 }
 
@@ -117,16 +149,17 @@ private func hasLiveCountdown(_ state: BelaActivityAttributes.ContentState) -> B
 private struct LockScreenView: View {
     let state: BelaActivityAttributes.ContentState
     let isStale: Bool
+    let words: Words
 
     var body: some View {
         HStack(spacing: 10) {
-            scoreColumn(label: L10n.usAbbrev, score: state.scoreUs)
+            scoreColumn(label: words.usAbbrev, score: state.scoreUs)
             Spacer(minLength: 2)
             TrumpGlyph(trump: state.trump).font(.title2).frame(width: 26)
             Spacer(minLength: 2)
             statusColumn
             Spacer(minLength: 2)
-            scoreColumn(label: L10n.themAbbrev, score: state.scoreThem)
+            scoreColumn(label: words.themAbbrev, score: state.scoreThem)
         }
         .padding(14)
         .background(Color.feltGreen)
@@ -136,7 +169,7 @@ private struct LockScreenView: View {
         VStack(spacing: 2) {
             Text(label).font(.caption2).foregroundStyle(Color.cream.opacity(0.75))
             Text("\(score)").font(.title2).bold().foregroundStyle(Color.cream)
-            Text(L10n.target(state.target)).font(.caption2).foregroundStyle(Color.cream.opacity(0.6))
+            Text(words.target(state.target)).font(.caption2).foregroundStyle(Color.cream.opacity(0.6))
         }
     }
 
@@ -144,15 +177,15 @@ private struct LockScreenView: View {
     private var statusColumn: some View {
         VStack(alignment: .trailing, spacing: 2) {
             if isStale {
-                Text(L10n.waitingForUpdate)
+                Text(words.waitingForUpdate)
                     .font(.caption)
                     .foregroundStyle(Color.cream.opacity(0.5))
             } else if hasLiveCountdown(state), let deadline = state.turnDeadlineDate {
-                Text(L10n.yourTurn).font(.caption).bold().foregroundStyle(Color.gold)
+                Text(words.yourTurn).font(.caption).bold().foregroundStyle(Color.gold)
                 Text(timerInterval: Date.now...deadline, countsDown: true)
                     .font(.caption2).monospacedDigit().foregroundStyle(Color.gold)
             } else {
-                Text(statusLabel(for: state))
+                Text(statusLabel(for: state, words))
                     .font(.caption)
                     .bold(state.yourTurn || state.phase == "gameOver")
                     .foregroundStyle(state.yourTurn ? Color.gold : Color.cream)
@@ -167,13 +200,14 @@ private struct LockScreenView: View {
 @available(iOS 16.2, *)
 private struct CompactTrailing: View {
     let state: BelaActivityAttributes.ContentState
+    let words: Words
 
     var body: some View {
         if hasLiveCountdown(state), let deadline = state.turnDeadlineDate {
             Text(timerInterval: Date.now...deadline, countsDown: true)
                 .font(.caption2).monospacedDigit().foregroundStyle(Color.gold)
         } else {
-            Text("\(L10n.themAbbrev) \(state.scoreThem)").font(.caption2).foregroundStyle(.white)
+            Text("\(words.themAbbrev) \(state.scoreThem)").font(.caption2).foregroundStyle(.white)
         }
     }
 }
@@ -181,11 +215,12 @@ private struct CompactTrailing: View {
 @available(iOS 16.2, *)
 private struct ExpandedLeading: View {
     let state: BelaActivityAttributes.ContentState
+    let words: Words
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(L10n.usAbbrev) \(state.scoreUs)").font(.headline).foregroundStyle(Color.cream)
-            Text("\(L10n.themAbbrev) \(state.scoreThem)").font(.subheadline).foregroundStyle(Color.cream.opacity(0.75))
+            Text("\(words.usAbbrev) \(state.scoreUs)").font(.headline).foregroundStyle(Color.cream)
+            Text("\(words.themAbbrev) \(state.scoreThem)").font(.subheadline).foregroundStyle(Color.cream.opacity(0.75))
         }
     }
 }
@@ -194,17 +229,18 @@ private struct ExpandedLeading: View {
 private struct ExpandedTrailing: View {
     let state: BelaActivityAttributes.ContentState
     let isStale: Bool
+    let words: Words
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 2) {
             if isStale {
-                Text(L10n.waitingForUpdate).font(.caption2).foregroundStyle(.secondary)
+                Text(words.waitingForUpdate).font(.caption2).foregroundStyle(.secondary)
             } else if hasLiveCountdown(state), let deadline = state.turnDeadlineDate {
-                Text(L10n.yourTurn).font(.caption).bold().foregroundStyle(Color.gold)
+                Text(words.yourTurn).font(.caption).bold().foregroundStyle(Color.gold)
                 Text(timerInterval: Date.now...deadline, countsDown: true)
                     .font(.caption2).monospacedDigit()
             } else {
-                Text(statusLabel(for: state))
+                Text(statusLabel(for: state, words))
                     .font(.caption)
                     .foregroundStyle(state.yourTurn ? Color.gold : .primary)
             }
@@ -249,25 +285,25 @@ private struct ProgressBar: View {
 @available(iOS 16.2, *)
 private func belaActivityConfiguration() -> some WidgetConfiguration {
         ActivityConfiguration(for: BelaActivityAttributes.self) { context in
-            LockScreenView(state: context.state, isStale: context.isStale)
+            LockScreenView(state: context.state, isStale: context.isStale, words: Words(context.attributes.labels))
                 .activityBackgroundTint(Color.deepGreen)
                 .activitySystemActionForegroundColor(Color.cream)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    ExpandedLeading(state: context.state)
+                    ExpandedLeading(state: context.state, words: Words(context.attributes.labels))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    ExpandedTrailing(state: context.state, isStale: context.isStale)
+                    ExpandedTrailing(state: context.state, isStale: context.isStale, words: Words(context.attributes.labels))
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     ProgressBar(state: context.state)
                 }
             } compactLeading: {
-                Text("\(L10n.usAbbrev) \(context.state.scoreUs)")
+                Text("\(Words(context.attributes.labels).usAbbrev) \(context.state.scoreUs)")
                     .font(.caption2).bold().foregroundStyle(.white)
             } compactTrailing: {
-                CompactTrailing(state: context.state)
+                CompactTrailing(state: context.state, words: Words(context.attributes.labels))
             } minimal: {
                 TrumpGlyph(trump: context.state.trump)
             }

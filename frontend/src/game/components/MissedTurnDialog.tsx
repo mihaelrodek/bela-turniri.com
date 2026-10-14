@@ -27,8 +27,12 @@ export default function MissedTurnDialog({ open, onClose }: { open: boolean; onC
                         rounded="l3"
                         boxShadow="0 18px 40px rgba(0,0,0,0.55)"
                     >
-                        <Dialog.Header fontSize="lg" fontFamily="heading" fontWeight="bold" color={INK} textAlign="center" px="3" py="2.5">
-                            {t("game.missedTurn.title")}
+                        {/* A real Dialog.Title (2026-10-14, HIG review C5): the
+                            header text alone gave the dialog no accessible name. */}
+                        <Dialog.Header justifyContent="center" px="3" py="2.5">
+                            <Dialog.Title fontSize="lg" fontFamily="heading" fontWeight="bold" color={INK} textAlign="center">
+                                {t("game.missedTurn.title")}
+                            </Dialog.Title>
                         </Dialog.Header>
                         <Dialog.Body px="3" pb="3">
                             <VStack gap="3" align="stretch">

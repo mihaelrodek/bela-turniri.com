@@ -5,6 +5,7 @@ import { useTranslation } from "../../i18n"
 import PlayingCard from "./PlayingCard"
 import { GLASS_STRONG, INK, INK_MUTED } from "./tableStyles"
 import { OVERLAY_SAFE_INSET } from "../../components/navChrome"
+import { useOverlayDialog } from "../hooks/useOverlayDialog"
 
 /* ──────────────────────────────────────────────────────────────────────────
    TrickHistory — "gledanje štihova" (game/README.md §1.8).
@@ -41,6 +42,8 @@ export default function TrickHistory({
     onDismiss: () => void
 }) {
     const { t } = useTranslation()
+    // role=dialog + aria-modal + Esc + focus trap/return (2026-10-14, HIG review C5).
+    const { titleId, dialogProps } = useOverlayDialog(onDismiss)
 
     const message =
         tricks === null
@@ -75,6 +78,7 @@ export default function TrickHistory({
             }}
         >
             <VStack
+                {...dialogProps}
                 gap="2"
                 align="stretch"
                 {...GLASS_STRONG}
@@ -109,7 +113,7 @@ export default function TrickHistory({
                     borderBottomWidth="1px"
                     borderColor="border.subtle"
                 >
-                    <Text fontSize="sm" fontFamily="heading" fontWeight="bold" textAlign="center" color={INK} letterSpacing="wide">
+                    <Text id={titleId} fontSize="sm" fontFamily="heading" fontWeight="bold" textAlign="center" color={INK} letterSpacing="wide">
                         {t("game.tricks.title")}
                     </Text>
                     <IconButton
@@ -157,7 +161,7 @@ export default function TrickHistory({
                                                 <PlayingCard card={play.card} size="sm" />
                                             </Box>
                                             <Text
-                                                fontSize="9px"
+                                                fontSize="11px" // was 9px — 2026-10-14, HIG review: ≥ 11 pt
                                                 lineClamp={1}
                                                 maxW="100%"
                                                 fontWeight={won ? "bold" : "normal"}

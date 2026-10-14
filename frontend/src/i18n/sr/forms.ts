@@ -35,7 +35,7 @@ export const forms: FormsDict = {
     "login.heading": "Prijava",
     "login.subtitle": "Prijavi se i nastavi gde si stao.",
     "login.googleButton": "Nastavi preko Google-a",
-    "login.appleButton": "Prijavi se preko Apple-a",
+    "login.appleButton": "Nastavi sa Apple-om", // was "Prijavi se preko Apple-a" — 2026-10-14, HIG review
     "login.submit": "Prijavi se",
     "login.forgotPassword": "Zaboravljena lozinka?",
     "login.noAccount": "Nemaš nalog?",

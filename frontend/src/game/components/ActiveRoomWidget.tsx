@@ -88,7 +88,7 @@ export default function ActiveRoomWidget() {
                 // board's left column, 2026-10-12), so the pill drops back to
                 // the corner there.
                 css={onBlokRoute ? { [SHORT_LANDSCAPE]: { bottom: "calc(12px + var(--safe-bottom))" } } : undefined}
-                h={`${PILL_H}px`}
+                minH={`${PILL_H}px`} // was h — 2026-10-14, HIG review: scaled text grows the pill
                 display="flex"
                 alignItems="center"
                 zIndex={950}
@@ -111,14 +111,14 @@ export default function ActiveRoomWidget() {
                     }
                 }}
             >
-                <HStack justify="space-between" gap="1" ps="3" pe="1" py="1">
+                <HStack justify="space-between" gap="1" ps="3" pe="0.5" /* was 1 */ py="px" /* was 1 — room for the 32 px ✕ */>
                 <HStack gap="2" minW="0">
                     <Box boxSize="8px" rounded="full" bg={playing ? "ok" : "live"} flexShrink={0} />
                     <Text fontSize="xs" fontWeight="bold" color="fg.ink" lineClamp={1}>{room.name}</Text>
                 </HStack>
                 <HStack flexShrink={0}>
                     <IconButton
-                        size="2xs"
+                        size="xs" // was 2xs (24 px) — 2026-10-14, HIG review: ≥ 28 pt target
                         rounded="full"
                         variant="ghost"
                         aria-label={t("game.active.leave")}
