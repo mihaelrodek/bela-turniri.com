@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react"
 import { Button, Flex, HStack, Text, VStack } from "@chakra-ui/react"
 import { useTranslation } from "../../i18n"
 import { GLASS_STRONG, INK, INK_MUTED } from "./tableStyles"
+import { useTableReducedMotion } from "../hooks/usePrefersReducedMotion"
+import { overlayEnter } from "./overlayKeyframes"
 
 /* ──────────────────────────────────────────────────────────────────────────
    BelaPrompt — "Zovi belu?", asked once, on the first of trump K/Q.
@@ -48,6 +50,7 @@ export default function BelaPrompt({
     onDecline: () => void
 }) {
     const { t } = useTranslation()
+    const reducedMotion = useTableReducedMotion()
 
     /* Focus the affirmative answer, not the panel: a keyboard player can then
        hit Enter for the common case. Deliberately NOT `autoFocus`, which some
@@ -85,14 +88,10 @@ export default function BelaPrompt({
                 px="4"
                 py="3.5"
                 boxShadow="0 18px 40px rgba(0,0,0,0.55)"
-                css={{
-                    ...GLASS_STRONG.css,
-                    animation: "belaAskIn 160ms cubic-bezier(0.22, 1.2, 0.36, 1)",
-                    "@keyframes belaAskIn": {
-                        from: { transform: "translateY(10px)", opacity: 0 },
-                        to: { transform: "translateY(0)", opacity: 1 },
-                    },
-                }}
+                css={GLASS_STRONG.css}
+                // Module-scope keyframes, 120 ms fade when motion is reduced
+                // (2026-10-14, motion review).
+                animation={overlayEnter.belaAsk(reducedMotion)}
             >
                 <Text fontSize="lg" fontFamily="heading" fontWeight="bold" color={INK} textAlign="center" lineHeight="1.2">
                     {t("game.bela.ask")}

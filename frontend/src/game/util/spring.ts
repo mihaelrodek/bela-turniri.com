@@ -41,7 +41,8 @@
  *  - `springs`: fly-in, collect, the trump glyph and the declarations'
  *    return use these springs; off = the old cubic-béziers, same durations.
  *  - `timerOffReact`: the turn clock drains by one WAAPI animation per
- *    deadline instead of a 4 Hz React tick on the whole page.
+ *    deadline instead of a 4 Hz React tick on the whole page — the bar and,
+ *    since the leftovers pass, every seat's ring (`TurnRing`, SVG stroke).
  *  - `haptics`: the yourTurn / trickWon / bela / cardCommit / illegal cues. */
 export const MOTION = {
     pressFeedback: true,

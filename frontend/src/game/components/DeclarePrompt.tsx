@@ -2,6 +2,7 @@ import { Box, Flex, Text, chakra } from "@chakra-ui/react"
 import { useTranslation } from "../../i18n"
 import { useTurnCountdown } from "../hooks/useTurnCountdown"
 import { INK, TEAM } from "./tableStyles"
+import { overlayEnter } from "./overlayKeyframes"
 
 /* ──────────────────────────────────────────────────────────────────────────
    DeclarePrompt — "Želiš li prijaviti zvanja?", the opt-out window.
@@ -119,13 +120,9 @@ export default function DeclarePrompt({
             roundedTop="l3"
             roundedBottom={compact ? "l3" : { base: "0", sm: "l3" }}
             overflow="hidden"
-            css={{
-                animation: reducedMotion ? undefined : "declareAskIn 160ms cubic-bezier(0.22, 1.2, 0.36, 1)",
-                "@keyframes declareAskIn": {
-                    from: { transform: "translateY(6px)", opacity: 0 },
-                    to: { transform: "translateY(0)", opacity: 1 },
-                },
-            }}
+            // Module-scope keyframes; reduced motion is a 120 ms fade, not
+            // nothing (2026-10-14, motion review).
+            animation={overlayEnter.declareAsk(reducedMotion)}
         >
             {!compact && bar}
             {/* Compact (2026-10-08, owner): one 52 px row, the question in

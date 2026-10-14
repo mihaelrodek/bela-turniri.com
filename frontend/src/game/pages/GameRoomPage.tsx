@@ -156,7 +156,9 @@ function MyClockAvatar({
     totalMs: number
     counting: boolean
 }) {
-    const countdown = useTurnCountdown(counting ? deadline : null, counting ? totalMs : 0)
+    // With `MOTION.timerOffReact` the ring drains itself (`TurnRing` in
+    // Seat.tsx, 2026-10-14, motion review), so this no longer ticks either.
+    const countdown = usePageTurnClock(counting ? deadline : null, counting ? totalMs : 0)
     return <SeatAvatar {...avatar} countdown={counting ? countdown : null} />
 }
 

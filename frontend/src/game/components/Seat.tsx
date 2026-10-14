@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { keyframes } from "@emotion/react"
 import { Box, Flex, Text, chakra } from "@chakra-ui/react"
 import BelaAvatar from "../../components/avatars/BelaAvatar"
@@ -10,6 +10,7 @@ import { suitKey } from "../util/cards"
 import { occupantName, type Occupant } from "../util/seats"
 import { botAvatarPreset } from "../util/botAvatar"
 import { REACTION_TEXT_KEYS } from "../util/reactions"
+import { MOTION } from "../util/spring"
 import { useGamePrefs } from "../hooks/useGamePrefs"
 import { getSnapshot, subscribe } from "../gameConnection"
 import AvatarPhoto from "./AvatarPhoto"
@@ -129,6 +130,93 @@ function pinAt(size: number, corner: "tl" | "tr" | "bl" | "br", mark: number): C
 }
 
 /**
+ * The turn ring as a DRAINING SVG STROKE (2026-10-14, motion review F6,
+ * `MOTION.timerOffReact`). It used to be a `conic-gradient` re-drawn from a
+ * 4 Hz React tick in `Table` — the whole table re-rendered for it and the arc
+ * moved in visible 250 ms steps. Now it is ONE WAAPI animation per deadline,
+ * like `TurnProgressBar`: `stroke-dashoffset` from the share left when it
+ * starts to empty in exactly the time left, always against the server's
+ * absolute deadline (a reconnect or a woken tab starts a fresh animation
+ * from wherever the clock really is). SVG rather than `@property
+ * --turn-angle`, which iOS Safari only has from 16.4.
+ *
+ * Same picture as the gradient: a RING-wide band just outside the photo,
+ * the lit arc running clockwise from 12 o'clock and shrinking back towards
+ * it, the spent part in the dim `border` colour. Urgency only swaps the
+ * stroke colour (a re-render, not a restart — the effect does not depend on
+ * `tint`). No blink here, as before: the red urgent blink is the bar's.
+ */
+function TurnRing({
+    frame,
+    deadline,
+    totalMs,
+    tint,
+}: {
+    frame: number
+    deadline: number
+    totalMs: number
+    tint: string
+}) {
+    const arcRef = useRef<SVGCircleElement | null>(null)
+    const radius = (frame - RING) / 2
+    const circumference = 2 * Math.PI * radius
+
+    useLayoutEffect(() => {
+        const arc = arcRef.current
+        if (!arc) return
+        const left = Math.max(0, deadline - Date.now())
+        const from = totalMs > 0 ? Math.max(0, Math.min(1, left / totalMs)) : 0
+        // Resting value = empty, so a dead animation never shows a full dial.
+        arc.style.strokeDashoffset = `${circumference}px`
+        if (left <= 0) return
+        if (typeof arc.animate !== "function") {
+            arc.style.strokeDashoffset = `${circumference * (1 - from)}px`
+            return
+        }
+        const animation = arc.animate(
+            [
+                { strokeDashoffset: `${circumference * (1 - from)}px` },
+                { strokeDashoffset: `${circumference}px` },
+            ],
+            { duration: left, easing: "linear", fill: "forwards" },
+        )
+        return () => animation.cancel()
+    }, [deadline, totalMs, circumference])
+
+    return (
+        <svg
+            width={frame}
+            height={frame}
+            viewBox={`0 0 ${frame} ${frame}`}
+            aria-hidden="true"
+            // Under the photo's frame (zIndex 1), which covers the centre.
+            style={{ position: "absolute", inset: 0, zIndex: 0, transform: "rotate(-90deg)", pointerEvents: "none" }}
+        >
+            <circle
+                cx={frame / 2}
+                cy={frame / 2}
+                r={radius}
+                fill="none"
+                strokeWidth={RING}
+                // CSS, not the presentation attribute: `var()` in an SVG
+                // attribute is not reliable across engines.
+                style={{ stroke: "var(--chakra-colors-border)" }}
+            />
+            <circle
+                ref={arcRef}
+                cx={frame / 2}
+                cy={frame / 2}
+                r={radius}
+                fill="none"
+                strokeWidth={RING}
+                style={{ stroke: tint }}
+                strokeDasharray={`${circumference} ${circumference}`}
+            />
+        </svg>
+    )
+}
+
+/**
  * The avatar and everything pinned to it. Exported because `GameRoomPage`
  * shows exactly this for my own seat, docked in the corner, and nothing
  * else — my name is not repeated, and my turn is already said by the pill
@@ -189,7 +277,12 @@ export function SeatAvatar({
     // with. Outside a timed human turn the avatar stays unringed.
     const teamColor = TEAM[team]
     const liveTint = countdown?.urgent ? "var(--chakra-colors-danger)" : tokenColor(teamColor)
-    const ring = isTurn && countdown
+    // `MOTION.timerOffReact` (2026-10-14, motion review): the same dial as an
+    // SVG stroke that drains by itself (`TurnRing`), so neither this seat nor
+    // the table above it re-renders 4× a second for it.
+    const ringDeadline = MOTION.timerOffReact && isTurn && countdown ? countdown.deadline : null
+    const drawnRing = ringDeadline !== null
+    const ring = isTurn && countdown && !drawnRing
         ? `conic-gradient(from 0deg, ${liveTint} ${countdown.fraction * 360}deg, var(--chakra-colors-border) 0deg)`
         : "transparent"
 
@@ -197,6 +290,14 @@ export function SeatAvatar({
 
     return (
         <Box position="relative" w={`${frame}px`} h={`${frame}px`} flexShrink={0}>
+            {ringDeadline !== null && countdown && (
+                <TurnRing
+                    frame={frame}
+                    deadline={ringDeadline}
+                    totalMs={countdown.totalMs}
+                    tint={liveTint}
+                />
+            )}
             <Box
                 position="absolute"
                 inset="0"

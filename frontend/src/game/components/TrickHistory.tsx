@@ -6,6 +6,8 @@ import PlayingCard from "./PlayingCard"
 import { GLASS_STRONG, INK, INK_MUTED } from "./tableStyles"
 import { OVERLAY_SAFE_INSET } from "../../components/navChrome"
 import { useOverlayDialog } from "../hooks/useOverlayDialog"
+import { useTableReducedMotion } from "../hooks/usePrefersReducedMotion"
+import { overlayEnter } from "./overlayKeyframes"
 
 /* ──────────────────────────────────────────────────────────────────────────
    TrickHistory — "gledanje štihova" (game/README.md §1.8).
@@ -42,6 +44,7 @@ export default function TrickHistory({
     onDismiss: () => void
 }) {
     const { t } = useTranslation()
+    const reducedMotion = useTableReducedMotion()
     // role=dialog + aria-modal + Esc + focus trap/return (2026-10-14, HIG review C5).
     const { titleId, dialogProps } = useOverlayDialog(onDismiss)
 
@@ -73,9 +76,9 @@ export default function TrickHistory({
                 userSelect: "none",
                 WebkitUserSelect: "none",
                 WebkitTouchCallout: "none",
-                animation: "trickHistoryIn 180ms ease-out",
-                "@keyframes trickHistoryIn": { from: { opacity: 0 }, to: { opacity: 1 } },
             }}
+            // Module-scope keyframes (2026-10-14, motion review).
+            animation={overlayEnter.backdrop(reducedMotion)}
         >
             <VStack
                 {...dialogProps}

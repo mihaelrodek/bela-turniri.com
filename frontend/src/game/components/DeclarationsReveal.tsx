@@ -15,6 +15,8 @@ import { EVENT_DWELL_MS } from "../hooks/useEventQueue"
 import { GLASS_STRONG, INK, INK_MUTED, TEAM } from "./tableStyles"
 import { OVERLAY_SAFE_INSET } from "../../components/navChrome"
 import { useOverlayDialog } from "../hooks/useOverlayDialog"
+import { useTableReducedMotion } from "../hooks/usePrefersReducedMotion"
+import { overlayEnter } from "./overlayKeyframes"
 
 /* ──────────────────────────────────────────────────────────────────────────
    DeclarationsReveal — the overlay that answers "who had what, and who got
@@ -48,6 +50,7 @@ import { useOverlayDialog } from "../hooks/useOverlayDialog"
 /** The "Bela!" flash — 20 points for K+Q of trump, announced as it is played. */
 export function BelaFlash({ seats, seat }: { seats: RoomState["seats"]; seat: Seat }) {
     const { t } = useTranslation()
+    const reducedMotion = useTableReducedMotion()
     return (
         <Flex position="absolute" inset="0" align="center" justify="center" pointerEvents="none" zIndex={9}>
             <VStack
@@ -58,14 +61,9 @@ export function BelaFlash({ seats, seat }: { seats: RoomState["seats"]; seat: Se
                 px="7"
                 py="4"
                 boxShadow="0 0 40px color-mix(in srgb, var(--chakra-colors-brand-fg) 40%, transparent)"
-                css={{
-                    ...GLASS_STRONG.css,
-                    animation: "belaFlashIn 220ms cubic-bezier(0.22, 1.2, 0.36, 1)",
-                    "@keyframes belaFlashIn": {
-                        from: { transform: "scale(0.7)", opacity: 0 },
-                        to: { transform: "scale(1)", opacity: 1 },
-                    },
-                }}
+                css={GLASS_STRONG.css}
+                // Module-scope keyframes (2026-10-14, motion review).
+                animation={overlayEnter.belaFlash(reducedMotion)}
             >
                 <Text fontSize="3xl" fontFamily="heading" fontWeight="bold" color="brand.fg" lineHeight="1.1">
                     {t("game.bela.title")}
@@ -114,6 +112,7 @@ export function TrumpFlash({
     glyphRef?: Ref<HTMLDivElement>
 }) {
     const { t } = useTranslation()
+    const reducedMotion = useTableReducedMotion()
     return (
         <Portal>
             <Flex
@@ -129,9 +128,9 @@ export function TrumpFlash({
                     // Backdrop to every edge, content inside the safe area —
                     // see OVERLAY_SAFE_INSET in navChrome.ts.
                     ...OVERLAY_SAFE_INSET,
-                    animation: "trumpBackdropIn 160ms ease-out",
-                    "@keyframes trumpBackdropIn": { from: { opacity: 0 }, to: { opacity: 1 } },
                 }}
+                // Module-scope keyframes (2026-10-14, motion review).
+                animation={overlayEnter.trumpBackdrop(reducedMotion)}
             >
                 <VStack
                     gap="3"
@@ -145,14 +144,8 @@ export function TrumpFlash({
                     role="status"
                     aria-live="polite"
                     boxShadow="0 18px 40px rgba(0,0,0,0.55)"
-                    css={{
-                        ...GLASS_STRONG.css,
-                        animation: "trumpFlashIn 180ms cubic-bezier(0.22, 1.2, 0.36, 1)",
-                        "@keyframes trumpFlashIn": {
-                            from: { transform: "scale(0.8)", opacity: 0 },
-                            to: { transform: "scale(1)", opacity: 1 },
-                        },
-                    }}
+                    css={GLASS_STRONG.css}
+                    animation={overlayEnter.trumpFlash(reducedMotion)}
                 >
                     {/* A wrapper rather than the icon itself so the measured
                         box is the glyph's — `SuitIcon` draws the plain-text
@@ -249,6 +242,7 @@ export default function DeclarationsReveal({
     onDismiss?: () => void
 }) {
     const { t } = useTranslation()
+    const reducedMotion = useTableReducedMotion()
     const myTeam: Team = mySeat === null ? "A" : teamOf(mySeat)
     // Belt and braces: the payload is already trimmed server-side, but the
     // overlay must not render a losing block even if one ever reached it.
@@ -341,9 +335,9 @@ export default function DeclarationsReveal({
                     userSelect: "none",
                     WebkitUserSelect: "none",
                     WebkitTouchCallout: "none",
-                    animation: "belaRevealIn 180ms ease-out",
-                    "@keyframes belaRevealIn": { from: { opacity: 0 }, to: { opacity: 1 } },
                 }}
+                // Module-scope keyframes (2026-10-14, motion review).
+                animation={overlayEnter.backdrop(reducedMotion)}
             >
             <VStack
                 {...dialogProps}
@@ -362,17 +356,10 @@ export default function DeclarationsReveal({
                 // A small lift as it arrives (2026-10-08, owner: "just a
                 // little motion") — the backdrop's fade alone made the
                 // list simply exist. Same overshoot curve as the trump
-                // flash; the system's reduced-motion setting is honoured
-                // through the media query in the keyframe block.
-                css={{
-                    ...GLASS_STRONG.css,
-                    animation: "declRevealPop 220ms cubic-bezier(0.22, 1.2, 0.36, 1) backwards",
-                    "@keyframes declRevealPop": {
-                        from: { transform: "translateY(10px) scale(0.96)", opacity: 0 },
-                        to: { transform: "translateY(0) scale(1)", opacity: 1 },
-                    },
-                    "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-                }}
+                // flash. Reduced motion (OS or "Smanji animacije") is a
+                // 120 ms fade since 2026-10-14 (motion review), not nothing.
+                css={GLASS_STRONG.css}
+                animation={overlayEnter.declRevealPop(reducedMotion)}
                 onClick={(event) => event.stopPropagation()}
             >
                 {onDismiss && (

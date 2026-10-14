@@ -2,13 +2,21 @@ import type { CSSProperties, ReactNode } from "react"
 import { Box } from "@chakra-ui/react"
 import type { Card as CardId, PlayerView, RoomState, Seat as SeatId } from "@bela/protocol"
 import type { TrickCard } from "@bela/engine"
-import { useTurnCountdown } from "../hooks/useTurnCountdown"
+import { useTurnClock, useTurnCountdown } from "../hooks/useTurnCountdown"
+import { MOTION } from "../util/spring"
 import { SEATS, SEAT_ANCHORS, positionOf, teamOf, type TablePosition } from "../util/seats"
 import type { SeatBubble } from "./reactionBubbles"
 import SeatView, { type SeatBid } from "./Seat"
 import TrickArea, { type PileSize } from "./TrickArea"
 import type { FanPlacement } from "./landscapeGeometry"
 import { tableGeometry } from "./tableStyles"
+
+/** The seats' turn ring drains itself (2026-10-14, motion review: one WAAPI
+ *  animation per deadline in `Seat.tsx`'s `TurnRing`), so with
+ *  `MOTION.timerOffReact` the table re-renders on a new deadline and once when
+ *  the clock turns urgent, never at clock cadence. Off = the old 4 Hz tick
+ *  feeding the stepped conic gradient. */
+const useTableTurnClock = MOTION.timerOffReact ? useTurnClock : useTurnCountdown
 
 /* ──────────────────────────────────────────────────────────────────────────
    Table — player positions and the central trick over the app background.
@@ -107,7 +115,7 @@ export default function Table({
     const botTurn = view.turn !== null && room.seats[view.turn]?.occupant?.kind === "BOT"
     // Bots have a deliberate think pause, not a player-visible timer. Do not
     // keep this whole table re-rendering at clock cadence while they think.
-    const countdown = useTurnCountdown(
+    const countdown = useTableTurnClock(
         botTurn ? null : turnDeadline,
         botTurn ? 0 : (turnDurationMs ?? room.turnTimeoutMs),
     )
