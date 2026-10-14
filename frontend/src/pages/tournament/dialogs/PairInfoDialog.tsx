@@ -132,7 +132,7 @@ export default function PairInfoDialog({
                                         borderWidth="1px"
                                         borderColor="border.emphasized"
                                         borderStyle="dashed"
-                                        rounded="md"
+                                        rounded="l2" /* was md */
                                         py="8"
                                         px="4"
                                         textAlign="center"
@@ -148,7 +148,7 @@ export default function PairInfoDialog({
                                                 key={i}
                                                 borderWidth="1px"
                                                 borderColor="border.emphasized"
-                                                rounded="md"
+                                                rounded="l2" /* was md */
                                                 p="2.5"
                                                 bg={
                                                     x.isBye

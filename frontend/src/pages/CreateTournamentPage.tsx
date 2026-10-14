@@ -42,6 +42,7 @@ import WizardStepper from "../components/WizardStepper"
 import { useMyProfile } from "../hooks/useMyProfile"
 import { useAuth } from "../auth/authContextValue"
 import { showError, showSuccess } from "../toaster"
+import { SITE_DESIGN } from "../designFlagsSite"
 import { useTranslation, usePlural } from "../i18n"
 import {
     formatDateTime,
@@ -134,7 +135,7 @@ const radioValue = (v: string | { value: string | null } | null): string =>
  */
 function FormCard({ children }: { children: React.ReactNode }) {
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm" bg="bg.panel">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm" bg="bg.panel">
             <Card.Body px={{ base: "3.5", md: "4" }} py={{ base: "3.5", md: "4" }}>
                 {children}
             </Card.Body>
@@ -146,12 +147,14 @@ function FormCard({ children }: { children: React.ReactNode }) {
  * Small icon + text label that opens a group of fields INSIDE a card —
  * the weight a card header used to carry, at a fraction of its height.
  */
-function GroupHeading({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+function GroupHeading({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) {
     return (
-        <HStack gap="2" fontSize="sm" fontWeight="medium" color="fg">
-            <Box color="brand.fg" display="flex" alignItems="center">
-                {icon}
-            </Box>
+        <HStack gap="2" fontSize="sm" fontWeight={SITE_DESIGN.typeScale ? "semibold" : "medium"} color="fg">
+            {icon && (
+                <Box color="brand.fg" display="flex" alignItems="center">
+                    {icon}
+                </Box>
+            )}
             <Text>{children}</Text>
         </HStack>
     )
@@ -862,7 +865,7 @@ export default function CreateTournamentPage() {
                                             <Box
                                                 position="relative"
                                                 borderWidth="1px"
-                                                rounded="md"
+                                                rounded="l2" /* was md */
                                                 overflow="hidden"
                                                 w="88px"
                                                 h="88px"
@@ -897,7 +900,7 @@ export default function CreateTournamentPage() {
                                                 borderWidth="1px"
                                                 borderStyle="dashed"
                                                 borderColor="border.subtle"
-                                                rounded="md"
+                                                rounded="l2" /* was md */
                                                 display="flex"
                                                 alignItems="center"
                                                 justifyContent="center"
@@ -974,7 +977,7 @@ export default function CreateTournamentPage() {
                 <FormCard>
                     <VStack align="stretch" gap="3">
                         {/* ── Group A: kotizacija + repasaž ── */}
-                        <GroupHeading icon={<FiDollarSign />}>
+                        <GroupHeading icon={SITE_DESIGN.typeScale ? undefined : <FiDollarSign />} /* was icon={<FiDollarSign />} — 2026-10-14, art-director pass: no dollar sign next to euros */>
                             {t("forms.createTournament.section.pricing")}
                         </GroupHeading>
 
@@ -1350,7 +1353,7 @@ export default function CreateTournamentPage() {
                         color="colorPalette.fg"
                         borderWidth="1px"
                         borderColor="colorPalette.muted"
-                        rounded="md"
+                        rounded="l2" /* was md */
                         px="3"
                         py="2"
                         mb="2"

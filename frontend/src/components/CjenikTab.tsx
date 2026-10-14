@@ -397,7 +397,7 @@ export default function CjenikTab({
                     borderWidth="1px"
                     borderColor="border.subtle"
                     borderStyle="dashed"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     bg="bg.panel"
                 >
                     <EmptyState
@@ -415,7 +415,7 @@ export default function CjenikTab({
             <Box
                 borderWidth="1px"
                 borderColor="border.subtle"
-                rounded="xl"
+                rounded="l3" /* was xl */
                 bg="bg.panel"
                 p={{ base: "3", md: "4" }}
             >
@@ -489,7 +489,7 @@ export default function CjenikTab({
                 bg="bg.panel"
                 borderWidth="1px"
                 borderColor={dirty ? "yellow.muted" : "border.subtle"}
-                rounded="xl"
+                rounded="l3" /* was xl */
                 shadow="sm"
                 px="3"
                 py="2"
@@ -601,7 +601,7 @@ export default function CjenikTab({
                             borderWidth="1px"
                             borderColor="border.subtle"
                             borderStyle="dashed"
-                            rounded="xl"
+                            rounded="l3" /* was xl */
                             bg="bg.panel"
                         >
                             <EmptyState
@@ -635,7 +635,7 @@ export default function CjenikTab({
                             ref={listRef}
                             borderWidth="1px"
                             borderColor="border.subtle"
-                            rounded="xl"
+                            rounded="l3" /* was xl */
                             bg="bg.panel"
                             overflow="hidden"
                         >
@@ -650,7 +650,7 @@ export default function CjenikTab({
                                 bg="bg.subtle"
                                 borderBottomWidth="1px"
                                 borderColor="border.subtle"
-                                fontSize="2xs"
+                                fontSize="11px" /* was 2xs */
                                 fontWeight="semibold"
                                 letterSpacing="wider"
                                 textTransform="uppercase"
@@ -775,7 +775,7 @@ export default function CjenikTab({
                 <Box
                     borderWidth="1px"
                     borderColor="border.subtle"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     bg="bg.subtle"
                     p="3"
                 >
@@ -789,7 +789,7 @@ export default function CjenikTab({
                         {presetGroups.map((g) => (
                             <Box key={g.categoryKey}>
                                 <Text
-                                    fontSize="2xs"
+                                    fontSize="11px" /* was 2xs */
                                     color="fg.muted"
                                     fontWeight="semibold"
                                     letterSpacing="wider"

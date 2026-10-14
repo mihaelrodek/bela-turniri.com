@@ -61,7 +61,7 @@ export default function AdminPlayersListTab() {
     }, [users, search])
 
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
             <Card.Body p={{ base: "4", md: "6" }}>
                 <Stack gap="3">
                     <Box>
@@ -119,7 +119,7 @@ export default function AdminPlayersListTab() {
                                         py="2"
                                         borderWidth="1px"
                                         borderColor="border.subtle"
-                                        rounded="md"
+                                        rounded="l2" /* was md */
                                         justify="space-between"
                                         gap="3"
                                         _hover={{ bg: "bg.muted" }}

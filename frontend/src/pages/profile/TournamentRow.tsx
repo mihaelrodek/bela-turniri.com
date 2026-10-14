@@ -73,7 +73,7 @@ export const TournamentRow = React.memo(function TournamentRow({
         <Box
             borderWidth="1px"
             borderColor="border.emphasized"
-            rounded="md"
+            rounded="l2" /* was md */
             shadow="sm"
             overflow="hidden"
         >

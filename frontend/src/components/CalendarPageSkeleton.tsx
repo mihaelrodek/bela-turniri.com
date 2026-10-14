@@ -20,7 +20,7 @@ export function CalendarEventRowSkeleton() {
     return (
         <Box
             h={{ base: "88px", md: "96px" }}
-            rounded="xl"
+            rounded="l3" /* was xl */
             borderWidth="1px"
             borderColor="border.subtle"
             bg="bg.subtle"
@@ -39,11 +39,11 @@ export default function CalendarPageSkeleton() {
                 gap="3"
                 aria-hidden="true"
             >
-                <Skeleton gridArea="view" justifySelf="start" h="40px" w={{ base: "84px", md: "200px" }} rounded="lg" />
-                <Skeleton gridArea="nav" justifySelf="center" h="40px" w={{ base: "260px", md: "440px" }} rounded="lg" />
+                <Skeleton gridArea="view" justifySelf="start" h="40px" w={{ base: "84px", md: "200px" }} rounded="l2" /* was lg */ />
+                <Skeleton gridArea="nav" justifySelf="center" h="40px" w={{ base: "260px", md: "440px" }} rounded="l2" /* was lg */ />
                 <HStack gridArea="actions" justifySelf="end" gap="2">
-                    <Skeleton h="40px" w="110px" rounded="md" />
-                    <Skeleton h="40px" w="110px" rounded="md" />
+                    <Skeleton h="40px" w="110px" rounded="l2" /* was md */ />
+                    <Skeleton h="40px" w="110px" rounded="l2" /* was md */ />
                 </HStack>
             </Box>
             <VStack align="stretch" gap="4" aria-hidden="true">

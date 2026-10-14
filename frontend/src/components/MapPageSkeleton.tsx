@@ -17,7 +17,7 @@ export default function MapPageSkeleton() {
                 borderWidth="1px"
                 borderColor="border.subtle"
                 bg="bg.panel"
-                rounded="xl"
+                rounded="l3" /* was xl */
                 p="3"
                 shadow="xs"
                 aria-hidden="true"
@@ -28,11 +28,11 @@ export default function MapPageSkeleton() {
                         {[0, 1, 2].map((i) => (
                             <HStack key={i} gap="1.5">
                                 <SkeletonCircle size="10px" />
-                                <Skeleton h="12px" w="64px" rounded="sm" />
+                                <Skeleton h="12px" w="64px" rounded="l1" /* was sm */ />
                             </HStack>
                         ))}
                     </HStack>
-                    <Skeleton h="32px" w={{ base: "32px", lg: "120px" }} rounded="md" flexShrink="0" />
+                    <Skeleton h="32px" w={{ base: "32px", lg: "120px" }} rounded="l2" /* was md */ flexShrink="0" />
                 </Flex>
             </Box>
             <Grid
@@ -41,14 +41,14 @@ export default function MapPageSkeleton() {
                 aria-hidden="true"
             >
                 <VStack display={{ base: "none", lg: "flex" }} align="stretch" gap="2">
-                    <Skeleton h="20px" w="50%" rounded="md" />
+                    <Skeleton h="20px" w="50%" rounded="l2" /* was md */ />
                     {[0, 1, 2, 3].map((i) => (
-                        <Skeleton key={i} h="84px" rounded="xl" />
+                        <Skeleton key={i} h="84px" rounded="l3" /* was xl */ />
                     ))}
                 </VStack>
                 <Skeleton
                     mt={{ base: "0", lg: "7" }}
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     h={{ base: MAP_MOBILE_H, lg: MAP_DESKTOP_H }}
                     minH={{ base: MAP_MOBILE_MIN_H, lg: MAP_DESKTOP_MIN_H }}
                     css={MAP_SHORT_LANDSCAPE_CSS}

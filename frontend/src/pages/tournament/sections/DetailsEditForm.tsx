@@ -27,6 +27,7 @@ import PerPairHint from "../../../components/PerPairHint"
 import SectionCard from "../../../components/SectionCard"
 import SuffixInput from "../../../components/SuffixInput"
 import { useTranslation } from "../../../i18n"
+import { SITE_DESIGN } from "../../../designFlagsSite"
 import { sanitizeInt, sanitizeMoney } from "../../../utils/format"
 import { PHONE_COUNTRIES, sanitizePhone } from "../../../utils/phone"
 import { POSTER_ACCEPT, POSTER_MAX_MB } from "../../../hooks/useTournamentEditForm"
@@ -346,7 +347,7 @@ export default function DetailsEditForm({
                                         <Box
                                             position="relative"
                                             borderWidth="1px"
-                                            rounded="md"
+                                            rounded="l2" /* was md */
                                             overflow="hidden"
                                             w="88px"
                                             h="88px"
@@ -384,7 +385,7 @@ export default function DetailsEditForm({
                                             borderWidth="1px"
                                             borderStyle="dashed"
                                             borderColor="border.subtle"
-                                            rounded="md"
+                                            rounded="l2" /* was md */
                                             display="flex"
                                             alignItems="center"
                                             justifyContent="center"
@@ -461,7 +462,7 @@ export default function DetailsEditForm({
                 </Suspense>
             </SectionCard>
 
-            <SectionCard icon={<FiDollarSign />} title={tr("tournament.edit.sectionFees")}>
+            <SectionCard icon={SITE_DESIGN.typeScale ? undefined : <FiDollarSign />} /* was icon={<FiDollarSign />} — no dollar sign next to euros */ title={tr("tournament.edit.sectionFees")}>
                 <VStack align="stretch" gap="4">
                 {/* Single row matches CreateTournamentPage: Kotizacija +
                     Repasaž + Drugi repasaž (opc.) + Repasaž moguć do, all
@@ -606,7 +607,7 @@ export default function DetailsEditForm({
                 layerStyle="glass.panel"
                 borderWidth="1px"
                 borderColor="border.glass"
-                rounded="xl"
+                rounded="l3" /* was xl */
                 shadow="raised"
                 px={{ base: "3", md: "4" }}
                 py="2.5"

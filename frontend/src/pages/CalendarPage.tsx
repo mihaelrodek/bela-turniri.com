@@ -287,7 +287,7 @@ export default function CalendarPage() {
             )}
 
             {error && (
-                <Box borderWidth="1px" borderColor="red.muted" bg="red.subtle" rounded="md" p="3">
+                <Box borderWidth="1px" borderColor="red.muted" bg="red.subtle" rounded="l2" /* was md */ p="3">
                     <Text color="red.fg" fontSize="sm">{error}</Text>
                 </Box>
             )}
@@ -301,7 +301,7 @@ export default function CalendarPage() {
                             <CalendarEventRowSkeleton />
                         </VStack>
                     ) : monthItems.length === 0 ? (
-                        <Box borderWidth="1px" borderStyle="dashed" borderColor="border.emphasized" rounded="xl">
+                        <Box borderWidth="1px" borderStyle="dashed" borderColor="border.emphasized" rounded="l3" /* was xl */>
                             <EmptyState
                                 icon={FiCalendar}
                                 title={tournaments.length === 0
@@ -408,7 +408,7 @@ function MonthNavigation({
             p="0.5"
             minW="0"
             bg="bg.subtle"
-            rounded="lg"
+            rounded="l2" /* was lg */
             borderWidth="1px"
             borderColor="border.subtle"
             role="group"
@@ -441,7 +441,7 @@ function MonthNavigation({
                 alignItems="center"
                 justifyContent="center"
                 bg="bg.panel"
-                rounded="md"
+                rounded="l2" /* was md */
                 boxShadow="xs"
             >
                 {monthLabel}
@@ -485,7 +485,7 @@ function ViewToggle({ value, onChange }: { value: View; onChange: (v: View) => v
             gap="1"
             p="0.5"
             bg="bg.subtle"
-            rounded="lg"
+            rounded="l2" /* was lg */
             borderWidth="1px"
             borderColor="border.subtle"
             role="group"

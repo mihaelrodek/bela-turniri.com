@@ -118,7 +118,7 @@ export default function CalendarEventRow({
         <HStack
             align="stretch"
             gap="0"
-            rounded="xl"
+            rounded="l3" /* was xl */
             borderWidth="1px"
             borderColor={highlight ? "brand.emphasized" : "border.subtle"}
             bg="bg.panel"

@@ -382,7 +382,7 @@ export default function RacuniSection({
                     bg="bg.panel"
                     borderWidth="1px"
                     borderColor="border.subtle"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     shadow="card"
                     p={{ base: "4", md: "5" }}
                 >
@@ -480,7 +480,7 @@ export default function RacuniSection({
                                         gap="2"
                                         borderWidth="1px"
                                         borderColor="border.subtle"
-                                        rounded="lg"
+                                        rounded="l2" /* was lg */
                                         px="3"
                                         py="2"
                                     >
@@ -554,7 +554,7 @@ export default function RacuniSection({
                     borderWidth="1px"
                     borderColor="border.subtle"
                     borderStyle="dashed"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                 >
                     <EmptyState
                         compact
@@ -582,7 +582,7 @@ export default function RacuniSection({
                                         {roundCollapsed ? <FiChevronRight size={14} /> : <FiChevronDown size={14} />}
                                     </Box>
                                     <Text
-                                        fontSize="2xs"
+                                        fontSize="11px" /* was 2xs */
                                         fontWeight="semibold"
                                         fontFamily="mono"
                                         fontVariantNumeric="tabular-nums"
@@ -616,7 +616,7 @@ export default function RacuniSection({
                                                         borderColor="border.subtle"
                                                         borderLeftWidth="3px"
                                                         borderLeftColor="green.solid"
-                                                        rounded="md"
+                                                        rounded="l2" /* was md */
                                                         bg="bg.panel"
                                                         opacity={0.65}
                                                         px="2.5"
@@ -657,7 +657,7 @@ export default function RacuniSection({
                                                     borderColor={b.paid ? "border.subtle" : "border.emphasized"}
                                                     borderLeftWidth="3px"
                                                     borderLeftColor={b.paid ? "green.solid" : "yellow.solid"}
-                                                    rounded="md"
+                                                    rounded="l2" /* was md */
                                                     bg="bg.panel"
                                                     px="3"
                                                     py="2.5"

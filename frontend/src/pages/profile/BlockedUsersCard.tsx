@@ -60,13 +60,13 @@ export function BlockedUsersCard() {
     }
 
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
             <Card.Body p={{ base: "3", md: "5" }}>
                 <Stack gap="3">
                     <HStack gap="2.5" align="center">
                         <Box color="fg.muted" flexShrink={0}><FiSlash size={16} /></Box>
                         <Box minW="0">
-                            <Heading size="sm">{t("profile.blocks.heading")}</Heading>
+                            <Heading textStyle="heading" /* was size="sm" */>{t("profile.blocks.heading")}</Heading>
                             <Text fontSize="xs" color="fg.muted">
                                 {t("profile.blocks.description")}
                             </Text>
@@ -88,7 +88,7 @@ export function BlockedUsersCard() {
                                     py="2"
                                     borderWidth="1px"
                                     borderColor="border.subtle"
-                                    rounded="md"
+                                    rounded="l2" /* was md */
                                     justify="space-between"
                                     gap="3"
                                 >

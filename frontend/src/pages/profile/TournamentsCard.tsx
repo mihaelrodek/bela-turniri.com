@@ -32,11 +32,11 @@ export function TournamentsCard({
     const { t } = useTranslation()
     const plural = usePlural()
     return (
-                <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+                <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                     <Card.Body p={{ base: "4", md: "5" }}>
                         <VStack align="stretch" gap="3">
                             <HStack justify="space-between" wrap="wrap" gap="2">
-                                <Heading size="md">
+                                <Heading textStyle="heading" fontSize="lg" /* was size="md" */>
                                     {t("profile.tournaments.heading")}
                                     {activePair ? <chakra.span color="fg.muted"> — {activePair}</chakra.span> : null}
                                 </Heading>
@@ -53,7 +53,7 @@ export function TournamentsCard({
                                     borderWidth="1px"
                                     borderColor="border.emphasized"
                                     borderStyle="dashed"
-                                    rounded="md"
+                                    rounded="l2" /* was md */
                                     py="6"
                                     px="4"
                                     textAlign="center"
@@ -118,7 +118,7 @@ export function TournamentsCard({
                                             borderWidth="1px"
                                             borderColor="border.emphasized"
                                             borderStyle="dashed"
-                                            rounded="md"
+                                            rounded="l2" /* was md */
                                             py="6"
                                             px="4"
                                             textAlign="center"

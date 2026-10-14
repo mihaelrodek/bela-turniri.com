@@ -38,6 +38,7 @@ import { useDocumentHead } from "../hooks/useDocumentHead"
 import { MAP_TARGET_PARAM } from "../utils/mapLink"
 import { MapBaseLayer } from "../components/MapBaseLayer"
 import { useTranslation, usePlural } from "../i18n"
+import { SITE_DESIGN } from "../designFlagsSite"
 
 /** Stable empty default for the query's `data` — a fresh `[]` literal each
  *  render would bust every useMemo downstream. */
@@ -322,7 +323,7 @@ function LegendDot({ color, label }: { color: string; label: string }) {
     return (
         <HStack gap="1">
             <Box w="7px" h="7px" rounded="full" bg={color} flexShrink="0" />
-            <Text fontSize="10px" fontWeight="semibold" color="fg.muted">{label}</Text>
+            <Text fontSize="11px" /* was 10px */ fontWeight="semibold" color="fg.muted">{label}</Text>
         </HStack>
     )
 }
@@ -352,7 +353,7 @@ function TournamentListItem({
             gap="3"
             px="3"
             py="2.5"
-            rounded="lg"
+            rounded="l2" /* was lg */
             borderWidth="1px"
             borderColor={active ? "colorPalette.emphasized" : "border.subtle"}
             bg={active ? "colorPalette.subtle" : "bg.panel"}
@@ -437,7 +438,7 @@ function TournamentMapList({
                         borderWidth="1px"
                         borderStyle="dashed"
                         borderColor="border.subtle"
-                        rounded="lg"
+                        rounded="l2" /* was lg */
                         p="5"
                         textAlign="center"
                     >
@@ -658,7 +659,7 @@ export default function MapPage() {
                 legend re-appears as an overlay pill on the map itself, see
                 below) rather than wrapping onto extra rows and pushing the
                 map further down the first screen. */}
-            <Box borderWidth="1px" borderColor="border.subtle" bg="bg.panel" rounded="xl" p="3" shadow="xs">
+            <Box borderWidth="1px" borderColor="border.subtle" bg="bg.panel" rounded="l3" /* was xl */ p="3" shadow="xs">
                 <Flex align="center" gap={{ base: "2", md: "4" }} wrap="nowrap">
                     <HStack gap="2" flex="1" minW="0">
                         <Text
@@ -844,7 +845,7 @@ export default function MapPage() {
                     borderWidth="1px"
                     borderColor="orange.muted"
                     bg="orange.subtle"
-                    rounded="md"
+                    rounded="l2" /* was md */
                     px="3"
                     py="2"
                 >
@@ -858,7 +859,7 @@ export default function MapPage() {
                     borderWidth="1px"
                     borderColor="orange.muted"
                     bg="orange.subtle"
-                    rounded="md"
+                    rounded="l2" /* was md */
                     px="3"
                     py="2"
                 >
@@ -871,7 +872,7 @@ export default function MapPage() {
                     borderWidth="1px"
                     borderColor="red.muted"
                     bg="red.subtle"
-                    rounded="md"
+                    rounded="l2" /* was md */
                     px="3"
                     py="2"
                 >
@@ -919,7 +920,7 @@ export default function MapPage() {
                     mt={{ base: "0", lg: "7" }}
                     borderWidth="1px"
                     borderColor="border.emphasized"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     overflow="hidden"
                     shadow="sm"
                     h={{ base: MAP_MOBILE_H, lg: MAP_DESKTOP_H }}
@@ -1024,7 +1025,8 @@ export default function MapPage() {
                                                 if (!entry && !rep) return null
                                                 return (
                                                     <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
-                                                        <FiDollarSign size={12} />
+                                                        {/* 2026-10-14, art-director pass: no dollar sign next to euros (was <FiDollarSign size={12} />). */}
+                                                        {!SITE_DESIGN.typeScale && <FiDollarSign size={12} />}
                                                         <span>
                                                             {entry && <>{tt("pages.map.popup.entryPriceLabel")} <strong style={{ fontFamily: "var(--chakra-fonts-mono)", fontVariantNumeric: "tabular-nums" }}>{entry}</strong></>}
                                                             {entry && rep && " • "}
@@ -1112,7 +1114,7 @@ export default function MapPage() {
                         gap="2"
                         px="2"
                         py="1"
-                        rounded="md"
+                        rounded="l2" /* was md */
                         bg="bg.panel"
                         borderWidth="1px"
                         borderColor="border.subtle"

@@ -128,11 +128,11 @@ function KindChip({ kind }: { kind: AdminGamePlayerDto["kind"] }) {
         <Text
             as="span"
             flexShrink={0}
-            fontSize="2xs"
+            fontSize="11px" /* was 2xs */
             fontWeight="bold"
             textTransform="uppercase"
             letterSpacing="0.04em"
-            rounded="sm"
+            rounded="l1" /* was sm */
             px="1.5"
             py="0.5"
             bg={guest ? "bg.muted" : "brand.subtle"}
@@ -215,7 +215,7 @@ function PlayersTable({ rows, view, onSort }: { rows: AdminGamePlayerDto[]; view
     const { t } = useTranslation()
     const num = { textAlign: "end" as const, fontFamily: "mono", fontVariantNumeric: "tabular-nums", px: "2" }
     return (
-        <Table.ScrollArea borderWidth="1px" borderColor="border.subtle" rounded="md">
+        <Table.ScrollArea borderWidth="1px" borderColor="border.subtle" rounded="l2" /* was md */>
             <Table.Root size="sm" interactive>
                 <Table.Header>
                     <Table.Row bg="bg.subtle">
@@ -261,7 +261,7 @@ function PlayersTable({ rows, view, onSort }: { rows: AdminGamePlayerDto[]; view
 function Metric({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <Box minW="0">
-            <Text fontSize="2xs" color="fg.muted" textTransform="uppercase" letterSpacing="0.04em" truncate>{label}</Text>
+            <Text fontSize="11px" /* was 2xs */ color="fg.muted" textTransform="uppercase" letterSpacing="0.04em" truncate>{label}</Text>
             <Text fontSize="sm" fontFamily="mono" fontVariantNumeric="tabular-nums">{children}</Text>
         </Box>
     )
@@ -271,7 +271,7 @@ function Metric({ label, children }: { label: string; children: React.ReactNode 
 function PlayerCard({ player: p }: { player: AdminGamePlayerDto }) {
     const { t } = useTranslation()
     return (
-        <VStack align="stretch" gap="1.5" bg="bg.subtle" rounded="md" px="3" py="2" minW="0">
+        <VStack align="stretch" gap="1.5" bg="bg.subtle" rounded="l2" /* was md */ px="3" py="2" minW="0">
             <HStack justify="space-between" gap="3" minW="0">
                 <PlayerName player={p} />
                 <Text flexShrink={0} fontWeight="bold" fontFamily="mono" fontVariantNumeric="tabular-nums">{p.games}</Text>

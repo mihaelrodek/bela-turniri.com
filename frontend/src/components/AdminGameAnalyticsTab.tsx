@@ -11,7 +11,7 @@ const oneDecimal = (value: number) => value.toFixed(1)
 
 function Stat({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
     return (
-        <Box bg="bg.subtle" rounded="lg" px="3" py="2.5" minW="0">
+        <Box bg="bg.subtle" rounded="l2" /* was lg */ px="3" py="2.5" minW="0">
             <Text fontSize="xs" color="fg.muted" fontWeight="semibold">{label}</Text>
             <Text fontSize={{ base: "xl", md: "2xl" }} fontWeight="bold" lineHeight="short" fontFamily="mono" fontVariantNumeric="tabular-nums">{value}</Text>
             {hint && <Text fontSize="xs" color="fg.muted">{hint}</Text>}
@@ -25,7 +25,7 @@ function Rows({ children }: { children: React.ReactNode }) {
 
 function Row({ title, detail }: { title: string; detail: string }) {
     return (
-        <HStack justify="space-between" gap="3" bg="bg.subtle" rounded="md" px="3" py="2">
+        <HStack justify="space-between" gap="3" bg="bg.subtle" rounded="l2" /* was md */ px="3" py="2">
             <Text fontWeight="semibold" flexShrink={0}>{title}</Text>
             <Text fontSize="sm" color="fg.muted" textAlign="right">{detail}</Text>
         </HStack>
@@ -44,7 +44,7 @@ function PlayersTeaser({ onOpenPlayers }: { onOpenPlayers?: () => void }) {
     const query = useQuery({ queryKey: qk.adminGamePlayers, queryFn: () => adminGetGamePlayers() })
     const total = query.data ? query.data.totalPlayers + query.data.totalGuests : null
     return (
-        <Box borderWidth="1px" borderColor="border.muted" rounded="lg" p="3">
+        <Box borderWidth="1px" borderColor="border.muted" rounded="l2" /* was lg */ p="3">
             <Stack direction={{ base: "column", sm: "row" }} justify="space-between" align={{ base: "stretch", sm: "center" }} gap="2">
                 <Box minW="0">
                     <HStack gap="2">
@@ -115,13 +115,13 @@ export default function AdminGameAnalyticsTab({ onOpenPlayers }: { onOpenPlayers
                 <PlayersTeaser onOpenPlayers={onOpenPlayers} />
 
                 <Grid templateColumns={{ base: "1fr", md: "repeat(2, minmax(0, 1fr))" }} gap="3">
-                    <Box borderWidth="1px" borderColor="border.muted" rounded="lg" p="3">
+                    <Box borderWidth="1px" borderColor="border.muted" rounded="l2" /* was lg */ p="3">
                         <HStack mb="2"><FiActivity /><Text fontWeight="bold" fontFamily="heading" letterSpacing="-0.015em">{t("admin.analytics.tableMix")}</Text></HStack>
                         <Text fontSize="sm">{t("admin.analytics.humans")}: {data.details.humanOnlyGames}</Text>
                         <Text fontSize="sm">{t("admin.analytics.mixed")}: {data.details.mixedGames}</Text>
                         <Text fontSize="sm">{t("admin.analytics.bots")}: {data.details.botOnlyGames}</Text>
                     </Box>
-                    <Box borderWidth="1px" borderColor="border.muted" rounded="lg" p="3">
+                    <Box borderWidth="1px" borderColor="border.muted" rounded="l2" /* was lg */ p="3">
                         <Text fontWeight="bold" mb="2" fontFamily="heading" letterSpacing="-0.015em">{t("admin.analytics.visibility")}</Text>
                         <Text fontSize="sm">{t("admin.analytics.public")}: {data.details.publicGames}</Text>
                         <Text fontSize="sm">{t("admin.analytics.private")}: {data.details.privateGames}</Text>

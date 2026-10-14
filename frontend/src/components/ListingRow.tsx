@@ -37,7 +37,7 @@ function RulesChipLine({ rules }: { rules: RulesLine }) {
     if (rules.targetScore == null && rest.length === 0) return null
 
     return (
-        <HStack gap="1" fontSize="2xs" fontWeight="medium" color="fg.soft" minW="0">
+        <HStack gap="1" fontSize="11px" /* was 2xs */ fontWeight="medium" color="fg.soft" minW="0">
             {rules.targetScore != null && (
                 <>
                     <Box flexShrink="0" display="inline-flex" color="fg.soft">
@@ -116,7 +116,7 @@ export default function ListingRow({
                 gap="3"
                 px="3"
                 py="2.5"
-                rounded="xl"
+                rounded="l3" /* was xl */
                 borderWidth="1px"
                 borderColor="border.subtle"
                 bg="bg.panel"
@@ -235,7 +235,7 @@ export default function ListingRow({
                                 >
                                     {price}
                                 </Text>
-                                <Text fontSize="2xs" color="fg.muted" fontWeight="medium">
+                                <Text fontSize="11px" /* was 2xs */ color="fg.muted" fontWeight="medium">
                                     {t("pages.tournaments.card.entryFeeLabel")}
                                 </Text>
                             </HStack>
@@ -253,7 +253,7 @@ export default function ListingRow({
                                     >
                                         + {repassage}
                                     </Text>
-                                    <Text fontSize="2xs" color="fg.muted" fontWeight="medium">
+                                    <Text fontSize="11px" /* was 2xs */ color="fg.muted" fontWeight="medium">
                                         {t("pages.tournaments.card.repassageLabel")}
                                     </Text>
                                 </HStack>
@@ -279,7 +279,7 @@ export function ListingRowSkeleton() {
     return (
         <Box
             h={{ base: "72px", md: "76px" }}
-            rounded="xl"
+            rounded="l3" /* was xl */
             borderWidth="1px"
             borderColor="border.subtle"
             bg="bg.subtle"

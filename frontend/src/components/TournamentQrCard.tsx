@@ -56,7 +56,7 @@ export default function TournamentQrCard({
                     bg="cardface"
                     borderWidth="1px"
                     borderColor="border.subtle"
-                    rounded="lg"
+                    rounded="l2" /* was lg */
                     p="2.5"
                     w="full"
                     maxW="220px"

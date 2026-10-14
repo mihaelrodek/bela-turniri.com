@@ -180,7 +180,7 @@ export function ProfileIdentityBlock({
                         <ProfileAvatar profile={profile} size="44px" fontSize="sm" />
                     </Box>
                     <Box flex="1" minW="0">
-                        <Heading size="sm" lineHeight="short" lineClamp={2}>
+                        <Heading textStyle="title" fontSize="xl" lineHeight="1.2" textWrap="balance" /* was size="sm" lineHeight="short" — 2026-10-14, art-director pass (T2) */ lineClamp={2}>
                             {profile.displayName ?? t("profile.unnamedPlayer")}
                         </Heading>
                     </Box>
@@ -228,14 +228,14 @@ export function PublicIdentityCard({
 }) {
     const { t } = useTranslation()
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
             <Card.Body p="5">
                 <VStack align="stretch" gap="3">
                     <HStack gap="3" align="center" minW="0">
                         <Box flexShrink={0}>
                             <ProfileAvatar profile={profile} size="48px" fontSize="md" />
                         </Box>
-                        <Heading size="md" lineHeight="short" lineClamp={2} flex="1" minW="0">
+                        <Heading textStyle="title" fontSize={{ base: "xl", md: "2xl" }} lineHeight="1.2" textWrap="balance" /* was size="md" lineHeight="short" — 2026-10-14, art-director pass (T2) */ lineClamp={2} flex="1" minW="0">
                             {profile.displayName ?? t("profile.unnamedPlayer")}
                         </Heading>
                         {actions != null && <Box flexShrink={0}>{actions}</Box>}

@@ -31,12 +31,12 @@ export function GameStatsCard() {
 
     if (isLoading) {
         return (
-            <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+            <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                 <Card.Body p={{ base: "4", md: "5" }}>
                     <VStack align="stretch" gap="3">
-                        <Skeleton h="24px" w="200px" rounded="md" />
-                        <Skeleton h="60px" rounded="md" />
-                        <Skeleton h="40px" rounded="md" />
+                        <Skeleton h="24px" w="200px" rounded="l2" /* was md */ />
+                        <Skeleton h="60px" rounded="l2" /* was md */ />
+                        <Skeleton h="40px" rounded="l2" /* was md */ />
                     </VStack>
                 </Card.Body>
             </Card.Root>
@@ -45,10 +45,10 @@ export function GameStatsCard() {
 
     if (error || !stats) {
         return (
-            <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+            <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                 <Card.Body p={{ base: "4", md: "5" }}>
                     <VStack align="stretch" gap="3">
-                        <Heading size="md">{t("profile.gameStats.title")}</Heading>
+                        <Heading textStyle="heading" fontSize="lg" /* was size="md" */>{t("profile.gameStats.title")}</Heading>
                         <HStack gap="3" align="center" color="fg.muted" fontSize="sm">
                             <FiAlertCircle size={16} />
                             <Text>{t("profile.gameStats.loadFailed")}</Text>
@@ -62,15 +62,15 @@ export function GameStatsCard() {
     // Empty state: no games played yet
     if (stats.global.games === 0) {
         return (
-            <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+            <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                 <Card.Body p={{ base: "4", md: "5" }}>
                     <VStack align="stretch" gap="3">
-                        <Heading size="md">{t("profile.gameStats.title")}</Heading>
+                        <Heading textStyle="heading" fontSize="lg" /* was size="md" */>{t("profile.gameStats.title")}</Heading>
                         <Box
                             borderWidth="1px"
                             borderColor="border.emphasized"
                             borderStyle="dashed"
-                            rounded="md"
+                            rounded="l2" /* was md */
                             py="6"
                             px="4"
                             textAlign="center"
@@ -86,10 +86,10 @@ export function GameStatsCard() {
     }
 
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
             <Card.Body p={{ base: "4", md: "5" }}>
                 <VStack align="stretch" gap="4">
-                    <Heading size="md">{t("profile.gameStats.title")}</Heading>
+                    <Heading textStyle="heading" fontSize="lg" /* was size="md" */>{t("profile.gameStats.title")}</Heading>
 
                     {/* Global stats row */}
                     <GlobalStatsRow stats={stats.global} plural={plural} t={t} />
@@ -225,7 +225,7 @@ function CategoryRow({
         <HStack
             gap="2"
             p="2"
-            rounded="md"
+            rounded="l2" /* was md */
             bg="bg.subtle"
             fontSize="sm"
             flexWrap="wrap"

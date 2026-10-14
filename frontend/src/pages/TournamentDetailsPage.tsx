@@ -609,8 +609,8 @@ export default function TournamentDetailsPage() {
                             <Suspense
                                 fallback={
                                     <VStack align="stretch" gap="4" aria-busy="true">
-                                        <Skeleton height="320px" rounded="xl" />
-                                        <Skeleton height="180px" rounded="xl" />
+                                        <Skeleton height="320px" rounded="l3" /* was xl */ />
+                                        <Skeleton height="180px" rounded="l3" /* was xl */ />
                                     </VStack>
                                 }
                             >

@@ -246,7 +246,7 @@ export default function BracketSection(props: BracketSectionProps) {
         return (
             <VStack align="stretch" gap="4">
                 {canEditTournament && !tournamentFinished && (
-                    <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+                    <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                         <Card.Body py="3" px={{ base: "3", md: "4" }}>
                             <HStack
                                 gap="2"
@@ -277,7 +277,7 @@ export default function BracketSection(props: BracketSectionProps) {
                     borderWidth="1px"
                     borderColor="border.emphasized"
                     borderStyle="dashed"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     py="12"
                     px="6"
                 >
@@ -522,7 +522,7 @@ export default function BracketSection(props: BracketSectionProps) {
                 {/* ===== Toolbar ===== */}
                 {showToolbar && (
                     ownerToolbar ? (
-                        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+                        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                             <Card.Body py="3" px={{ base: "3", md: "4" }}>
                                 {toolbarInner}
                             </Card.Body>
@@ -547,13 +547,13 @@ export default function BracketSection(props: BracketSectionProps) {
                     <Box
                         borderWidth="1px"
                         borderColor="yellow.solid"
-                        rounded="xl"
+                        rounded="l3" /* was xl */
                         bg="yellow.subtle"
                         p={{ base: "3", md: "4" }}
                     >
                         <HStack mb="2" gap="2" align="baseline">
                             <Text
-                                fontSize="2xs"
+                                fontSize="11px" /* was 2xs */
                                 color="fg.muted"
                                 fontWeight="semibold"
                                 letterSpacing="wider"
@@ -575,7 +575,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                     wrap="wrap"
                                     borderWidth="1px"
                                     borderColor="yellow.muted"
-                                    rounded="md"
+                                    rounded="l2" /* was md */
                                     bg="bg.panel"
                                     px="3"
                                     py="2"
@@ -625,7 +625,7 @@ export default function BracketSection(props: BracketSectionProps) {
                         borderWidth="1px"
                         borderColor="border.emphasized"
                         borderStyle="dashed"
-                        rounded="xl"
+                        rounded="l3" /* was xl */
                         py="12"
                         px="6"
                     >
@@ -662,7 +662,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                     // concrete element to point at.
                                     data-tour={rIdx === 0 ? "detail-first-round" : undefined}
                                     variant="outline"
-                                    rounded="xl"
+                                    rounded="l3" /* was xl */
                                     borderColor={isActive ? "blue.muted" : "border.emphasized"}
                                     borderLeftWidth={isActive ? "4px" : "1px"}
                                     borderLeftColor={isActive ? "blue.solid" : "border.emphasized"}
@@ -689,7 +689,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                                 >
                                                     {collapsed ? <FiChevronRight size={18} /> : <FiChevronDown size={18} />}
                                                 </IconButton>
-                                                <Heading size="sm">{tr("tournament.round.heading", { n: r.number })}</Heading>
+                                                <Heading textStyle="heading" fontSize="lg" /* was size="sm" — 2026-10-14, art-director pass */>{tr("tournament.round.heading", { n: r.number })}</Heading>
                                                 <Badge
                                                     variant="subtle"
                                                     colorPalette={completed ? "green" : "yellow"}
@@ -777,7 +777,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                     {!collapsed && (
                                         <Card.Body pt="0" pb="3" px={{ base: "3", md: "4" }}>
                                             {r.matches.length === 0 ? (
-                                                <Box borderWidth="1px" rounded="md" p="4">
+                                                <Box borderWidth="1px" rounded="l2" /* was md */ p="4">
                                                     <Text color="fg.muted" fontSize="sm">
                                                         {tr("tournament.round.noMatches")}
                                                     </Text>
@@ -827,7 +827,7 @@ export default function BracketSection(props: BracketSectionProps) {
                     display={{ base: "flex", lg: "none" }}
                     mt="6"
                     variant="outline"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     borderColor="yellow.muted"
                     bg="yellow.subtle"
                     overflow="hidden"
@@ -999,7 +999,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                 <Box
                                     borderWidth="1px"
                                     borderColor="border.emphasized"
-                                    rounded="xl"
+                                    rounded="l3" /* was xl */
                                     p="6"
                                 >
                                     <Text color="fg.muted">

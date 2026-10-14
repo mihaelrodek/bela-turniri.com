@@ -167,7 +167,7 @@ export function MyDataCard({
     }
 
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
             <Card.Body p={{ base: "3", md: "5" }}>
                 <VStack align="stretch" gap={{ base: "3", md: "4" }}>
                     <HStack justify="space-between" align="center" gap="2">
@@ -202,7 +202,7 @@ export function MyDataCard({
                                 />
                             </Box>
                             <Box minW="0">
-                                <Heading size="sm">{t("profile.details.title")}</Heading>
+                                <Heading textStyle="heading" /* was size="sm" */>{t("profile.details.title")}</Heading>
                                 <Text fontSize="xs" color="fg.muted" display={{ base: "none", sm: "block" }} lineClamp={1}>
                                     {t("profile.details.description")}
                                 </Text>

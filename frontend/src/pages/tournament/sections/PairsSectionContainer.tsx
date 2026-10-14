@@ -215,7 +215,7 @@ export default function PairsSectionContainer({
     return (
         <>
             {canEditTournament && (
-                <HStack mb="4" p="3" rounded="xl" bg="bg.panel" borderWidth="1px" borderColor="border.subtle" justify="space-between" flexWrap="wrap" gap="3">
+                <HStack mb="4" p="3" rounded="l3" /* was xl */ bg="bg.panel" borderWidth="1px" borderColor="border.subtle" justify="space-between" flexWrap="wrap" gap="3">
                     <HStack gap="2" color="fg.muted">
                         {t.pairsPublic === false ? <FiEyeOff /> : <FiEye />}
                         <Text fontSize="sm">{tr(t.pairsPublic === false ? "tournament.pairs.visibilityHidden" : "tournament.pairs.visibilityPublic")}</Text>
@@ -226,7 +226,7 @@ export default function PairsSectionContainer({
                 </HStack>
             )}
             {pairsHidden ? (
-                <Box bg="bg.panel" borderWidth="1px" borderColor="border.subtle" rounded="xl">
+                <Box bg="bg.panel" borderWidth="1px" borderColor="border.subtle" rounded="l3" /* was xl */>
                     <EmptyState
                         icon={FiEyeOff}
                         title={tr("tournament.pairs.hiddenTitle")}
@@ -313,7 +313,7 @@ export default function PairsSectionContainer({
                 <Dialog.Positioner>
                     <Dialog.Content maxW="md">
                         <Dialog.Header py="3" px="4" borderBottomWidth="1px" borderColor="border.emphasized">
-                            <Heading size="sm">{tr("tournament.pairs.registerPair")}</Heading>
+                            <Heading textStyle="heading" /* was size="sm" */>{tr("tournament.pairs.registerPair")}</Heading>
                         </Dialog.Header>
                         <Dialog.Body py="4" px="4">
                             <VStack align="stretch" gap="3">
@@ -403,7 +403,7 @@ export default function PairsSectionContainer({
                                 </Text>
 
                                 {selfRegError && (
-                                    <Box borderWidth="1px" borderColor="red.muted" bg="red.subtle" rounded="md" p="2">
+                                    <Box borderWidth="1px" borderColor="red.muted" bg="red.subtle" rounded="l2" /* was md */ p="2">
                                         <Text fontSize="sm" color="red.fg">{selfRegError}</Text>
                                     </Box>
                                 )}
@@ -484,7 +484,7 @@ export default function PairsSectionContainer({
                                             borderWidth="1px"
                                             borderColor="border.subtle"
                                             bg="bg.subtle"
-                                            rounded="md"
+                                            rounded="l2" /* was md */
                                             p="2"
                                         >
                                             <Text fontSize="xs" wordBreak="break-all" fontFamily="mono">

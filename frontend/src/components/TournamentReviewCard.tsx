@@ -43,7 +43,7 @@ export default function TournamentReviewCard({
             bg="bg.panel"
             borderWidth="1px"
             borderColor="border.emphasized"
-            rounded="xl"
+            rounded="l3" /* was xl */
             shadow="sm"
             overflow="hidden"
         >
@@ -77,7 +77,7 @@ export default function TournamentReviewCard({
                             bg="bg.subtle"
                             borderWidth="1px"
                             borderColor="border.subtle"
-                            rounded="lg"
+                            rounded="l2" /* was lg */
                             overflow="hidden"
                             display="flex"
                             alignItems="center"

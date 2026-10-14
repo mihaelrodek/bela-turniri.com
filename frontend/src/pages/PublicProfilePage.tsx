@@ -295,7 +295,7 @@ export default function PublicProfilePage() {
     if (error || !profile) {
         return (
             <VStack align="stretch" gap="4" maxW="780px" mx="auto">
-                <Card.Root variant="outline" rounded="xl" borderColor="red.muted">
+                <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="red.muted">
                     <Card.Body p="5">
                         <HStack gap="3" align="center" color="red.fg">
                             <FiAlertCircle />
@@ -422,7 +422,7 @@ export default function PublicProfilePage() {
                     overflowY="auto"
                     overscrollBehavior="contain"
                 >
-                    <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+                    <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                         <Card.Body p="3">
                             {identity}
                             <Box borderTopWidth="1px" borderColor="border.subtle" my="3" />
@@ -713,7 +713,7 @@ function ProfileSectionNav({
                         // Pills when they wrap in a row, rows when they stack
                         // in the sidebar. Both values are steps on the theme's
                         // radii scale (src/system.ts).
-                        rounded={{ base: "full", lg: "md" }}
+                        rounded={{ base: "full", lg: "l2" }} /* was lg: "md" */
                         bg={isActive ? `${palette}.subtle` : s.admin ? "purple.subtle/40" : "transparent"}
                         color={isActive ? `${palette}.fg` : s.admin ? "purple.fg" : "fg.soft"}
                         _hover={isActive ? undefined : { bg: `${palette}.subtle`, color: `${palette}.fg` }}

@@ -62,12 +62,12 @@ export function DateTile({
             minW={{ base: "48px", md: "56px" }}
             px="1"
             py="2"
-            rounded="lg"
+            rounded="l2" /* was lg */
             bg={accent ? "brand.subtle" : "bg.subtle"}
             color={accent ? "brand.fg" : "fg.muted"}
             flexShrink="0"
         >
-            <Text fontSize="2xs" fontWeight="semibold" letterSpacing="0.08em" lineHeight="1.35">
+            <Text fontSize="11px" /* was 2xs */ fontWeight="semibold" letterSpacing="0.08em" lineHeight="1.35">
                 {weekday}
             </Text>
             <Text
@@ -81,7 +81,7 @@ export function DateTile({
                 {day}
             </Text>
             {month ? (
-                <Text fontSize="2xs" fontWeight="semibold" letterSpacing="0.08em" lineHeight="1.35">
+                <Text fontSize="11px" /* was 2xs */ fontWeight="semibold" letterSpacing="0.08em" lineHeight="1.35">
                     {month}
                 </Text>
             ) : null}

@@ -20,7 +20,7 @@ export function MatchRow({ m }: { m: PairMatchHistory["matches"][number] }) {
             borderWidth="1px"
             borderColor="border.emphasized"
             bg="bg"
-            rounded="sm"
+            rounded="l1" /* was sm */
             px="2.5"
             py="1.5"
             fontSize="sm"

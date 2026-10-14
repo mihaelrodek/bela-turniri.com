@@ -20,8 +20,8 @@ export default function RulesSection({ t, onEdit }: { t: TournamentDetails; onEd
         <Suspense
             fallback={
                 <VStack align="stretch" gap="4" aria-busy="true">
-                    <Skeleton height="64px" rounded="xl" />
-                    <Skeleton height="240px" rounded="xl" />
+                    <Skeleton height="64px" rounded="l3" /* was xl */ />
+                    <Skeleton height="240px" rounded="l3" /* was xl */ />
                 </VStack>
             }
         >
