@@ -25,6 +25,7 @@ import {
     FiChevronUp,
     FiFilter,
     FiGrid,
+    FiSquare,
     FiList,
     FiNavigation,
     FiPlus,
@@ -49,6 +50,8 @@ import { useHomeWallpaper } from "../components/wallpaper"
 import { SITE_DESIGN } from "../designFlagsSite"
 import ListingCard, { ListingCardSkeleton } from "../components/ListingCard"
 import ListingRow, { ListingRowSkeleton } from "../components/ListingRow"
+import ListingTile, { ListingTileSkeleton } from "../components/ListingTile"
+import { TILE_GRID_COLUMNS } from "../components/listingShared"
 import {
     NEARBY_DEFAULT_KM,
     preloadListingPosters,
@@ -226,14 +229,21 @@ const SEARCH_FINISHED_PAGE_SIZE = 20
  *  (not localStorage) is exactly that lifetime. */
 const VIEW_STORAGE_KEY = "bela:turniri-view"
 
-type ViewMode = "grid" | "list"
+type ViewMode = "grid" | "compact" | "list"
 
-function readStoredView(): ViewMode {
+/** More upcoming tournaments than this and the page opens in "Pločice"
+ *  (2026-12-01, owner): past nine, the big cards are mostly scrolling. */
+const COMPACT_DEFAULT_ABOVE = 9
+
+/** The view the visitor PICKED in this tab, or null when they have not —
+ *  then the page chooses by how many tournaments there are. */
+function readStoredView(): ViewMode | null {
     try {
-        return window.sessionStorage.getItem(VIEW_STORAGE_KEY) === "list" ? "list" : "grid"
+        const stored = window.sessionStorage.getItem(VIEW_STORAGE_KEY)
+        return stored === "grid" || stored === "compact" || stored === "list" ? stored : null
     } catch {
         /* private mode — fall back to the default */
-        return "grid"
+        return null
     }
 }
 
@@ -415,7 +425,7 @@ export default function TournamentsPage() {
 
     /* ── Toolbar state ──────────────────────────────────────────────────── */
     const [filtersOpen, setFiltersOpen] = useState(false) // collapsed by default
-    const [view, setView] = useState<ViewMode>(readStoredView)
+    const [pickedView, setView] = useState<ViewMode | null>(readStoredView)
     const [sortMode, setSortMode] = useState<SortMode>("date_asc")
     const [search, setSearch] = useState("")
 
@@ -517,13 +527,16 @@ export default function TournamentsPage() {
     const [targetScoreFilter, setTargetScoreFilter] = useState<TournamentTargetScore[]>([])
     const [declarationsFilter, setDeclarationsFilter] = useState<DeclarationsFilter>("all")
 
+    // Only an explicit pick is remembered; the automatic default is not, so
+    // it keeps following the number of tournaments.
     useEffect(() => {
+        if (pickedView === null) return
         try {
-            window.sessionStorage.setItem(VIEW_STORAGE_KEY, view)
+            window.sessionStorage.setItem(VIEW_STORAGE_KEY, pickedView)
         } catch {
             /* private mode — the pick just won't survive a navigation */
         }
-    }, [view])
+    }, [pickedView])
 
     /* ── ⌘K / Ctrl-K focuses the search box ──────────────────────────────
        The listener and the Apple test live in `hooks/useSearchHotkey` — the
@@ -763,6 +776,11 @@ export default function TournamentsPage() {
         }
     }, [search, locationFilter, priceMin, priceMax, repassageMin, repassageMax, targetScoreFilter, declarationsFilter, userPos, radiusKm])
 
+    // The visitor's pick, else by size: small tiles once the upcoming list
+    // is long. Counted on the unfiltered list so typing in the search box
+    // does not flip the layout under the results.
+    const view: ViewMode = pickedView ?? (upcoming.length > COMPACT_DEFAULT_ABOVE ? "compact" : "grid")
+
     const { visible: filteredUpcoming, missingLocationCount } = useMemo(() => {
         const { visible, missingLocationCount } = filterListing(upcoming, filterOpts)
         return { visible: sortTournaments(visible, sortMode, intlTag(locale)), missingLocationCount }
@@ -789,6 +807,25 @@ export default function TournamentsPage() {
     /** Both sections render through the same switch, so "Mreža"/"Popis" is a
      *  property of the page rather than of one list. */
     function renderItems(items: ListingTournament[], variant: "upcoming" | "finished") {
+        if (view === "compact") {
+            return (
+                <Grid templateColumns={TILE_GRID_COLUMNS} gap={{ base: "2", md: "3" }}>
+                    {items.map((item, idx) => (
+                        <Box
+                            key={item.uuid}
+                            minW="0"
+                            data-tour={
+                                variant === "upcoming" && idx === 0
+                                    ? "turniri-first-card"
+                                    : undefined
+                            }
+                        >
+                            <ListingTile item={item} variant={variant} priority={idx < 6} />
+                        </Box>
+                    ))}
+                </Grid>
+            )
+        }
         if (view === "list") {
             return (
                 <VStack align="stretch" gap="2">
@@ -828,7 +865,11 @@ export default function TournamentsPage() {
         )
     }
 
-    const skeletons = view === "list" ? (
+    const skeletons = view === "compact" ? (
+        <Grid templateColumns={TILE_GRID_COLUMNS} gap={{ base: "2", md: "3" }}>
+            {Array.from({ length: 6 }, (_, i) => <ListingTileSkeleton key={i} />)}
+        </Grid>
+    ) : view === "list" ? (
         <VStack align="stretch" gap="2">
             <ListingRowSkeleton />
             <ListingRowSkeleton />
@@ -1152,8 +1193,14 @@ export default function TournamentsPage() {
                                     <ViewToggleButton
                                         active={view === "grid"}
                                         onClick={() => setView("grid")}
-                                        icon={<FiGrid size={15} />}
+                                        icon={<FiSquare size={15} />}
                                         label={tt("pages.tournaments.view.grid")}
+                                    />
+                                    <ViewToggleButton
+                                        active={view === "compact"}
+                                        onClick={() => setView("compact")}
+                                        icon={<FiGrid size={15} />}
+                                        label={tt("pages.tournaments.view.compact")}
                                     />
                                     <ViewToggleButton
                                         active={view === "list"}
@@ -1611,6 +1658,17 @@ export default function TournamentsPage() {
                                     {node}
                                 </Box>
                             )
+                            if (view === "compact") {
+                                return (
+                                    <Grid templateColumns={TILE_GRID_COLUMNS} gap={{ base: "2", md: "3" }}>
+                                        {filteredFinished.map((item, idx) => (
+                                            <Box key={item.uuid} minW="0">
+                                                {wrap(<ListingTile item={item} variant="finished" />, idx)}
+                                            </Box>
+                                        ))}
+                                    </Grid>
+                                )
+                            }
                             if (view === "list") {
                                 return (
                                     <VStack align="stretch" gap="2">

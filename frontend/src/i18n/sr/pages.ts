@@ -80,6 +80,7 @@ export const pages: PagesDict = {
     // --- Prikaz --------------------------------------------------------------
     "tournaments.view.label": "Prikaz turnira",
     "tournaments.view.grid": "Mreža",
+    "tournaments.view.compact": "Pločice",
     "tournaments.view.list": "Lista",
 
     // --- Kartica turnira -----------------------------------------------------

@@ -29,12 +29,16 @@ import java.time.OffsetDateTime;
 @ApplicationScoped
 public class AdminService {
 
+    private static final org.jboss.logging.Logger LOG = org.jboss.logging.Logger.getLogger(AdminService.class);
+
     @Inject TournamentsRepository tournamentsRepo;
     @Inject PairsRepository pairsRepo;
     @Inject UserProfileRepository profileRepo;
     @Inject UserPairPresetRepository presetRepo;
 
     @Inject LiveBroadcaster live;
+    @Inject FcmSender fcm;
+    @Inject SlugService slugService;
 
     /**
      * Ping every open tournament page that something changed. The send is
@@ -110,6 +114,53 @@ public class AdminService {
 
         return new AttachPairResult(pair.getId(), target.getUserUid(),
                 target.getDisplayName(), createdPreset);
+    }
+
+    /**
+     * The registered user behind an e-mail address, for the admin's
+     * "prenesi vlasništvo" / "poveži par" pickers (2026-12-01). Organisers
+     * tell the admin the Google / Apple / e-mail address they signed in
+     * with far more often than the exact display name they typed.
+     *
+     * <p>The address lives only in Firebase Auth (there is no e-mail column
+     * here), so this asks Firebase for the uid and then reads — or, for
+     * somebody who registered but has not opened the app since, creates —
+     * the local profile. EXACT address only: Firebase has no partial search.
+     *
+     * <p>Empty when: nobody has that address, the account was deleted here,
+     * or no Firebase service account is configured (the same optional
+     * credential {@code AccountDeletionService} uses). Never throws for a
+     * lookup problem — the picker just shows "no results".
+     */
+    public java.util.Optional<UserProfile> findUserByEmail(String email) {
+        if (email == null || email.isBlank()) return java.util.Optional.empty();
+        com.google.firebase.FirebaseApp app = fcm.firebaseApp();
+        if (app == null) {
+            LOG.warn("Admin user search by e-mail: no Firebase service account configured, lookup skipped.");
+            return java.util.Optional.empty();
+        }
+        try {
+            var record = com.google.firebase.auth.FirebaseAuth.getInstance(app).getUserByEmail(email.trim());
+            UserProfile existing = profileRepo.findByUid(record.getUid()).orElse(null);
+            if (existing != null) {
+                return existing.isDeleted() ? java.util.Optional.empty() : java.util.Optional.of(existing);
+            }
+            String name = record.getDisplayName();
+            if (name == null || name.isBlank()) {
+                // No name on the Firebase record (e-mail/password sign-up):
+                // the part before the @, never the address itself — the
+                // display name is public.
+                String address = record.getEmail() == null ? email.trim() : record.getEmail();
+                name = address.contains("@") ? address.substring(0, address.indexOf('@')) : address;
+            }
+            return java.util.Optional.ofNullable(slugService.ensureProfile(record.getUid(), name));
+        } catch (com.google.firebase.auth.FirebaseAuthException e) {
+            // USER_NOT_FOUND is the ordinary "nobody has that address".
+            return java.util.Optional.empty();
+        } catch (Exception e) {
+            LOG.warnf(e, "Admin user search by e-mail failed (ignored).");
+            return java.util.Optional.empty();
+        }
     }
 
     /**

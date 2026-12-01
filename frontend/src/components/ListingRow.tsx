@@ -99,6 +99,7 @@ export default function ListingRow({
     const winner = (item.winnerName ?? "").trim()
     const place = shortLocation(item.location)
     const rules = rulesLine(item)
+    const showStatus = status.label !== t("pages.tournaments.badge.upcoming")
 
     const prefetch = useTournamentPrefetch()
     const idOrSlug = item.slug ?? item.uuid
@@ -143,13 +144,19 @@ export default function ListingRow({
                             letterSpacing="-0.015em"
                             fontSize={{ base: "sm", md: "md" }}
                             lineHeight="short"
-                            flex="1"
                             minW="0"
                             truncate
                         >
                             {item.name}
                         </Text>
-                        <Badge
+                        {/* Right after the name, not pushed to the far end of
+                            the row (2026-12-01, owner): out there it sat at a
+                            different x on every row, wherever the price column
+                            happened to start, and read as a stray label. The
+                            plain "Nadolazeći" fallback is not shown at all —
+                            in the upcoming list it says nothing the list does
+                            not; a countdown, "U tijeku" or "Popunjeno" does. */}
+                        {showStatus && <Badge
                             size="sm"
                             variant="subtle"
                             colorPalette={
@@ -163,7 +170,7 @@ export default function ListingRow({
                             display={{ base: "none", sm: "inline-flex" }}
                         >
                             {status.label}
-                        </Badge>
+                        </Badge>}
                     </HStack>
 
                     <HStack gap="3" rowGap="1" wrap="wrap" fontSize="xs" minW="0">
@@ -180,7 +187,11 @@ export default function ListingRow({
                                 <Text truncate>{winner}</Text>
                             </HStack>
                         )}
-                        {!finished && typeof item.registeredPairs === "number" && (
+                        {/* "0 / ∞" is two facts that are both "nothing yet":
+                            the count appears once somebody has signed up or
+                            the organiser has set a cap. */}
+                        {!finished && typeof item.registeredPairs === "number"
+                            && (item.registeredPairs > 0 || typeof item.maxPairs === "number") && (
                             <Meta icon={<FiUsers size={12} />} numeric>
                                 {item.registeredPairs}
                                 {typeof item.maxPairs === "number" ? ` / ${item.maxPairs}` : " / ∞"}
@@ -220,6 +231,8 @@ export default function ListingRow({
                     gap="0"
                     flexShrink="0"
                     pl="2"
+                    // One width for every row, so the prices form a column.
+                    minW="136px"
                     display={{ base: "none", md: "flex" }}
                 >
                     {price ? (

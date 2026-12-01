@@ -101,6 +101,7 @@ export const pages: PagesDict = {
     // --- View: card grid ↔ row list --------------------------------
     "tournaments.view.label": "Tournament view",
     "tournaments.view.grid": "Grid",
+    "tournaments.view.compact": "Tiles",
     "tournaments.view.list": "List",
 
     // --- Tournament card -----------------------------------------------------

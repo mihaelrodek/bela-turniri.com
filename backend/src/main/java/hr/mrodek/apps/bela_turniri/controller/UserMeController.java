@@ -327,7 +327,9 @@ public class UserMeController {
     public UserProfileDto syncProfile(@Valid SyncProfileRequest body) {
         String uid = currentUser.requireUid();
         String displayName = body == null ? null : blank(body.displayName());
-        var profile = slugService.ensureProfile(uid, displayName);
+        // The token's e-mail names a profile that has no display name, and
+        // lifts an existing one off its placeholder `igrac-N` slug.
+        var profile = slugService.ensureProfile(uid, displayName, currentUser.email());
         // ensureProfile returns the persisted entity with the slug guaranteed.
         return toDto(profile);
     }

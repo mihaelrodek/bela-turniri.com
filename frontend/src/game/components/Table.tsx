@@ -10,7 +10,6 @@ import SeatView, { type SeatBid } from "./Seat"
 import TrickArea, { type PileSize } from "./TrickArea"
 import type { FanPlacement } from "./landscapeGeometry"
 import { tableGeometry } from "./tableStyles"
-import { WINTER } from "../../winter/winterMode"
 
 /** The seats' turn ring drains itself (2026-10-14, motion review: one WAAPI
  *  animation per deadline in `Seat.tsx`'s `TurnRing`), so with
@@ -159,32 +158,7 @@ export default function Table({
             px="2"
             // Height, the seat gaps and the centre's offset, in one block.
             // A spectator gets a bottom seat and therefore a taller box.
-            css={[
-                geometry ?? tableGeometry(mySeat === null),
-                // Winter mode: a faint snowy rim around the stadium the seats
-                // sit on. Behind every child (first in DOM order), no input.
-                {
-                    [WINTER]: {
-                        "&::before": {
-                            content: '""',
-                            position: "absolute",
-                            left: "50%",
-                            top: "var(--table-cy)",
-                            width: "var(--table-w)",
-                            height: "var(--table-h)",
-                            transform: "translate(-50%, -50%)",
-                            borderRadius: "999px",
-                            pointerEvents: "none",
-                            border: "2px solid rgba(120,160,205,0.30)",
-                            boxShadow: "inset 0 0 18px rgba(150,190,230,0.14)",
-                            _dark: {
-                                border: "2px solid rgba(225,238,255,0.20)",
-                                boxShadow: "inset 0 0 18px rgba(225,238,255,0.08)",
-                            },
-                        },
-                    },
-                },
-            ]}
+            css={geometry ?? tableGeometry(mySeat === null)}
         >
             {corner && (
                 <Box position="absolute" top="1" insetStart="2" zIndex={7}>

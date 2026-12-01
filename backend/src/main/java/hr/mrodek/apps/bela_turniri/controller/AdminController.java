@@ -104,7 +104,8 @@ public class AdminController {
     }
 
     /** ──────────────────────────────────────────────────────────────────
-     * User search by displayName for the attach-target picker.
+     * User search by displayName — or by exact e-mail address when the
+     * query contains an {@code @} — for the attach-target picker.
      * Empty/blank query returns the first {@code USER_SEARCH_LIMIT}
      * users alphabetically so the dropdown isn't empty before the
      * admin types.
@@ -112,6 +113,15 @@ public class AdminController {
     @GET
     @Path("/users")
     public Response searchUsers(@QueryParam("q") String query) {
+        // Something with an @ is an e-mail address: the Google / Apple /
+        // e-mail login the organiser gave. Exact match through Firebase,
+        // one result or none (AdminService#findUserByEmail).
+        if (query != null && query.contains("@")) {
+            List<AdminUserDto> byEmail = adminService.findUserByEmail(query)
+                    .map(p -> List.of(new AdminUserDto(p.getUserUid(), p.getDisplayName(), p.getSlug())))
+                    .orElse(List.of());
+            return Response.ok(byEmail).build();
+        }
         List<AdminUserDto> dtos = profileRepo
                 .searchByDisplayName(query, USER_SEARCH_LIMIT)
                 .stream()

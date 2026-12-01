@@ -53,6 +53,16 @@ export const RADIUS_MAX_KM = 100
  *  the slider parked on "Sve". */
 export { DEFAULT_NEARBY_RADIUS_KM as NEARBY_DEFAULT_KM } from "../utils/distance"
 
+/** Columns of the "Pločice" (compact) grid per breakpoint: two on a phone,
+ *  six on a desktop. Shared by the page's lists and its skeleton. */
+export const TILE_GRID_COLUMNS = {
+    base: "repeat(2, minmax(0, 1fr))",
+    sm: "repeat(3, minmax(0, 1fr))",
+    md: "repeat(4, minmax(0, 1fr))",
+    lg: "repeat(5, minmax(0, 1fr))",
+    xl: "repeat(6, minmax(0, 1fr))",
+} as const
+
 /** Formatted amount, but only for a price worth showing — 0 and null both
  *  collapse to `null` so the caller can drop the whole block. */
 export function positiveAmount(n?: number | null): string | null {
