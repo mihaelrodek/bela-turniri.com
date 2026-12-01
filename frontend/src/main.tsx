@@ -131,8 +131,8 @@ const rootTree = (
                 this replaces. */}
             <AppBackground />
             <ColorModeProvider>
-                {/* Winter snow canvas: z-index 0, mounted BEFORE the app so panels
-                    paint over it (see winter/SnowOverlay.tsx). Null when off. */}
+                {/* Winter snow canvas: in front of the page, under dialogs and
+                    toasts (layering in winter/SnowOverlay.tsx). Null when off. */}
                 <WinterSnow />
                 {withQueryCache}
             </ColorModeProvider>

@@ -414,6 +414,23 @@ public class StorageService {
                 }
             }
 
+            // A PNG with no transparency is stored as JPEG when that is
+            // smaller (2026-12-01). A poster pasted from the clipboard or
+            // saved from a chat app arrives as PNG, and a photographic PNG is
+            // 10-20x a JPEG: the 480 px card variant of one weighed 400-850 KB
+            // and a listing of 28 tournaments pulled ~20 MB. Flat artwork that
+            // PNG really does encode better (logos, line art) and anything
+            // with transparency stays PNG. From here on `ext` is the format
+            // actually stored, so the key, the Content-Type and the variants
+            // (built in the original's format) all follow it.
+            if ("png".equals(ext)) {
+                byte[] jpeg = opaquePngAsJpeg(path, maxDim);
+                if (jpeg != null && jpeg.length < body.length) {
+                    body = jpeg;
+                    ext = "jpg";
+                }
+            }
+
             String objectKey = buildObjectKey(prefix, ext);
 
             // SECURITY: derive the stored Content-Type from the validated extension
@@ -528,6 +545,50 @@ public class StorageService {
             if (iis != null) {
                 try { iis.close(); } catch (Exception ignored) { }
             }
+        }
+    }
+
+    /**
+     * The PNG at {@code path} as a JPEG (quality 0.85, at most {@code maxDim}
+     * on the longest edge), or {@code null} when it must stay a PNG: any pixel
+     * that is not fully opaque, or a decode/encode failure. JPEG has no alpha
+     * channel, so a single see-through pixel keeps the original format rather
+     * than getting a background painted in.
+     */
+    static byte[] opaquePngAsJpeg(java.nio.file.Path path, int maxDim) {
+        try {
+            java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(path.toFile());
+            if (src == null) return null;
+            int w = src.getWidth();
+            int h = src.getHeight();
+            if (src.getColorModel().hasAlpha()) {
+                int[] row = new int[w];
+                for (int y = 0; y < h; y++) {
+                    src.getRGB(0, y, w, 1, row, 0, w);
+                    for (int argb : row) {
+                        if ((argb >>> 24) != 0xFF) return null;
+                    }
+                }
+            }
+            // An explicit RGB raster: handing an ARGB image to a JPEG writer
+            // is what produces the pink/inverted "CMYK" files some viewers show.
+            var rgb = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+            java.awt.Graphics2D g = rgb.createGraphics();
+            try {
+                g.drawImage(src, 0, 0, null);
+            } finally {
+                g.dispose();
+            }
+            var out = new java.io.ByteArrayOutputStream(256 * 1024);
+            net.coobird.thumbnailator.Thumbnails.of(rgb)
+                    .size(Math.min(maxDim, w), Math.min(maxDim, h)) // fits within; never upscales
+                    .outputFormat("jpg")
+                    .outputQuality(0.85)
+                    .toOutputStream(out);
+            return out.toByteArray();
+        } catch (Exception e) {
+            LOG.warnf(e, "PNG to JPEG conversion failed for %s, keeping the PNG", path);
+            return null;
         }
     }
 

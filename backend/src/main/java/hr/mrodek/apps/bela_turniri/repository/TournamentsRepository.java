@@ -277,6 +277,18 @@ public class TournamentsRepository implements AppRepository<Tournaments, Long> {
      * seed a new tournament from one they ran before instead of retyping
      * kotizacija/nagrade/kontakt every time.
      */
+    /**
+     * Every tournament, newest start first — the admin's "Učitaj iz predloška"
+     * list. Soft-deleted rows are left out by the entity's {@code @Where}.
+     */
+    public List<Tournaments> findAllOrderByStartAtDesc() {
+        return list("""
+                from Tournaments t
+                left join fetch t.resource
+                order by t.startAt desc
+                """);
+    }
+
     public List<Tournaments> findByCreatedByUidOrderByStartAtDesc(String uid) {
         return list("""
                 from Tournaments t

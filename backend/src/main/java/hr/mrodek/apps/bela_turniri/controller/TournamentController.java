@@ -539,9 +539,15 @@ public class TournamentController {
     @GET
     @Path("/mine")
     @Authenticated
-    public List<TournamentCardDto> mine() {
+    public List<TournamentCardDto> mine(@QueryParam("all") @DefaultValue("false") boolean all) {
         String uid = currentUser.requireUid();
-        List<Tournaments> items = tournamentsRepo.findByCreatedByUidOrderByStartAtDesc(uid);
+        // `?all=true` (2026-12-01): an admin may seed a new tournament from
+        // ANY tournament, not only the ones created under their own account —
+        // older rows have no creator at all and were out of reach. For anyone
+        // else the flag is ignored, so it cannot be used to list others' drafts.
+        List<Tournaments> items = all && currentUser.isAdmin()
+                ? tournamentsRepo.findAllOrderByStartAtDesc()
+                : tournamentsRepo.findByCreatedByUidOrderByStartAtDesc(uid);
         if (items.isEmpty()) return List.of();
 
         List<Long> ids = items.stream().map(Tournaments::getId).toList();

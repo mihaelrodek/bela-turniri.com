@@ -23,6 +23,7 @@ import UserAvatar from "./avatars/UserAvatar"
 import { InstallAppButton } from "./InstallAppButton"
 import LanguagePicker from "./LanguagePicker"
 import ThemeChoice from "./ThemeChoice"
+import { useWinterMode } from "../winter/winterMode"
 import { DESIGN } from "../designFlags"
 import LiveDot from "./LiveDot"
 import { NAVBAR_H, NAV_TOP, NAV_TOP_QUERY } from "./navChrome"
@@ -413,6 +414,42 @@ function InstallMenuRow({ promptState }: { promptState: InstallPromptState }) {
 }
 
 /**
+ * "Zimski ugođaj" on/off (2026-12-01, owner) — the same switch as in the
+ * game settings sheet and the profile's Postavke, here so a signed-out
+ * visitor can turn the snow off too. Rendered only in season
+ * (`winter.available`), border and all, like `InstallMenuRow`.
+ */
+function WinterMenuRow() {
+    const { t } = useTranslation()
+    const winter = useWinterMode()
+    if (!winter.available) return null
+    return (
+        <Box
+            px="3"
+            py="2"
+            borderTopWidth="1px"
+            borderColor="border.subtle"
+            onClick={(e) => e.stopPropagation()}
+        >
+            <HStack justify="space-between" gap="3">
+                <MenuSectionLabel>{t("common.winter.toggle")}</MenuSectionLabel>
+                <Switch.Root
+                    checked={winter.on}
+                    onCheckedChange={(e) => winter.setOn(e.checked)}
+                    colorPalette="blue"
+                    size="md"
+                >
+                    <Switch.HiddenInput aria-label={t("common.winter.toggle")} />
+                    <Switch.Control>
+                        <Switch.Thumb />
+                    </Switch.Control>
+                </Switch.Root>
+            </HStack>
+        </Box>
+    )
+}
+
+/**
  * Theme + language + install, the block shared by the signed-in user menu and
  * the signed-out guest menu.
  *
@@ -460,6 +497,7 @@ function PreferencesSection({ installPrompt }: { installPrompt: InstallPromptSta
                     <LanguagePicker />
                 </Box>
             </Box>
+            <WinterMenuRow />
             <InstallMenuRow promptState={installPrompt} />
         </>
     )

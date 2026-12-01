@@ -100,8 +100,13 @@ export async function fetchTournaments(
  * Tournaments the signed-in user organised, newest start first — feeds the
  * "Učitaj iz predloška" picker on the create-tournament wizard.
  */
-export async function fetchMyTournaments(): Promise<TournamentCard[]> {
-    const { data } = await http.get<TournamentCard[]>("/tournaments/mine", { silent: true })
+/** Tournaments the caller organised; `all` asks for every tournament and is
+ *  honoured for admins only (the backend ignores it for anyone else). */
+export async function fetchMyTournaments(opts?: { all?: boolean }): Promise<TournamentCard[]> {
+    const { data } = await http.get<TournamentCard[]>("/tournaments/mine", {
+        silent: true,
+        params: opts?.all ? { all: true } : undefined,
+    })
     return data
 }
 

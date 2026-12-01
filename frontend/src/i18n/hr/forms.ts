@@ -278,6 +278,8 @@ export const forms = {
     "createTournament.template.loadListError": "Popis turnira nije moguće učitati.",
     "createTournament.template.loadDetailsError": "Podatke turnira nije moguće učitati.",
     "createTournament.template.pick": "Učitaj",
+    "createTournament.template.searchPlaceholder": "Traži po nazivu ili mjestu",
+    "createTournament.template.noMatch": "Nijedan turnir ne odgovara pretrazi.",
     "createTournament.template.applied.title": "Predložak učitan",
     "createTournament.template.applied.message": "Postavke iz \"{name}\" su primijenjene. Provjeri datum, vrijeme i ostale detalje.",
 

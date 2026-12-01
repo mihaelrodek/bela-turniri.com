@@ -9,13 +9,19 @@ import { useTableReducedMotion } from "../game/hooks/usePrefersReducedMotion"
    filter (iOS WebView shimmer). Mounted only while winter mode is on
    (`WinterSnow.tsx`), so off = no canvas, no listeners, no loop.
 
-   LAYER — `z-index: 0`, the same trick as `AppBackground`: the canvas is
-   mounted before the router tree, so at equal stacking level every real
-   panel, card, seat, hand, dialog, sheet and toast (all later in the DOM or
-   with a higher z-index) paints OVER it. Snow therefore shows only through
-   the transparent gaps — page backgrounds and the open playing table — and
-   sits behind the cards during a deal and behind every modal, without any
-   extra "sparser on the table" rule. `pointer-events: none`, `aria-hidden`.
+   LAYER (2026-12-01, owner: "na mobitelu se ne vide pahuljice") — the snow
+   falls IN FRONT of the page. Behind it (z-index 0, the first version) it
+   only showed through the gaps between panels, and a phone has no gaps: the
+   cards span the whole column. So the canvas sits at `Z_FRONT`, above page
+   content, sticky bars and the tab bar, and BELOW Chakra's overlay layers
+   (modal 1400, popover 1500, toast 1700), so a dialog, sheet, menu or toast
+   is never snowed on. `pointer-events: none`, `aria-hidden`.
+
+   The one exception is a game room (`/igra/soba/…`): flakes drifting across
+   the hand and the trick would get in the way of play, so there the canvas
+   drops back to z-index 0 and shows only around the table, behind the
+   cards. The path is re-read about once a second inside the loop that is
+   already running — no router subscription, the canvas is mounted above it.
 
    LOOK (2026-12-01, owner: "izgleda više kao točke nego pravi snijeg") —
    hard discs read as dots, so nothing is drawn as an `arc` any more. Two
@@ -80,6 +86,9 @@ function makeFlakes(n: number, w: number, h: number): Flakes {
     }
     return f
 }
+
+/** Above page content and sticky chrome, below Chakra's modal layers (1400+). */
+const Z_FRONT = "1200"
 
 /** Sprite edge in device px; flakes are scaled down from it, never up. */
 const SPRITE = 64
@@ -194,7 +203,16 @@ export default function SnowOverlay() {
             flakes = makeFlakes(count(), w, h)
             if (reduced) draw(0)
         }
+        // In front of the page everywhere except a game room (see LAYER).
+        let layerCheckedAt = -Infinity
+        const syncLayer = (now: number) => {
+            if (now - layerCheckedAt < 1000) return
+            layerCheckedAt = now
+            const z = window.location.pathname.includes("/igra/soba/") ? "0" : Z_FRONT
+            if (canvas.style.zIndex !== z) canvas.style.zIndex = z
+        }
         const frame = (now: number) => {
+            syncLayer(now)
             raf = requestAnimationFrame(frame)
             const dt = Math.min((now - (last || now)) / 1000, 0.05)
             last = now
@@ -219,6 +237,7 @@ export default function SnowOverlay() {
         }
         const onVisibility = () => (document.hidden ? stop() : start())
 
+        syncLayer(0)
         resize()
         start()
         window.addEventListener("resize", resize)
@@ -236,7 +255,7 @@ export default function SnowOverlay() {
         <canvas
             ref={ref}
             aria-hidden="true"
-            style={{ position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 0 }}
+            style={{ position: "fixed", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: Number(Z_FRONT) }}
         />
     )
 }

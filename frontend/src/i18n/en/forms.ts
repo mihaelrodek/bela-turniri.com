@@ -272,6 +272,8 @@ export const forms: FormsDict = {
     "createTournament.template.loadListError": "Couldn't load the list of tournaments.",
     "createTournament.template.loadDetailsError": "Couldn't load tournament details.",
     "createTournament.template.pick": "Load",
+    "createTournament.template.searchPlaceholder": "Search by name or place",
+    "createTournament.template.noMatch": "No tournament matches the search.",
     "createTournament.template.applied.title": "Preset loaded",
     "createTournament.template.applied.message": "Settings from \"{name}\" have been applied. Check the date, time and other details.",
 

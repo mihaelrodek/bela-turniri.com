@@ -34,11 +34,23 @@
  *   --as <email>   the Firebase user the tournaments are created as (the organiser shown on them)
  *   --dir <path>   input folder (default ./tournaments-import)
  *   --api <url>    API base (default http://localhost:8085/api)
- *   --commit       actually create; without it nothing is sent
+ *   --commit       actually create / update; without it nothing is sent
+ *   --update       also push CHANGES to tournaments that were already imported
+ *   --mark-synced  record the file as it stands as "what is on the server", send nothing
  *
  * Re-running is safe: every created tournament is recorded in
- * `<dir>/imported.json` (per API base) and skipped next time.
+ * `<dir>/imported.json` (per API base) and its uuid is written back into
+ * tournaments.json as `"id"`, which is what ties an entry to its tournament
+ * from then on — so the name and the date can be edited too.
+ *
+ * Updating: edit the entry (or swap its poster file) and run with
+ * `--update --commit`. Only entries whose content differs from what this
+ * script last sent are touched: the fields go through PUT /tournaments/{id}
+ * (a FULL replace with the entry's values — anything changed by hand on the
+ * site in a field the file also sets is overwritten), a changed poster
+ * through POST /tournaments/{id}/poster.
  */
+import { createHash } from "node:crypto"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { basename, dirname, extname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -55,13 +67,17 @@ const email = flag("--as")
 const dir = resolve(process.cwd(), flag("--dir") ?? resolve(__dirname, "tournaments-import"))
 const api = (flag("--api") ?? "http://localhost:8085/api").replace(/\/+$/, "")
 const commit = args.includes("--commit")
+const update = args.includes("--update")
+const markSynced = args.includes("--mark-synced")
 
 function fail(msg) {
     console.error(msg)
     process.exit(1)
 }
 
-if (!email) fail("Usage: node import-tournaments.mjs --as <email> [--dir <path>] [--api <url>] [--commit]")
+if (!email && !markSynced) {
+    fail("Usage: node import-tournaments.mjs --as <email> [--dir <path>] [--api <url>] [--update] [--commit]")
+}
 
 /* ───────────────────────── input ───────────────────────── */
 
@@ -102,7 +118,8 @@ const PASS_THROUGH = [
     "contactName", "contactPhone", "rewardType", "rewardFirst", "rewardSecond", "rewardThird",
     "latitude", "longitude",
 ]
-const KNOWN = new Set(["name", "startAt", "location", "poster", ...PASS_THROUGH])
+const KNOWN = new Set(["id", "name", "startAt", "location", "poster", ...PASS_THROUGH])
+const sha = (data) => createHash("sha256").update(data).digest("hex")
 
 /** Validate one entry; returns { key, body, posterPath } or throws a readable message. */
 function prepare(entry, index) {
@@ -115,7 +132,10 @@ function prepare(entry, index) {
     if (name.length > 200) throw new Error(`${where}: "name" je dulji od 200 znakova`)
     const startAt = zagrebIso(entry.startAt)
     if (!startAt) throw new Error(`${where}: "startAt" mora biti "GGGG-MM-DD HH:MM"`)
-    if (new Date(startAt).getTime() < Date.now()) throw new Error(`${where}: "startAt" je u prošlosti (${entry.startAt})`)
+    // An imported tournament may have passed since; only a NEW one must be ahead.
+    if (!entry.id && new Date(startAt).getTime() < Date.now()) {
+        throw new Error(`${where}: "startAt" je u prošlosti (${entry.startAt})`)
+    }
     let posterPath = null
     if (entry.poster) {
         posterPath = resolve(dir, entry.poster)
@@ -124,7 +144,15 @@ function prepare(entry, index) {
     }
     const body = { name, startAt, location: entry.location?.trim() || null, status: "DRAFT" }
     for (const k of PASS_THROUGH) if (entry[k] !== undefined) body[k] = entry[k]
-    return { key: `${name}|${startAt}`, body, posterPath }
+    return {
+        entry,
+        id: typeof entry.id === "string" && entry.id ? entry.id : null,
+        key: `${name}|${startAt}`,
+        body,
+        posterPath,
+        bodyHash: sha(JSON.stringify(body)),
+        posterHash: posterPath ? sha(readFileSync(posterPath)) : null,
+    }
 }
 
 const prepared = []
@@ -147,12 +175,54 @@ const logPath = resolve(dir, "imported.json")
 const log = existsSync(logPath) ? JSON.parse(readFileSync(logPath, "utf8")) : {}
 const done = (log[api] ??= {})
 
-const todo = prepared.filter((p) => !done[p.key])
-console.log(`API: ${api}\nKao: ${email}\nU datoteci: ${prepared.length}, već uneseno: ${prepared.length - todo.length}, za unos: ${todo.length}\n`)
-for (const p of todo) {
-    console.log(`  • ${p.body.name} — ${p.body.startAt} — ${p.body.location ?? "(bez lokacije)"} — ${p.posterPath ? basename(p.posterPath) : "bez plakata"}`)
+const saveLog = () => writeFileSync(logPath, JSON.stringify(log, null, 2) + "\n")
+/** Write the uuids back so an entry stays tied to its tournament when renamed or moved. */
+const saveManifest = () => writeFileSync(manifestPath, JSON.stringify(entries, null, 4) + "\n")
+
+/** The log record of an entry: by its `id`, else by the name|date it was created under. */
+function recordOf(p) {
+    if (p.id) return Object.values(done).find((r) => r.uuid === p.id) ?? null
+    return done[p.key] ?? null
 }
-if (todo.length === 0) process.exit(0)
+for (const p of prepared) {
+    p.record = recordOf(p)
+    if (p.id && !p.record) problems.push(`"${p.body.name}": id ${p.id} nije u imported.json za ${api}`)
+    // Imported before ids were written back: adopt the uuid now.
+    if (!p.id && p.record?.uuid) {
+        p.id = p.record.uuid
+        p.entry.id = p.record.uuid
+    }
+}
+if (problems.length) fail("Popravi tournaments.json:\n  " + problems.join("\n  "))
+
+if (markSynced) {
+    for (const p of prepared) {
+        if (!p.record) continue
+        p.record.bodyHash = p.bodyHash
+        p.record.posterHash = p.posterHash
+    }
+    saveLog()
+    saveManifest()
+    console.log(`Označeno kao usklađeno: ${prepared.filter((p) => p.record).length} turnira (${api}).`)
+    process.exit(0)
+}
+
+const todo = prepared.filter((p) => !p.record)
+const changed = !update ? [] : prepared.filter((p) => p.record).map((p) => ({
+    ...p,
+    bodyChanged: p.record.bodyHash !== p.bodyHash,
+    posterChanged: p.posterHash !== null && p.record.posterHash !== p.posterHash,
+})).filter((p) => p.bodyChanged || p.posterChanged)
+
+console.log(`API: ${api}\nKao: ${email}\nU datoteci: ${prepared.length}, već uneseno: ${prepared.length - todo.length}, novih: ${todo.length}${update ? `, za izmjenu: ${changed.length}` : ""}\n`)
+for (const p of todo) {
+    console.log(`  + ${p.body.name} — ${p.body.startAt} — ${p.body.location ?? "(bez lokacije)"} — ${p.posterPath ? basename(p.posterPath) : "bez plakata"}`)
+}
+for (const p of changed) {
+    const what = [p.bodyChanged ? "podaci" : null, p.posterChanged ? `plakat ${basename(p.posterPath)}` : null].filter(Boolean).join(" + ")
+    console.log(`  ~ ${p.body.name} — ${p.body.startAt} — ${what}`)
+}
+if (todo.length === 0 && changed.length === 0) process.exit(0)
 if (!commit) {
     console.log("\nProbni prolaz: ništa nije poslano. Dodaj --commit za stvarni unos.")
     process.exit(0)
@@ -200,32 +270,78 @@ async function idTokenFor(userEmail) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const token = await idTokenFor(email).catch((e) => fail(e.message))
 
-let created = 0
-for (const p of todo) {
+const auth = { Authorization: `Bearer ${token}`, "X-Locale": "hr" }
+
+function posterForm(p) {
     const fd = new FormData()
-    fd.append("data", JSON.stringify(p.body))
-    if (p.posterPath) {
-        const type = MIME[extname(p.posterPath).toLowerCase()]
-        fd.append("poster", new Blob([readFileSync(p.posterPath)], { type }), basename(p.posterPath))
-    }
-    const res = await fetch(`${api}/tournaments/multipart`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "X-Locale": "hr" },
-        body: fd,
-    })
+    const type = MIME[extname(p.posterPath).toLowerCase()]
+    fd.append("poster", new Blob([readFileSync(p.posterPath)], { type }), basename(p.posterPath))
+    return fd
+}
+
+async function send(p, method, path, init) {
+    const res = await fetch(`${api}${path}`, { method, ...init, headers: { ...auth, ...init.headers } })
     const text = await res.text()
     if (!res.ok) {
-        console.error(`\n✗ ${p.body.name}: HTTP ${res.status} ${text.slice(0, 400)}`)
-        console.error("Stajem ovdje. Već uneseni su zapisani u imported.json; ispravi pa pokreni ponovno.")
+        console.error(`\n✗ ${p.body.name}: ${method} ${path} → HTTP ${res.status} ${text.slice(0, 400)}`)
+        console.error("Stajem ovdje. Već obrađeni su zapisani u imported.json; ispravi pa pokreni ponovno.")
         process.exit(1)
     }
-    const t = JSON.parse(text)
-    done[p.key] = { slug: t.slug ?? null, uuid: t.uuid ?? null, at: new Date().toISOString() }
-    writeFileSync(logPath, JSON.stringify(log, null, 2) + "\n")
+    return text ? JSON.parse(text) : {}
+}
+
+let created = 0
+for (const p of todo) {
+    const fd = p.posterPath ? posterForm(p) : new FormData()
+    fd.append("data", JSON.stringify(p.body))
+    const t = await send(p, "POST", "/tournaments/multipart", { body: fd })
+    done[p.key] = {
+        slug: t.slug ?? null, uuid: t.uuid ?? null, at: new Date().toISOString(),
+        bodyHash: p.bodyHash, posterHash: p.posterHash,
+    }
+    if (t.uuid) p.entry.id = t.uuid
+    saveLog()
+    saveManifest()
     created += 1
     console.log(`✓ ${p.body.name} → /turniri/${t.slug ?? t.uuid}`)
     // The server geocodes each new location through Nominatim (1 request/second).
     await sleep(1500)
 }
-console.log(`\nUneseno: ${created}.`)
+
+/* PUT replaces every field, so the ones the entry leaves out get the same
+   defaults the "Novi turnir" form sends rather than nulls. `status` is not
+   sent: the lifecycle endpoints own it. */
+const UPDATE_DEFAULTS = {
+    details: null, maxPairs: null, entryPrice: 0, repassagePrice: 0, repassageSecondPrice: null,
+    repassageUntil: null, targetScore: 1001, gameEndRule: "prolaz", dealDirection: "right",
+    declarationsEnabled: true, allowBela: true, contactName: null, contactPhone: null,
+    rewardType: null, rewardFirst: null, rewardSecond: null, rewardThird: null,
+}
+
+let updated = 0
+for (const p of changed) {
+    let slug = p.record.slug
+    if (p.bodyChanged) {
+        const { status: _status, ...fields } = p.body
+        const t = await send(p, "PUT", `/tournaments/${p.id}`, {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...UPDATE_DEFAULTS, ...fields }),
+        })
+        slug = t.slug ?? slug
+        p.record.bodyHash = p.bodyHash
+        p.record.slug = slug
+        saveLog()
+    }
+    if (p.posterChanged) {
+        await send(p, "POST", `/tournaments/${p.id}/poster`, { body: posterForm(p) })
+        p.record.posterHash = p.posterHash
+        saveLog()
+    }
+    p.record.updatedAt = new Date().toISOString()
+    saveLog()
+    updated += 1
+    console.log(`✓ izmijenjen ${p.body.name} → /turniri/${slug ?? p.id}`)
+    await sleep(1500)
+}
+console.log(`\nUneseno: ${created}, izmijenjeno: ${updated}.`)
 process.exit(0)
