@@ -75,6 +75,8 @@ export type BracketSectionProps = {
     canFinishTournament: boolean
     finishingTournament: boolean
     onFinishTournament: () => void
+    /** Opens "Završi ručno" — close the tournament by hand (page-root dialog). */
+    onOpenManualFinish: () => void
     showResetTournament: boolean
     resettingTournament: boolean
     onOpenResetTournament: () => void
@@ -149,6 +151,7 @@ export default function BracketSection(props: BracketSectionProps) {
         canFinishTournament,
         finishingTournament,
         onFinishTournament,
+        onOpenManualFinish,
         showResetTournament,
         resettingTournament,
         onOpenResetTournament,
@@ -274,6 +277,14 @@ export default function BracketSection(props: BracketSectionProps) {
                                 )}
                                 <Button
                                     size="sm"
+                                    variant="ghost"
+                                    onClick={onOpenManualFinish}
+                                    title={tr("tournament.finish.manualHint")}
+                                >
+                                    <FiFlag /> {tr("tournament.finish.manualButton")}
+                                </Button>
+                                <Button
+                                    size="sm"
                                     variant="solid"
                                     colorPalette="orange"
                                     onClick={onStartTournament}
@@ -331,7 +342,8 @@ export default function BracketSection(props: BracketSectionProps) {
     /* The demoted half of the toolbar. `ownerToolbar` carries the canEdit +
        not-finished gates; `tournamentStarted` is guaranteed by the early
        return above. */
-    const showOverflowMenu = ownerToolbar && (showManualRoundButton || showResetTournament)
+    // "Završi ručno" is always there for the organiser, so the menu is too.
+    const showOverflowMenu = ownerToolbar
 
     /* The toolbar's contents, built once. It used to be rendered through a
        `const ToolbarShell = ownerToolbar ? Card.Root : Box` component
@@ -494,6 +506,13 @@ export default function BracketSection(props: BracketSectionProps) {
                                         <FiShuffle /> {tr("tournament.round.manualButton")}
                                     </Menu.Item>
                                 )}
+                                <Menu.Item
+                                    value="manual-finish"
+                                    title={tr("tournament.finish.manualHint")}
+                                    onSelect={onOpenManualFinish}
+                                >
+                                    <FiFlag /> {tr("tournament.finish.manualButton")}
+                                </Menu.Item>
                                 {showResetTournament && (
                                     <Menu.Item
                                         value="reset-tournament"

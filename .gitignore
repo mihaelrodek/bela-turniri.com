@@ -12,6 +12,10 @@
 # Firebase Admin SDK service-account key — full project access
 scripts/service-account.json
 scripts/node_modules/
+# Bulk tournament import (scripts/import-tournaments.mjs): the operator's own
+# list, posters and the "already imported" log stay local; only the example ships.
+scripts/tournaments-import/*
+!scripts/tournaments-import/tournaments.example.json
 
 # ──────────────────────────────────────────────────────────
 # Ops — maintenance flag + local DB backups

@@ -464,6 +464,13 @@ export const tournament: TournamentDict = {
     "finish.cannotFinishTitle": "Tournament can't be finished",
     "finish.alreadyFinished": "The tournament is already finished.",
     "finish.roundInProgress": "The last round isn't finished yet.",
+    "finish.manualButton": "Finish manually",
+    "finish.manualHint": "Close the tournament without playing it out",
+    "finish.manualTitle": "Finish the tournament manually?",
+    "finish.manualBody": "The tournament will be marked as finished, whatever the rounds and results say. What was played stays visible.\nNew rounds and results can no longer be entered.",
+    "finish.manualWinnerLabel": "Winner (optional)",
+    "finish.manualNoWinner": "No winner",
+    "finish.manualConfirm": "Yes, finish",
 
     "reset.button": "Reset tournament",
     "reset.title": "Delete all rounds and return the tournament to draft",

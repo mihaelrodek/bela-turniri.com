@@ -409,6 +409,22 @@ public class TournamentController {
         return Response.ok(tournamentMapper.toDetails(t)).build();
     }
 
+    /**
+     * "Završi ručno": the organiser (or an admin) closes the tournament by
+     * hand, with or without a winner. The body is optional — none at all
+     * means "no winner".
+     */
+    @POST
+    @Path("/{uuid}/finish-manual")
+    @Authenticated
+    @Transactional
+    public Response finishTournamentManually(@PathParam("uuid") String uuid,
+                                             @Valid ManualFinishRequest req) {
+        Tournaments t = lifecycleService.finishManually(
+                access.loadForEdit(uuid), req == null ? null : req.winnerPairId());
+        return Response.ok(tournamentMapper.toDetails(t)).build();
+    }
+
     @POST
     @Path("/{uuid}/reset")
     @Authenticated

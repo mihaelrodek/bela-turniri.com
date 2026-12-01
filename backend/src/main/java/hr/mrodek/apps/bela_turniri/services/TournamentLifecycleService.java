@@ -114,6 +114,47 @@ public class TournamentLifecycleService {
     }
 
     /**
+     * The organiser closes the tournament by hand ("Završi ručno"), from
+     * DRAFT or STARTED, whatever the bracket looks like — the tournament was
+     * played on paper, was called off, or simply never got its last round
+     * entered. Unlike {@link #finish} nothing is derived from the pairs:
+     *
+     * <ul>
+     *   <li>{@code winnerPairId} null → finished without a winner;</li>
+     *   <li>otherwise it must be a live, approved pair of THIS tournament
+     *       (400 {@code WINNER_PAIR_NOT_FOUND}) and its name is stored.</li>
+     * </ul>
+     *
+     * Rounds, matches and elimination flags are left exactly as they are, so
+     * what was played stays readable and "Resetiraj turnir" / the admin
+     * status override can still undo the decision. {@code started_at} is not
+     * touched: a tournament closed straight from DRAFT never started.
+     * Idempotent like {@link #finish}: an already-finished tournament is
+     * returned unchanged.
+     */
+    public Tournaments finishManually(Tournaments t, Long winnerPairId) {
+        if (t.getStatus() == TournamentStatus.FINISHED) {
+            return t;
+        }
+
+        String winnerName = null;
+        if (winnerPairId != null) {
+            // `findByTournament_Id` already leaves soft-deleted pairs out.
+            winnerName = pairRepo.findByTournament_Id(t.getId()).stream()
+                    .filter(p -> Objects.equals(p.getId(), winnerPairId) && !p.isPendingApproval())
+                    .map(p -> p.getName())
+                    .findFirst()
+                    .orElseThrow(() -> ApiCodes.badRequest("WINNER_PAIR_NOT_FOUND"));
+        }
+
+        t.setStatus(TournamentStatus.FINISHED);
+        t.setWinnerName(winnerName);
+        t.setUpdatedAt(OffsetDateTime.now());
+        broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
+        return t;
+    }
+
+    /**
      * Set (or clear) the silver + bronze names.
      *
      * <p>Both fields are nullable: a null/blank value clears that column so

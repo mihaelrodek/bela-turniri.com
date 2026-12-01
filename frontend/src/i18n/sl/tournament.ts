@@ -411,6 +411,13 @@ export const tournament: TournamentDict = {
     "finish.cannotFinishTitle": "Turnirja ni mogoče končati",
     "finish.alreadyFinished": "Turnir je že končan.",
     "finish.roundInProgress": "Zadnja runda še ni končana.",
+    "finish.manualButton": "Zaključi ročno",
+    "finish.manualHint": "Zapri turnir brez igranja do konca",
+    "finish.manualTitle": "Ročno zaključiti turnir?",
+    "finish.manualBody": "Turnir bo označen kot končan, ne glede na kroge in rezultate. Odigrano ostane vidno.\nNovih krogov in rezultatov ne bo več mogoče vnašati.",
+    "finish.manualWinnerLabel": "Zmagovalec (neobvezno)",
+    "finish.manualNoWinner": "Brez zmagovalca",
+    "finish.manualConfirm": "Da, zaključi",
 
     "reset.button": "Ponastavi turnir",
     "reset.title": "Izbriši vse runde in vrni turnir v osnutek",
