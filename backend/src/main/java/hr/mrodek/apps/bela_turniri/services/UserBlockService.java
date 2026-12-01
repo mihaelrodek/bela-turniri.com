@@ -44,6 +44,8 @@ public class UserBlockService {
     @Inject UserProfileRepository profileRepo;
     @Inject AvatarPresetService avatarPresets;
     @Inject DisplayNames displayNames;
+    @Inject GameNameService gameNames;
+    @Inject MessageService messages;
 
     /**
      * Block {@code blockedUid} on behalf of {@code blockerUid}. Idempotent —
@@ -86,8 +88,11 @@ public class UserBlockService {
                     e.getBlockedUid(),
                     displayNames.slugOf(p),
                     // A profile row that has vanished entirely still has to be
-                    // unblockable, so it gets the deleted-user label too.
-                    p == null ? displayNames.deletedLabel() : displayNames.nameOf(p),
+                    // unblockable, so it gets the deleted-user label too — unless
+                    // it is a player blocked at the card table (2026-10-12),
+                    // who may never have had a profile: their table name, or
+                    // "Gost" for a guest who never set one.
+                    p == null ? tableNameOr(e.getBlockedUid(), displayNames.deletedLabel()) : displayNames.nameOf(p),
                     avatarUrl,
                     p == null || p.isDeleted() ? null : avatarPresets.presetFor(p, avatarUrl)));
         }
@@ -106,6 +111,74 @@ public class UserBlockService {
         if (callerUid == null || callerUid.isBlank()) return null;
         // A count, not a fetch: this runs on every tournament listing.
         return blockRepo.count("blockerUid", callerUid) == 0 ? null : callerUid;
+    }
+
+    /* ===================== online game (2026-10-12) ===================== */
+
+    /**
+     * Block on behalf of a player at the card table. Same edge table as the
+     * profile-page block, so one block holds everywhere; the difference is
+     * who may be on either side: the game server presents guests
+     * ({@code guest:<64 hex>}) as well as Firebase uids, and a guest has no
+     * profile row for {@link #block} to insist on.
+     *
+     * @throws jakarta.ws.rs.WebApplicationException 400 {@code CANNOT_BLOCK_SELF}
+     *         or {@code INVALID_GAME_UID}
+     */
+    public void blockGamePlayer(String blockerUid, String blockedUid) {
+        if (!GameNameService.isValidUid(blockerUid) || !GameNameService.isValidUid(blockedUid)) {
+            throw ApiCodes.badRequest("INVALID_GAME_UID");
+        }
+        if (blockerUid.equals(blockedUid)) throw ApiCodes.badRequest("CANNOT_BLOCK_SELF");
+        if (blockRepo.exists(blockerUid, blockedUid)) return;
+        blockRepo.persist(new UserBlock(blockerUid, blockedUid));
+    }
+
+    /**
+     * Everything the game server needs about one player's blocks, both ways:
+     * whom they blocked (with a name, so the game's settings sheet can list
+     * and unblock them — a guest has no profile page to do it from) and who
+     * blocked them (uids only — that list is never shown to anyone, it only
+     * keeps the two apart at the table).
+     */
+    public GameBlockRelations gameRelations(String uid) {
+        if (!GameNameService.isValidUid(uid)) return new GameBlockRelations(List.of(), List.of());
+        List<UserBlock> mine = blockRepo.findByBlocker(uid);
+        var profiles = mine.isEmpty()
+                ? java.util.Map.<String, UserProfile>of()
+                : profileRepo.findByUids(mine.stream().map(UserBlock::getBlockedUid).toList());
+        var blocked = new ArrayList<GameBlockedPlayer>(mine.size());
+        for (UserBlock e : mine) {
+            String other = e.getBlockedUid();
+            String name = gameNames.nameFor(other);
+            if (name == null) {
+                UserProfile p = profiles.get(other);
+                // A nameless guest goes out EMPTY, not as "Gost": this request
+                // comes from the game server and carries no X-Locale, so the
+                // caller locale here is always Croatian. The game client puts
+                // its own translated label in the gap.
+                name = p != null ? displayNames.nameOf(p)
+                        : GameNameService.GUEST_UID.matcher(other).matches() ? ""
+                        : displayNames.deletedLabel();
+            }
+            blocked.add(new GameBlockedPlayer(other, name));
+        }
+        List<String> blockedBy = blockRepo.findByBlocked(uid).stream().map(UserBlock::getBlockerUid).toList();
+        return new GameBlockRelations(blocked, blockedBy);
+    }
+
+    public record GameBlockedPlayer(String uid, String name) {}
+
+    public record GameBlockRelations(List<GameBlockedPlayer> blocked, List<String> blockedBy) {}
+
+    /** The stored table name, else "Gost" for a guest uid, else {@code fallback}. */
+    private String tableNameOr(String uid, String fallback) {
+        String name = gameNames.nameFor(uid);
+        if (name != null) return name;
+        if (uid != null && GameNameService.GUEST_UID.matcher(uid).matches()) {
+            return messages.t("report.gamePlayer.guest");
+        }
+        return fallback;
     }
 
     /** True when either party has blocked the other. */

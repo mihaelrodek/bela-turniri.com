@@ -4,7 +4,7 @@
         "target": {
             "namespace": "android_app",
             "package_name": "games.bela.app",
-            "sha256_cert_fingerprints": ["REPLACE_WITH_GAMES_RELEASE_SHA256"]
+            "sha256_cert_fingerprints": ["95:2C:E6:2C:1E:45:0B:60:E6:22:D4:6E:51:D8:2B:AA:E5:43:31:50:62:9E:F1:E2:DF:84:AA:6B:84:6E:E3:98"]
         }
     }
 ]

@@ -1,6 +1,6 @@
 import React, { useEffect, useState, type ReactNode } from "react"
 import {
-    Box, Flex, HStack, IconButton, Image, Button, Container, Menu, Switch, Text, chakra, useBreakpointValue,
+    Box, Flex, HStack, IconButton, Image, Button, Container, Menu, Switch, Text, chakra,
     CloseButton, Drawer, Portal, VStack,
 } from "@chakra-ui/react"
 import { Link as RouterLink, useLocation, useMatch, useResolvedPath, useNavigate } from "react-router-dom"
@@ -22,8 +22,12 @@ import { useTranslation, usePlural } from "../i18n"
 import UserAvatar from "./avatars/UserAvatar"
 import { InstallAppButton } from "./InstallAppButton"
 import LanguagePicker from "./LanguagePicker"
+import ThemeChoice from "./ThemeChoice"
+import { DESIGN } from "../designFlags"
 import LiveDot from "./LiveDot"
-import { NAVBAR_H } from "./navChrome"
+import { NAVBAR_H, NAV_TOP, NAV_TOP_QUERY } from "./navChrome"
+import { useMediaQuery } from "../hooks/useMediaQuery"
+import { useShortLandscape } from "../hooks/useShortLandscape"
 import { SHORT_LANDSCAPE, SHORT_LANDSCAPE_QUERY } from "../utils/shortLandscape"
 import { open as openWhatsNew, useHasUnseenWhatsNew } from "../whatsNew/store"
 import { usePrefetchRoute } from "../hooks/usePrefetchRoute"
@@ -68,6 +72,19 @@ const SL_BAR_H = "39px"
  *  ~850 px of most current ones): the pill labels go visually hidden and the
  *  capsule is icons only. The label stays in the DOM as the link's name. */
 const SL_ICONS_ONLY = `@media ${SHORT_LANDSCAPE_QUERY} and (max-width: 899px)`
+/* ── Tablet / foldable widths (2026-10-12, owner) ───────────────────────────
+   The header row renders from 600 px (`NAV_TOP`), and the full row — mark +
+   wordmark, five pills with icon AND label, bela.games chip, user name — did
+   not fit until ~1100 px: on a Fold opened sideways (840–860 px) the capsule
+   ran over the wordmark. So the row sheds in steps instead:
+     600–767  icons-only pills (label kept as the link's name), mark only;
+     768–1023 labelled pills without their icons, mark only;
+     1024+    icon + label, wordmark, user name (truncated);
+     1280+    the bela.games chip.
+   The `min-height: 561px` keeps the md–lg rule off a phone held sideways,
+   whose own rules above decide there. */
+const TABLET_ICONS_ONLY = "@media screen and (max-width: 47.99rem)"
+const TABLET_LABELS_ONLY = "@media screen and (min-width: 48rem) and (max-width: 63.99rem) and (min-height: 561px)"
 const SR_ONLY = {
     position: "absolute",
     width: "1px",
@@ -151,14 +168,18 @@ function NavButton({
             onClick={onClick}
             onPointerEnter={prefetch}
             onFocus={prefetch}
-            css={{ [SHORT_LANDSCAPE]: { h: "28px", minW: "28px", px: "2", fontSize: "xs" } }}
+            css={{
+                [TABLET_ICONS_ONLY]: { px: "2.5", gap: "0" },
+                [SHORT_LANDSCAPE]: { h: "28px", minW: "28px", px: "2", fontSize: "xs" },
+            }}
         >
-            <RouterLink to={to}>
+            <RouterLink to={to} title={typeof children === "string" ? children : undefined}>
                 {/* The icon is decorative here — the link's own text is the
                     accessible name, so no aria-label and no title. */}
-                {icon && <Box as="span" display="inline-flex" flexShrink="0" aria-hidden="true">{icon}</Box>}
+                {icon && <Box as="span" display="inline-flex" flexShrink="0" aria-hidden="true"
+                    css={{ [TABLET_LABELS_ONLY]: { display: "none" } }}>{icon}</Box>}
                 <Box as="span" position="relative" display="inline-flex" alignItems="center"
-                    css={{ [SL_ICONS_ONLY]: SR_ONLY }}>
+                    css={{ [TABLET_ICONS_ONLY]: SR_ONLY, [SL_ICONS_ONLY]: SR_ONLY }}>
                     {children}
                     {!isActive && !liveBadge && isNew && <NewBadge ml="1.5" />}
                 </Box>
@@ -412,10 +433,20 @@ function PreferencesSection({ installPrompt }: { installPrompt: InstallPromptSta
                 borderColor="border.subtle"
                 onClick={(e) => e.stopPropagation()}
             >
-                <HStack justify="space-between">
-                    <MenuSectionLabel>{t("common.nav.themeLabel")}</MenuSectionLabel>
-                    <ThemeSwitch />
-                </HStack>
+                {/* Three choices since 2026-10-14 (design review): Sustav ·
+                    Svijetla · Tamna, stacked like the language picker below —
+                    a two-state switch cannot say "follow the device". */}
+                {DESIGN.systemTheme ? (
+                    <>
+                        <MenuSectionLabel>{t("common.nav.themeLabel")}</MenuSectionLabel>
+                        <Box mt="1.5"><ThemeChoice size="xs" /></Box>
+                    </>
+                ) : (
+                    <HStack justify="space-between">
+                        <MenuSectionLabel>{t("common.nav.themeLabel")}</MenuSectionLabel>
+                        <ThemeSwitch />
+                    </HStack>
+                )}
             </Box>
             <Box
                 px="3"
@@ -528,7 +559,8 @@ function UserMenu({ tourAnchor, compact }: { tourAnchor?: string; compact?: bool
                         fontWeight="semibold"
                     />
                     {!compact && (
-                        <Box display={{ base: "none", lg: "block" }} fontSize="sm" fontWeight="medium">
+                        <Box display={{ base: "none", lg: "block" }} fontSize="sm" fontWeight="medium"
+                            maxW="160px" truncate>
                             {user.displayName || user.email}
                         </Box>
                     )}
@@ -576,7 +608,11 @@ function UserMenu({ tourAnchor, compact }: { tourAnchor?: string; compact?: bool
 function GamesSiteLinkChip() {
     return (
         <Button asChild size="sm" variant="outline" rounded="full" color="fg.muted" borderColor="border.subtle"
-            css={{ [SHORT_LANDSCAPE]: { display: "none" } }}>
+            flexShrink="0"
+            // 1280 px and up only (2026-10-12, owner): below that the row
+            // needs this width for the pills; /igra's GamesSiteBanner still
+            // carries the pointer at every width.
+            css={{ display: "none", "@media screen and (min-width: 80rem)": { display: "inline-flex" }, [SHORT_LANDSCAPE]: { display: "none" } }}>
             <chakra.a
                 href={GAMES_ORIGIN}
                 target="_blank"
@@ -861,8 +897,8 @@ function GamesSideMenu({ tourAnchor }: { tourAnchor?: string }) {
 function GamesMobileBar({ tourAnchor }: { tourAnchor?: string }) {
     const { t } = useTranslation()
     return (
-        <Flex display={{ base: "flex", md: "none" }} h={BAR_H} align="center" position="relative"
-            css={{ [SHORT_LANDSCAPE]: { display: "none" } }}>
+        <Flex display="flex" h={BAR_H} align="center" position="relative"
+            css={{ [NAV_TOP]: { display: "none" }, [SHORT_LANDSCAPE]: { display: "none" } }}>
             <RouterLink to={homePath} aria-label={t("common.nav.brandAriaLabel", { site: siteName })} style={{ display: "inline-flex" }}>
                 <BrandMark alt="" h="30px" w="auto" />
             </RouterLink>
@@ -891,7 +927,12 @@ export default function NavBar() {
      * by deferring evaluation to the client (the actual desktop SPA build
      * runs in the browser anyway).
      */
-    const isMobile = useBreakpointValue({ base: true, md: false }, { ssr: false }) ?? false
+    // 2026-10-12, owner: "mobile" now means "the header row is not the one
+    // drawn" — below 600 px (`NAV_TOP_QUERY`) and not a phone held sideways,
+    // which renders the header row at any width.
+    const navTop = useMediaQuery(NAV_TOP_QUERY)
+    const shortLandscape = useShortLandscape()
+    const isMobile = !navTop && !shortLandscape
 
     // NavBar itself is not hidden on the table page (`/igra/soba/:id`) — only
     // MobileTabBar is — so its desktop capsule keeps rendering there too, and
@@ -1020,14 +1061,21 @@ export default function NavBar() {
                 }}
             >
                 <Box
-                    display={{ base: "none", md: "grid" }}
+                    display="none"
                     h={BAR_H}
+                    // `auto` minimums on the sides: when the right cluster is
+                    // wider than its half (a long name, the chip), the capsule
+                    // slides off-centre instead of the row overflowing.
                     gridTemplateColumns="1fr auto 1fr"
                     alignItems="center"
-                    gap={3}
-                    // Shown at every width on a phone held sideways — the
-                    // mobile bar and the bottom tab bar step aside there.
-                    css={{ [SHORT_LANDSCAPE]: { display: "grid", h: SL_BAR_H, gap: "2" } }}
+                    gap={{ base: "2", lg: "3" }}
+                    // From 600 px (`NAV_TOP`), and at every width on a phone
+                    // held sideways — the mobile bar and the bottom tab bar
+                    // step aside in both.
+                    css={{
+                        [NAV_TOP]: { display: "grid" },
+                        [SHORT_LANDSCAPE]: { display: "grid", h: SL_BAR_H, gap: "2" },
+                    }}
                 >
                     <Box>
                         {/* Brand mark — rendered as a plain link, NOT a Button.
@@ -1061,7 +1109,11 @@ export default function NavBar() {
                                 />
                                 <Box
                                     as="span"
-                                    display={{ base: "none", sm: "inline" }}
+                                    // lg+ only: from 600 to 1023 px the pills
+                                    // need the width (2026-10-12, owner — the
+                                    // capsule ran over it on a Fold).
+                                    display={{ base: "none", lg: "inline" }}
+                                    whiteSpace="nowrap"
                                     // The link's aria-label still names the site.
                                     css={{ [SHORT_LANDSCAPE]: { display: "none" } }}
                                     fontFamily="heading"
@@ -1130,8 +1182,8 @@ export default function NavBar() {
                 {isGamesSite ? (
                     <GamesMobileBar tourAnchor={isMobile ? "help-install" : undefined} />
                 ) : (
-                    <Flex display={{ base: "flex", md: "none" }} h={BAR_H} align="center" gap="1"
-                        css={{ [SHORT_LANDSCAPE]: { display: "none" } }}>
+                    <Flex display="flex" h={BAR_H} align="center" gap="1"
+                        css={{ [NAV_TOP]: { display: "none" }, [SHORT_LANDSCAPE]: { display: "none" } }}>
                         <chakra.a
                             asChild
                             display="inline-flex"

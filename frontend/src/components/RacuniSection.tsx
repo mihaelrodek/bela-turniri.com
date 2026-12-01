@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import {
-    Badge,
-    Box,
-    Button,
-    HStack,
-    IconButton,
-    Spinner,
-    Text,
-    VStack,
-} from "@chakra-ui/react"
+import { Badge, Box, Button, HStack, IconButton, Portal, Spinner, Text, VStack } from "@chakra-ui/react"
 import {
     FiChevronDown,
     FiChevronRight,
@@ -382,7 +373,7 @@ export default function RacuniSection({
                     bg="bg.panel"
                     borderWidth="1px"
                     borderColor="border.subtle"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     shadow="card"
                     p={{ base: "4", md: "5" }}
                 >
@@ -480,7 +471,7 @@ export default function RacuniSection({
                                         gap="2"
                                         borderWidth="1px"
                                         borderColor="border.subtle"
-                                        rounded="lg"
+                                        rounded="l2" /* was lg */
                                         px="3"
                                         py="2"
                                     >
@@ -554,7 +545,7 @@ export default function RacuniSection({
                     borderWidth="1px"
                     borderColor="border.subtle"
                     borderStyle="dashed"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                 >
                     <EmptyState
                         compact
@@ -582,7 +573,7 @@ export default function RacuniSection({
                                         {roundCollapsed ? <FiChevronRight size={14} /> : <FiChevronDown size={14} />}
                                     </Box>
                                     <Text
-                                        fontSize="2xs"
+                                        fontSize="11px" /* was 2xs */
                                         fontWeight="semibold"
                                         fontFamily="mono"
                                         fontVariantNumeric="tabular-nums"
@@ -616,7 +607,7 @@ export default function RacuniSection({
                                                         borderColor="border.subtle"
                                                         borderLeftWidth="3px"
                                                         borderLeftColor="green.solid"
-                                                        rounded="md"
+                                                        rounded="l2" /* was md */
                                                         bg="bg.panel"
                                                         opacity={0.65}
                                                         px="2.5"
@@ -657,7 +648,7 @@ export default function RacuniSection({
                                                     borderColor={b.paid ? "border.subtle" : "border.emphasized"}
                                                     borderLeftWidth="3px"
                                                     borderLeftColor={b.paid ? "green.solid" : "yellow.solid"}
-                                                    rounded="md"
+                                                    rounded="l2" /* was md */
                                                     bg="bg.panel"
                                                     px="3"
                                                     py="2.5"
@@ -774,6 +765,10 @@ export default function RacuniSection({
                 list is scrolled. The wrapper ignores pointer events so it never
                 blocks the rows beside the button. */}
             {canLoadBills && (
+                // Portalled (2026-10-29): inside `.app-page-container` — a size
+                // container — an older Android WebView pins `fixed` to the
+                // bottom of the PAGE, not the viewport (see GameLobbyPage's dock).
+                <Portal>
                 <Box
                     // FIXED to the viewport, not sticky: sticky sits right after
                     // the content, so with few or no bills it floated mid-page
@@ -802,6 +797,7 @@ export default function RacuniSection({
                         <FiPlus /> {t("tournament.waiter.extra.add")}
                     </Button>
                 </Box>
+                </Portal>
             )}
             {/* Space under the list so the last bill can scroll clear of the button. */}
             {canLoadBills && <Box h={{ base: "72px", md: "56px" }} aria-hidden="true" />}

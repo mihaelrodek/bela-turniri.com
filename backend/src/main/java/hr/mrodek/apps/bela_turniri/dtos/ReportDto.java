@@ -11,6 +11,11 @@ import java.time.OffsetDateTime;
  * since been deleted, which is a real and expected state: the report outlives
  * its target on purpose, so the admin can still see what was reported and
  * when. The raw {@code targetType} / {@code targetId} are always there.
+ *
+ * <p>{@code targetSlug} (2026-10-12) is the reported person's profile slug for
+ * a PROFILE or GAME_PLAYER report, so the inbox can link to {@code /profil/…}
+ * — {@code targetId} is a uid, which that route does not accept. Null for a
+ * guest, a deleted account, or any other target type.
  */
 public record ReportDto(
         Long id,
@@ -23,6 +28,7 @@ public record ReportDto(
         OffsetDateTime createdAt,
         OffsetDateTime resolvedAt,
         String resolution,
-        String adminNote
+        String adminNote,
+        String targetSlug
 ) {
 }

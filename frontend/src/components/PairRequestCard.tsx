@@ -69,7 +69,7 @@ function TournamentBlock({
                     h="full"
                     px="2.5"
                     py="2"
-                    rounded="lg"
+                    rounded="l2" /* was lg */
                     borderWidth="1px"
                     borderColor="border.subtle"
                     bg="bg.subtle"
@@ -150,7 +150,7 @@ export default function PairRequestCard({
             gap="3"
             p="4"
             h="full"
-            rounded="xl"
+            rounded="l3" /* was xl */
             borderWidth="1px"
             borderColor="border.subtle"
             bg="bg.panel"
@@ -176,7 +176,7 @@ export default function PairRequestCard({
                     >
                         {r.playerName}
                     </Text>
-                    <Text fontSize="2xs" color="fg.muted" mt="0.5">
+                    <Text fontSize="11px" /* was 2xs */ color="fg.muted" mt="0.5">
                         {t("pages.findPair.card.postedAt", { date: formatDate(r.createdAt, "—") })}
                     </Text>
                 </Box>
@@ -258,7 +258,7 @@ export function PairRequestCardSkeleton() {
             align="stretch"
             gap="3"
             p="4"
-            rounded="xl"
+            rounded="l3" /* was xl */
             borderWidth="1px"
             borderColor="border.subtle"
             bg="bg.panel"
@@ -267,7 +267,7 @@ export function PairRequestCardSkeleton() {
                 <Skeleton w="36px" h="36px" rounded="full" />
                 <Skeleton h="4" flex="1" />
             </HStack>
-            <Skeleton h="56px" rounded="lg" />
+            <Skeleton h="56px" rounded="l2" /* was lg */ />
             <Skeleton h="3" w="70%" />
             <Skeleton h="4" w="45%" />
         </VStack>

@@ -5,6 +5,7 @@ import { PairAvatar } from "../../../components/PairsSection"
 import { useTranslation } from "../../../i18n"
 import type { RoundLocal } from "../../../utils/tournamentMatch"
 import type { PairShort } from "../../../types/pairs"
+import { TABLET_DIALOG, TABLET_DIALOG_PART } from "../tabletCss"
 
 type Played = {
     round: number
@@ -77,7 +78,7 @@ export default function PairInfoDialog({
         >
             <Dialog.Backdrop />
             <Dialog.Positioner>
-                <Dialog.Content maxW="md">
+                <Dialog.Content maxW="md" css={TABLET_DIALOG}>
                     {!pair ? null : (
                         <>
                             <Dialog.Header
@@ -85,6 +86,7 @@ export default function PairInfoDialog({
                                 px="4"
                                 borderBottomWidth="1px"
                                 borderColor="border.emphasized"
+                                css={TABLET_DIALOG_PART}
                             >
                                 <HStack gap="3" align="center">
                                     <PairAvatar name={pair.name} eliminated={pair.isEliminated} />
@@ -102,7 +104,7 @@ export default function PairInfoDialog({
                                     </IconButton>
                                 </HStack>
                             </Dialog.Header>
-                            <Dialog.Body py="4" px="4">
+                            <Dialog.Body py="4" px="4" css={TABLET_DIALOG_PART}>
                                 {/* Stat summary */}
                                 <HStack gap="6" mb="4" wrap="wrap">
                                     <Box>
@@ -132,7 +134,7 @@ export default function PairInfoDialog({
                                         borderWidth="1px"
                                         borderColor="border.emphasized"
                                         borderStyle="dashed"
-                                        rounded="md"
+                                        rounded="l2" /* was md */
                                         py="8"
                                         px="4"
                                         textAlign="center"
@@ -148,7 +150,7 @@ export default function PairInfoDialog({
                                                 key={i}
                                                 borderWidth="1px"
                                                 borderColor="border.emphasized"
-                                                rounded="md"
+                                                rounded="l2" /* was md */
                                                 p="2.5"
                                                 bg={
                                                     x.isBye

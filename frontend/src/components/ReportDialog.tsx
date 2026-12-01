@@ -49,14 +49,21 @@ export default function ReportDialog({
     targetLabel,
     open,
     onClose,
+    submit,
 }: {
     targetType: ReportTargetType
-    /** UUID (tournament), pair id as a string, or slug (profile). */
+    /** UUID (tournament), pair id as a string, slug (profile) or game uid. */
     targetId: string
     /** What the reader sees they are reporting — shown in the dialog body. */
     targetLabel: string
     open: boolean
     onClose: () => void
+    /**
+     * Send the report some other way than `POST /reports` — the card table
+     * files through the game socket so guests can report too (2026-10-12).
+     * Rejects with `{ code }` (a game `ErrorCode`) or an axios error.
+     */
+    submit?: (reason: ReportReason, message: string | undefined) => Promise<void>
 }) {
     const { t } = useTranslation()
     const [reason, setReason] = useState<ReportReason>("SPAM")
@@ -76,12 +83,16 @@ export default function ReportDialog({
     async function onSubmit() {
         try {
             setBusy(true)
-            await createReport({
-                targetType,
-                targetId,
-                reason,
-                message: message.trim() || undefined,
-            })
+            if (submit) {
+                await submit(reason, message.trim() || undefined)
+            } else {
+                await createReport({
+                    targetType,
+                    targetId,
+                    reason,
+                    message: message.trim() || undefined,
+                })
+            }
             showSuccess(t("profile.report.success"))
             onClose()
         } catch (err) {
@@ -89,12 +100,23 @@ export default function ReportDialog({
             // backend's bare codes (ApiCodes) are never shown as-is.
             const res = (err as { response?: { status?: number; data?: unknown } } | null)?.response
             const data = res?.data
-            const code = typeof data === "string"
+            // A game-socket refusal carries its code directly on the error.
+            const gameCode = typeof (err as { code?: unknown } | null)?.code === "string" && !res
+                ? String((err as { code: string }).code)
+                : ""
+            const code = gameCode || (typeof data === "string"
                 ? data.trim()
                 : typeof (data as { code?: unknown } | null)?.code === "string"
                     ? String((data as { code: string }).code)
-                    : ""
-            if (res?.status === 429) {
+                    : "")
+            if (code === "ALREADY_REPORTED") {
+                showError(t("profile.report.error.already"))
+            } else if (gameCode === "RATE_LIMITED") {
+                showError(t("profile.report.error.rateLimited"))
+            } else if (gameCode) {
+                const detail = (err as { message?: string }).message
+                showError(t("profile.report.error.generic"), detail && detail !== "timeout" ? detail : undefined)
+            } else if (res?.status === 429) {
                 showError(t("profile.report.error.rateLimited"))
             } else if (res?.status === 400 && code === "CANNOT_REPORT_SELF") {
                 showError(t("profile.report.error.self"))

@@ -249,7 +249,7 @@ export function DrinkTemplateEditor({
             {!loading && (
                 <Box
                     p="3"
-                    rounded="md"
+                    rounded="l2" /* was md */
                     borderWidth="1px"
                     borderColor="border.emphasized"
                     bg="bg.subtle"

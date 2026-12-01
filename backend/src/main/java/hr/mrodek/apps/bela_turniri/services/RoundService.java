@@ -14,6 +14,7 @@ import hr.mrodek.apps.bela_turniri.model.Pairs;
 import hr.mrodek.apps.bela_turniri.model.Rounds;
 import hr.mrodek.apps.bela_turniri.model.Tournaments;
 import hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster;
+import hr.mrodek.apps.bela_turniri.repository.MatchDrinkRepository;
 import hr.mrodek.apps.bela_turniri.repository.MatchesRepository;
 import hr.mrodek.apps.bela_turniri.repository.PairsRepository;
 import hr.mrodek.apps.bela_turniri.repository.RoundsRepository;
@@ -48,11 +49,18 @@ import java.util.stream.Collectors;
 public class RoundService {
 
     @Inject
+    TournamentAccess access;
+    @Inject
+    CurrentUser currentUser;
+
+    @Inject
     TournamentsRepository tournamentsRepo;
     @Inject
     RoundsRepository roundsRepo;
     @Inject
     MatchesRepository matchesRepo;
+    @Inject
+    MatchDrinkRepository drinkRepo;
     @Inject
     PairsRepository pairsRepo;
     @Inject
@@ -95,13 +103,61 @@ public class RoundService {
                         LinkedHashMap::new,
                         Collectors.toList()));
 
+        // Which tables have drinks is the organiser's business: this list is
+        // public, so everyone else gets hasDrinks = null (and no extra query).
+        // Exception: a signed-in participant of a match (submitter or claimed
+        // co-owner of either pair — the same rule the bill GET authorises)
+        // gets the truth for THEIR OWN matches, so the bill control and the
+        // push `?bill=` auto-open survive an emptied price list. Anonymous
+        // callers have no uid, so their body (and its weak ETag) is unchanged.
+        boolean withDrinks = access.canManage(t);
+        Set<Long> ownMatchIds = Set.of();
+        Set<Long> ownWithDrinks = Set.of();
+        if (withDrinks) {
+            // ONE drink query for the whole tournament, not one per round:
+            // this list is polled and refetched on every live `match` ping.
+            ownMatchIds = byRound.values().stream()
+                    .flatMap(List::stream)
+                    .map(Matches::getId)
+                    .collect(Collectors.toSet());
+            if (!ownMatchIds.isEmpty()) {
+                ownWithDrinks = drinkRepo.matchIdsWithDrinks(ownMatchIds);
+            }
+        } else {
+            String me = currentUser.uidOrNull();
+            if (me != null && !me.isBlank()) {
+                // Pairs are join-fetched above, so this is in memory; then ONE
+                // drink query over just the caller's own matches.
+                ownMatchIds = byRound.values().stream()
+                        .flatMap(List::stream)
+                        .filter(m -> MatchBillService.isParticipantOf(m, me))
+                        .map(Matches::getId)
+                        .collect(Collectors.toSet());
+                if (!ownMatchIds.isEmpty()) {
+                    ownWithDrinks = drinkRepo.matchIdsWithDrinks(ownMatchIds);
+                }
+            }
+        }
         List<RoundDto> out = new ArrayList<>();
         for (var r : rounds) {
             var dto = mapper.toRoundDto(r);
             var matches = byRound.getOrDefault(r.getId(), List.of());
-            out.add(new RoundDto(dto.id(), dto.number(), dto.status(), mapper.toMatchDtoList(matches)));
+            List<MatchDto> matchDtos;
+            if (ownMatchIds.isEmpty()) {
+                matchDtos = mapper.toMatchDtoList(matches);
+            } else {
+                matchDtos = stampHasDrinks(mapper.toMatchDtoList(matches), ownMatchIds, ownWithDrinks);
+            }
+            out.add(new RoundDto(dto.id(), dto.number(), dto.status(), matchDtos));
         }
         return out;
+    }
+
+    /** Stamp {@code hasDrinks} only on {@code stampIds}; every other match keeps null. */
+    private static List<MatchDto> stampHasDrinks(List<MatchDto> dtos, Set<Long> stampIds, Set<Long> withDrinks) {
+        return dtos.stream()
+                .map(d -> stampIds.contains(d.id()) ? d.withHasDrinks(withDrinks.contains(d.id())) : d)
+                .toList();
     }
 
     @Transactional
@@ -341,6 +397,9 @@ public class RoundService {
 
         broadcast(t, LiveBroadcaster.SCOPE_MATCH);
 
+        // hasDrinks stays null here on purpose: a score save cannot change it and
+        // this is the hottest write (one SELECT saved per save). The SPA merge
+        // (useTournamentData matchScore outcome) keeps the row's existing value.
         return mapper.toMatchDto(m);
     }
 
@@ -504,11 +563,26 @@ public class RoundService {
 
         // 4) Return updated RoundDto (with ordered matches)
         var base = mapper.toRoundDto(round);
-        var matchDtos = mapper.toMatchDtoList(matchesInRound);
+        var matchDtos = toMatchDtos(matchesInRound);
         return new RoundDto(base.id(), base.number(), base.status(), matchDtos);
     }
 
     /* ===================== helpers ===================== */
+
+    /**
+     * Map matches and stamp {@code hasDrinks} (one query for the batch). The
+     * SPA needs it to keep the bill control on a table that already has drinks
+     * after the price list was emptied. Organiser/admin only: the callers are
+     * the edit-gated mutations and the manager branch of the public list.
+     */
+    private List<MatchDto> toMatchDtos(List<Matches> matches) {
+        var dtos = mapper.toMatchDtoList(matches);
+        if (dtos.isEmpty()) return dtos;
+        Set<Long> withDrinks = drinkRepo.matchIdsWithDrinks(matches.stream().map(Matches::getId).toList());
+        return dtos.stream()
+                .map(d -> d.withHasDrinks(withDrinks.contains(d.id())))
+                .toList();
+    }
 
     private int nextRoundNumber(Tournaments t) {
         return roundsRepo.findTopByTournamentOrderByNumberDesc(t)

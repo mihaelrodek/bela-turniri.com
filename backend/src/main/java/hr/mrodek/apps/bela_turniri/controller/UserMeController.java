@@ -1,6 +1,7 @@
 package hr.mrodek.apps.bela_turniri.controller;
 
 import hr.mrodek.apps.bela_turniri.dtos.BlockedUserDto;
+import hr.mrodek.apps.bela_turniri.dtos.GameStatsDetailsDto;
 import hr.mrodek.apps.bela_turniri.dtos.GameStatsDto;
 import hr.mrodek.apps.bela_turniri.services.GameNameService;
 import hr.mrodek.apps.bela_turniri.dtos.MyTournamentParticipationDto;
@@ -168,6 +169,18 @@ public class UserMeController {
     }
 
     /**
+     * The detailed statistics on the profile (2026-10-28): record against
+     * people and against bots kept apart, win streaks, the last ten results,
+     * the per-day activity the month/year calendar pages through. See
+     * {@link GameStatsDetailsDto}.
+     */
+    @GET
+    @Path("/game-stats/details")
+    public GameStatsDetailsDto gameStatsDetails() {
+        return gameStatsService.detailsFor(currentUser.requireUid());
+    }
+
+    /**
      * Current user's karma, derived on the spot: {@code 10 −} the games they
      * abandoned in the last 30 days, floor 0. The response also carries the
      * two window figures ({@code recentAbandons}, {@code recentGames}), the
@@ -192,7 +205,7 @@ public class UserMeController {
         // empty DTO here would hide a name the player can see at the table.
         if (p == null) {
             return new UserProfileDto(null, null, null, null, null, null, null,
-                    gameNameService.nameFor(uid), null);
+                    gameNameService.nameFor(uid), null, false);
         }
         return toDto(p);
     }
@@ -211,8 +224,12 @@ public class UserMeController {
             // carries below still wins over it.
             avatarPresets.assignDefaultIfMissing(existing);
         }
+        String oldPhone = existing.getPhone();
+        String oldPhoneCountry = existing.getPhoneCountry();
         existing.setPhoneCountry(blank(body.phoneCountry()));
         existing.setPhone(blank(body.phone()));
+        boolean phoneChanged = !java.util.Objects.equals(oldPhone, existing.getPhone())
+                || !java.util.Objects.equals(oldPhoneCountry, existing.getPhoneCountry());
         // body.avatarUrl is intentionally ignored — avatars are managed via
         // the dedicated /avatar endpoints, not via PUT /profile.
         // The CHARACTER, unlike the photo, is writable here: it is a choice
@@ -221,11 +238,27 @@ public class UserMeController {
         // INVALID_AVATAR_PRESET. Picking one never touches the photo; which of
         // the two shows is decided in AvatarPresetService.presetFor.
         avatarPresets.applyFromRequest(existing, body.avatarPreset());
-        // Theme: accept "light" or "dark", silently ignore anything else
+        // Phone on the public profile (owner decision 2026-10-30): null =
+        // unchanged, so an older client or a PUT that never heard of the
+        // field cannot silently publish or hide the number.
+        if (body.phonePublic() != null) {
+            existing.setPhonePublic(body.phonePublic());
+        } else if (phoneChanged) {
+            // Consent was given for the OLD number; a client that does not
+            // send phonePublic (older shell, cached PWA) must not publish a
+            // new one with it.
+            existing.setPhonePublic(false);
+        }
+        // No number, nothing to publish — enforced here, not only in the SPA.
+        if (existing.getPhone() == null) {
+            existing.setPhonePublic(false);
+        }
+        // Theme: accept "light", "dark" or "system" (follow the OS — added
+        // 2026-10-14, design review), silently ignore anything else
         // (defensive against stale clients).
         if (body.colorMode() != null) {
             String cm = body.colorMode().trim().toLowerCase();
-            if ("light".equals(cm) || "dark".equals(cm)) {
+            if ("light".equals(cm) || "dark".equals(cm) || "system".equals(cm)) {
                 existing.setColorMode(cm);
             }
         }
@@ -388,7 +421,8 @@ public class UserMeController {
             throw new BadRequestException(messages.t("push.device.missingFields"));
         }
         boolean created = pushDevices.register(
-                currentUser.requireUid(), body.token(), body.platform(), body.locale(), body.appVersion());
+                currentUser.requireUid(), body.token(), body.platform(), body.locale(), body.appVersion(),
+                body.appId());
         return Response.status(created ? Response.Status.CREATED : Response.Status.OK).build();
     }
 
@@ -495,7 +529,8 @@ public class UserMeController {
                 // who never reach this controller (UserProfileDto.gameName).
                 gameNameService.nameFor(p.getUserUid()),
                 // Precedence lives in one place — see AvatarPresetService.
-                avatarPresets.presetFor(p, avatarUrl));
+                avatarPresets.presetFor(p, avatarUrl),
+                p.isPhonePublic());
     }
 
     private MyTournamentParticipationDto toDto(Pairs p) {

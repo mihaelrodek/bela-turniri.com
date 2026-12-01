@@ -13,6 +13,10 @@ public class TournamentDrinkPriceRepository implements PanacheRepository<Tournam
         return list("tournament.id = ?1 order by sortOrder, id", tournamentId);
     }
 
+    public boolean existsByTournamentId(Long tournamentId) {
+        return count("tournament.id", tournamentId) > 0;
+    }
+
     public long deleteByTournamentId(Long tournamentId) {
         return delete("tournament.id", tournamentId);
     }

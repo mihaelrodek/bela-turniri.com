@@ -57,7 +57,7 @@ export const releasesEn: Release[] = [
                 ],
             },
             {
-                heading: "Bela Online",
+                heading: "Belot Games",
                 area: "game",
                 sections: [
                     {
@@ -83,16 +83,16 @@ export const releasesEn: Release[] = [
     {
         version: "v3",
         date: "2026-09-18",
-        title: "Bela Online is live",
+        title: "Belot Games is live",
         groups: [
             {
-                heading: "Bela Online",
+                heading: "Belot Games",
                 area: "game",
                 sections: [
                     {
                         title: "Play Bela live now!",
                         body: [
-                            "Bela Online is live.",
+                            "Belot Games is live.",
                             "More improvements coming soon.",
                         ],
                     },

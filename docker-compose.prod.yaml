@@ -156,7 +156,7 @@ services:
       # returns ready=false and the frontend hook silently no-ops.
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:mihael.rodek1@gmail.com}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:info@kodek.hr}
 
       # Native push (FCM) for the iOS/Android apps, alongside Web Push above.
       # Service account for the SAME Firebase project as FIREBASE_PROJECT_ID;
@@ -166,6 +166,16 @@ services:
       FIREBASE_SERVICE_ACCOUNT_JSON: ${FIREBASE_SERVICE_ACCOUNT_JSON:-}
       FIREBASE_SERVICE_ACCOUNT_FILE: ${FIREBASE_SERVICE_ACCOUNT_FILE:-}
       FCM_ANDROID_CHANNEL_ID: ${FCM_ANDROID_CHANNEL_ID:-bela}
+
+      # Native push (Huawei Push Kit) for Android phones without Google
+      # services. AppGallery Connect OAuth 2.0 client ID + client secret.
+      # Optional: unset = HMS disabled, no warning. See DEPLOY.md ->
+      # "Native push (Huawei Push Kit)". One pair per app: HMS_CLIENT_* =
+      # Bela Turniri, HMS_GAMES_CLIENT_* = Belot Games.
+      HMS_CLIENT_ID: ${HMS_CLIENT_ID:-}
+      HMS_CLIENT_SECRET: ${HMS_CLIENT_SECRET:-}
+      HMS_GAMES_CLIENT_ID: ${HMS_GAMES_CLIENT_ID:-}
+      HMS_GAMES_CLIENT_SECRET: ${HMS_GAMES_CLIENT_SECRET:-}
 
       # Outgoing e-mail (Resend). If RESEND_API_KEY is unset the backend
       # boots and the contact form still stores every message - it just

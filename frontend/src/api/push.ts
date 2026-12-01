@@ -51,13 +51,17 @@ export type PushSubscriptionJSON = {
 /** Body of `PUT /push/device` — see `PushBootstrap.tsx`'s native branch. */
 export type RegisterPushDeviceRequest = {
     token: string
-    platform: "ios" | "android"
+    /** "huawei" = Android without Google services, delivered via Huawei Push
+     *  Kit (not FCM). */
+    platform: "ios" | "android" | "huawei"
     locale?: string
     appVersion?: string
+    /** Bundle / application id of the installing app (max 64, backend trims). */
+    appId?: string
 }
 
 /**
- * Upsert an FCM device token (native iOS/Android only — the web path uses
+ * Upsert a device token — FCM for ios/android, Huawei Push Kit for huawei (native only — the web path uses
  * `registerPushSubscription` above). Idempotent on the backend, so calling
  * it again on every `tokenReceived` just refreshes the row.
  */

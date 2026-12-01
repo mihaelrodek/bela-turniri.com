@@ -4,6 +4,8 @@ import { FiAward, FiBookOpen, FiClock, FiEdit2, FiLink, FiSave, FiX } from "reac
 
 import MatchBillButton from "../../../components/MatchBillButton"
 import { useTranslation } from "../../../i18n"
+import Plocica from "../../../components/Plocica"
+import { SITE_DESIGN } from "../../../designFlagsSite"
 import {
     MATCH_ACTION_COL_W_OWNER,
     MATCH_ACTION_COL_W_OWNER_PHONE,
@@ -19,6 +21,15 @@ import {
 } from "../../../utils/tournamentMatch"
 import type { OrganiserBlokLink } from "../../../api/blokLink"
 import type { PairShort } from "../../../types/pairs"
+import { useTablet } from "../../../utils/tablet"
+
+/** Motif 1 on the phone layout: the score column sits behind one vertical
+ *  rule shared by both rows, like the paper blok's MI | ONI line. */
+const SCORE_RULE_PHONE = {
+    pl: "2",
+    borderLeftWidth: "1px",
+    borderColor: "border.emphasized",
+} as const
 
 export type MatchRowProps = {
     /** Only the id and the completed flag are read — passing the whole round
@@ -36,6 +47,8 @@ export type MatchRowProps = {
     viewerUid?: string | null
     /** `?bill=` deep link: MatchBillButton auto-opens when this is its id. */
     autoOpenBillId: number | null
+    /** False when the tournament has no price list: no per-table bill then. */
+    billsEnabled?: boolean
     savingMatchId: number | null
     onSaveMatch: (roundId: number, m: MatchLocal) => void
     onSaveEditedMatch: (roundId: number, m: MatchLocal) => void
@@ -69,6 +82,7 @@ function MatchRow({
     canEdit,
     viewerUid,
     autoOpenBillId,
+    billsEnabled = true,
     savingMatchId,
     onSaveMatch,
     onSaveEditedMatch,
@@ -80,6 +94,10 @@ function MatchRow({
     onEndBlokLink,
 }: MatchRowProps) {
     const { t: tr } = useTranslation()
+    /* 2026-10-29, owner: a tablet lays the round out as a grid of cards, so
+       every row takes the phone scoreboard shell (44px controls, wrapping
+       names) whatever the breakpoint says. */
+    const tablet = useTablet()
 
     const a = m.pair1Name ?? (m.pair1Id ? pairById.get(m.pair1Id)?.name : undefined) ?? "—"
     const b = m.pair2Name ?? (m.pair2Id ? pairById.get(m.pair2Id)?.name : undefined) ?? (m.pair2Id ? "—" : "-")
@@ -106,7 +124,7 @@ function MatchRow({
         borderColor: palette ? `${palette}.muted` : "border.emphasized",
         borderLeftWidth: "3px",
         borderLeftColor: palette ? `${palette}.solid` : "border.emphasized",
-        rounded: "md",
+        rounded: "l2", // was "md"
         bg: "bg.panel",
     } as const
 
@@ -143,12 +161,12 @@ function MatchRow({
                 <Text
                     fontWeight="semibold"
                     fontSize="sm"
-                    lineHeight={{ base: "1.25", md: "normal" }}
+                    lineHeight={tablet ? "1.25" : { base: "1.25", md: "normal" }}
                     flex="1"
                     minW="0"
-                    overflow={{ base: "visible", md: "hidden" }}
+                    overflow={tablet ? "visible" : { base: "visible", md: "hidden" }}
                     textOverflow="ellipsis"
-                    whiteSpace={{ base: "normal", md: "nowrap" }}
+                    whiteSpace={tablet ? "normal" : { base: "normal", md: "nowrap" }}
                     wordBreak="break-word"
                 >
                     {a}
@@ -175,8 +193,10 @@ function MatchRow({
        controls are pressed at the table, one-handed, and an xs icon button is
        a ~24px target — under every tap-target guideline there is. The desktop
        grid keeps the dense original. */
-    const tapSize: { base: "md"; md: "xs" } = { base: "md", md: "xs" }
-    const tapBox = { minW: { base: "44px", md: "auto" }, minH: { base: "44px", md: "auto" } }
+    const tapSize: "md" | { base: "md"; md: "xs" } = tablet ? "md" : { base: "md", md: "xs" }
+    const tapBox = tablet
+        ? { minW: "44px", minH: "44px" }
+        : { minW: { base: "44px", md: "auto" }, minH: { base: "44px", md: "auto" } }
 
     const actionEl = (
         canEdit && editing ? (
@@ -263,6 +283,10 @@ function MatchRow({
             tournamentRef={tournamentRef}
             matchId={m.id}
             isBye={!m.pair2Id}
+            // No cjenik, no new bill (2026-11-03, owner) — but a table that
+            // already has drinks or a paid stamp keeps its control, so an
+            // unpaid bill can still be opened and settled.
+            suppressed={!billsEnabled && !m.hasDrinks && !m.paidAt}
             isFinished={isFinished}
             paidAt={m.paidAt}
             canEdit={canEdit}
@@ -277,7 +301,7 @@ function MatchRow({
        the round whatever state each row is in. */
     const actionSlot = (
         <Box
-            w={{ base: actionColWPhone, md: actionColW }}
+            w={tablet ? actionColWPhone : { base: actionColWPhone, md: actionColW }}
             flexShrink={0}
             display="flex"
             alignItems="center"
@@ -289,11 +313,24 @@ function MatchRow({
         </Box>
     )
 
+    /* 2026-10-14, art-director pass (motif 3, `SITE_DESIGN.motifs`): the
+       table number is a "pločica" — STOL over the number in mono — instead of
+       a grey "Stol 7" badge. Same column width, so the row geometry holds. */
+    const tableTile = SITE_DESIGN.motifs ? (
+        <Plocica
+            label={tr("tournament.tableLabel")}
+            value={m.tableNo}
+            w="full"
+            aria-label={tr("tournament.table", { n: m.tableNo })}
+        />
+    ) : (
+        <Badge variant="subtle" colorPalette="gray" size="sm" w="full" justifyContent="center">
+            {tr("tournament.table", { n: m.tableNo })}
+        </Badge>
+    )
     const tableBadge = (
         <Box w={MATCH_TABLE_COL_W} flexShrink={0}>
-            <Badge variant="subtle" colorPalette="gray" size="sm" w="full" justifyContent="center">
-                {tr("tournament.table", { n: m.tableNo })}
-            </Badge>
+            {tableTile}
         </Box>
     )
 
@@ -327,10 +364,10 @@ function MatchRow({
                 fontWeight={isWinner ? "semibold" : "normal"}
                 color={isWinner ? "fg.ink" : "fg.soft"}
                 fontSize="sm"
-                lineHeight={{ base: "1.25", md: "normal" }}
-                overflow={{ base: "visible", md: "hidden" }}
+                lineHeight={tablet ? "1.25" : { base: "1.25", md: "normal" }}
+                overflow={tablet ? "visible" : { base: "visible", md: "hidden" }}
                 textOverflow="ellipsis"
-                whiteSpace={{ base: "normal", md: "nowrap" }}
+                whiteSpace={tablet ? "normal" : { base: "normal", md: "nowrap" }}
                 wordBreak="break-word"
                 textAlign={align === "end" ? "right" : "left"}
                 minW="0"
@@ -408,18 +445,25 @@ function MatchRow({
                 The 44px action controls are deliberately NOT shrunk: they are
                 the ones actually pressed, at speed, while a round is being
                 entered. */}
-            <Box display={{ base: "flex", md: "none" }} flexDirection="column" gap="1">
+            <Box display={tablet ? "flex" : { base: "flex", md: "none" }} flexDirection="column" gap="1">
                 <HStack justify="space-between" align="center">
                     {tableBadge}
                     {actionSlot}
                 </HStack>
+                {/* Motif 1 (2026-10-14, `SITE_DESIGN.motifs`): the two
+                    score boxes stand in one column behind a vertical rule,
+                    the way the paper blok sets MI | ONI. */}
                 <HStack gap="2">
                     <Box flex="1" minW="0">{pairCell(a, !!aIsWinner, "start")}</Box>
-                    {scoreBox("A", m._score1 ?? "", "sm", "56px", "36px")}
+                    <Box {...(SITE_DESIGN.motifs ? SCORE_RULE_PHONE : undefined)}>
+                        {scoreBox("A", m._score1 ?? "", "sm", "56px", "36px")}
+                    </Box>
                 </HStack>
                 <HStack gap="2">
                     <Box flex="1" minW="0">{pairCell(b, !!bIsWinner, "start")}</Box>
-                    {scoreBox("B", m._score2 ?? "", "sm", "56px", "36px")}
+                    <Box {...(SITE_DESIGN.motifs ? SCORE_RULE_PHONE : undefined)}>
+                        {scoreBox("B", m._score2 ?? "", "sm", "56px", "36px")}
+                    </Box>
                 </HStack>
             </Box>
 
@@ -428,20 +472,30 @@ function MatchRow({
                 on every row of the round — a row with a saved result and a row
                 still waiting for one are the same shape. */}
             <Box
-                display={{ base: "none", md: "grid" }}
+                display={tablet ? "none" : { base: "none", md: "grid" }}
                 gridTemplateColumns={`${MATCH_TABLE_COL_W} minmax(0, 1fr) ${MATCH_SCORE_COL_W} minmax(0, 1fr) ${actionColW}`}
                 alignItems="center"
                 gap="2"
             >
-                <Badge variant="subtle" colorPalette="gray" size="sm" w="full" justifyContent="center" justifySelf="stretch">
-                    {tr("tournament.table", { n: m.tableNo })}
-                </Badge>
+                {SITE_DESIGN.motifs ? (
+                    <Box justifySelf="stretch">{tableTile}</Box>
+                ) : (
+                    <Badge variant="subtle" colorPalette="gray" size="sm" w="full" justifyContent="center" justifySelf="stretch">
+                        {tr("tournament.table", { n: m.tableNo })}
+                    </Badge>
+                )}
 
                 {pairCell(a, !!aIsWinner, "start")}
 
                 <HStack gap="1.5" justify="center" flexShrink={0}>
                     {scoreBox("A", m._score1 ?? "", "sm", "48px")}
-                    <Text fontSize="sm" fontWeight="bold" color="fg.subtle">:</Text>
+                    {/* Motif 1: MI | ONI — a hairline column rule, not a
+                        colon (was <Text … color="fg.subtle">:</Text>). */}
+                    {SITE_DESIGN.motifs ? (
+                        <Box w="1px" alignSelf="stretch" minH="24px" bg="border.emphasized" mx="1" aria-hidden="true" />
+                    ) : (
+                        <Text fontSize="sm" fontWeight="bold" color="fg.subtle">:</Text>
+                    )}
                     {scoreBox("B", m._score2 ?? "", "sm", "48px")}
                 </HStack>
 
@@ -468,7 +522,7 @@ function MatchRow({
                         <Box color="blue.fg" flexShrink={0} aria-hidden>
                             <FiLink size={12} />
                         </Box>
-                        <Text fontSize="2xs" color="fg.muted" truncate>
+                        <Text fontSize="11px" /* was 2xs */ color="fg.muted" truncate>
                             {tr("tournament.blokLinks.linkedBadge", { name: blokLink.requestedByName })}
                         </Text>
                     </HStack>

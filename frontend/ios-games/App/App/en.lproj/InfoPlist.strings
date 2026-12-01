@@ -1,0 +1,7 @@
+/* English permission prompts. en is CFBundleDevelopmentRegion, so this is
+   also what any language the app does not ship (German, Italian, ...) sees.
+   create-games-native.sh narrows the camera/photo lines to the profile
+   photo and drops the location line for the games app (ios-games/). */
+"NSCameraUsageDescription" = "Used to take your profile picture.";
+"NSPhotoLibraryUsageDescription" = "Used to choose your profile picture from your photo library.";
+"NSPhotoLibraryAddUsageDescription" = "Used to save photos from the app.";

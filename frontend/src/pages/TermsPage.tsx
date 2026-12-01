@@ -36,7 +36,7 @@ const SECTIONS: Section[] = [
 function SectionBlock({ title, children }: { title: string; children: ReactNode }) {
     return (
         <Box>
-            <Heading as="h2" size="sm" mb="2" color="fg">
+            <Heading as="h2" textStyle="heading" /* was size="sm" */ mb="2" color="fg">
                 {title}
             </Heading>
             <VStack align="stretch" gap="2" color="fg.muted" fontSize="sm" lineHeight="1.6">
@@ -61,7 +61,7 @@ export default function TermsPage() {
     return (
         <VStack align="stretch" gap="6" maxW="720px" mx="auto" py={{ base: "2", md: "4" }} pb="10">
             <Box>
-                <Heading size="lg" mb="1">{t("legal.terms.title")}</Heading>
+                <Heading as="h1" textStyle="title" /* was size="lg" */ mb="1">{t("legal.terms.title")}</Heading>
                 <Text color="fg.muted" fontSize="xs" mb="3">{t("legal.terms.lastUpdated")}</Text>
                 <Text color="fg.muted" fontSize="sm">{t("legal.terms.intro")}</Text>
             </Box>

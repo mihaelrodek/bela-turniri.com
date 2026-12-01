@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import {
     Badge,
     Box,
@@ -104,6 +105,9 @@ export default function CjenikTab({
 }: Props) {
     const { t } = useTranslation()
     const plural = usePlural()
+    // Ždrijeb shows per-table bills only when there is a price list
+    // (BracketSection reads `qk.cjenik`), so a save must refresh it.
+    const queryClient = useQueryClient()
     const [items, setItems] = useState<EditableRow[]>([])
     // groupedPresets() rebuilds the whole category tree on every call; it is
     // a pure function of a module-level constant, so compute it once.
@@ -254,6 +258,7 @@ export default function CjenikTab({
                 }))
             const fresh = await saveTournamentCjenik(tournamentRef, payload, waiterToken)
             applyServerRows(fresh)
+            void queryClient.invalidateQueries({ queryKey: ["cjenik"] })
         } catch (err) {
             // For the organiser the axios interceptor already toasted. A
             // waiter's save is `silent` (see `saveTournamentCjenik`), so
@@ -320,6 +325,7 @@ export default function CjenikTab({
         try {
             const fresh = await importCjenikTemplate(tournamentRef, name)
             applyServerRows(fresh)
+            void queryClient.invalidateQueries({ queryKey: ["cjenik"] })
             setImportOpen(false)
             setPendingImport(null)
         } catch (err) {
@@ -397,7 +403,7 @@ export default function CjenikTab({
                     borderWidth="1px"
                     borderColor="border.subtle"
                     borderStyle="dashed"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     bg="bg.panel"
                 >
                     <EmptyState
@@ -415,7 +421,7 @@ export default function CjenikTab({
             <Box
                 borderWidth="1px"
                 borderColor="border.subtle"
-                rounded="xl"
+                rounded="l3" /* was xl */
                 bg="bg.panel"
                 p={{ base: "3", md: "4" }}
             >
@@ -489,7 +495,7 @@ export default function CjenikTab({
                 bg="bg.panel"
                 borderWidth="1px"
                 borderColor={dirty ? "yellow.muted" : "border.subtle"}
-                rounded="xl"
+                rounded="l3" /* was xl */
                 shadow="sm"
                 px="3"
                 py="2"
@@ -601,7 +607,7 @@ export default function CjenikTab({
                             borderWidth="1px"
                             borderColor="border.subtle"
                             borderStyle="dashed"
-                            rounded="xl"
+                            rounded="l3" /* was xl */
                             bg="bg.panel"
                         >
                             <EmptyState
@@ -635,7 +641,7 @@ export default function CjenikTab({
                             ref={listRef}
                             borderWidth="1px"
                             borderColor="border.subtle"
-                            rounded="xl"
+                            rounded="l3" /* was xl */
                             bg="bg.panel"
                             overflow="hidden"
                         >
@@ -650,7 +656,7 @@ export default function CjenikTab({
                                 bg="bg.subtle"
                                 borderBottomWidth="1px"
                                 borderColor="border.subtle"
-                                fontSize="2xs"
+                                fontSize="11px" /* was 2xs */
                                 fontWeight="semibold"
                                 letterSpacing="wider"
                                 textTransform="uppercase"
@@ -775,7 +781,7 @@ export default function CjenikTab({
                 <Box
                     borderWidth="1px"
                     borderColor="border.subtle"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     bg="bg.subtle"
                     p="3"
                 >
@@ -789,7 +795,7 @@ export default function CjenikTab({
                         {presetGroups.map((g) => (
                             <Box key={g.categoryKey}>
                                 <Text
-                                    fontSize="2xs"
+                                    fontSize="11px" /* was 2xs */
                                     color="fg.muted"
                                     fontWeight="semibold"
                                     letterSpacing="wider"

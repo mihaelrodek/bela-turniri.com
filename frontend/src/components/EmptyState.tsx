@@ -1,5 +1,7 @@
 import { Box, Flex, Heading, Icon, Text } from "@chakra-ui/react"
 import type { ElementType, ReactNode } from "react"
+import { SITE_DESIGN } from "../designFlagsSite"
+import { SuitRow } from "./SuitMark"
 
 /* ──────────────────────────────────────────────────────────────────────────
    EmptyState — the one placeholder every "nothing here yet" branch renders.
@@ -11,6 +13,12 @@ import type { ElementType, ReactNode } from "react"
 
    `icon` is a component reference (e.g. `FiCalendar`), not a rendered node —
    that keeps the tile's sizing in one place instead of at every call site.
+
+   2026-10-14, art-director pass (motif 2, `SITE_DESIGN.motifs`): the
+   Feather icon in a rounded `brand.subtle` tile was the stock empty state.
+   It is now the four mađarice suit marks — the site's only ornament — over
+   a `heading`-style title. `icon` is still accepted (and still rendered
+   with the flag off) so no call site changes.
    ────────────────────────────────────────────────────────────────────── */
 
 export default function EmptyState({
@@ -37,12 +45,14 @@ export default function EmptyState({
             px="6"
             gap="3"
         >
-            {icon ? (
+            {SITE_DESIGN.motifs ? (
+                <SuitRow size={compact ? 14 : 18} gap={compact ? "1.5" : "2"} />
+            ) : icon ? (
                 <Flex
                     align="center"
                     justify="center"
                     boxSize={compact ? "12" : "14"}
-                    rounded="2xl"
+                    rounded="l3" /* was 2xl */
                     bg="brand.subtle"
                     color="brand.fg"
                 >
@@ -50,7 +60,10 @@ export default function EmptyState({
                 </Flex>
             ) : null}
             <Box>
-                <Heading size="sm" color="fg.ink">
+                <Heading
+                    color="fg.ink"
+                    {...(SITE_DESIGN.typeScale ? { textStyle: "heading" } as const : { size: "sm" } as const)}
+                >
                     {title}
                 </Heading>
                 {description ? (

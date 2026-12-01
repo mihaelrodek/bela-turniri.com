@@ -20,6 +20,8 @@ import {
     type StatusKind,
 } from "./listingShared"
 import { SHORT_LANDSCAPE } from "../utils/shortLandscape"
+import { SITE_DESIGN } from "../designFlagsSite"
+import SuitMark from "./SuitMark"
 
 /* ──────────────────────────────────────────────────────────────────────────
    ListingCard — one tournament in the "Mreža" (grid) view.
@@ -36,6 +38,16 @@ import { SHORT_LANDSCAPE } from "../utils/shortLandscape"
    colours are fixed literals rather than semantic tokens — the same
    deliberate exception `MapPage`'s pin colours make. Everything below the
    poster is tokens only and flips with the colour mode.
+
+   2026-10-14, art-director pass (critique P2/P3/C4/C5, `SITE_DESIGN.leanCards`):
+   subtraction. The start time moves INTO the date tile as its fourth line,
+   so the time pill goes; the status pill shows only for live / full ("soon"
+   and "upcoming" are read off the date); none of the overlays blurs the
+   poster any more (3 `backdrop-filter`s per card → 0); "Popunjenost" loses
+   its label and the count sits beside the bar; the poster-less placeholder
+   is flat felt with one suit mark instead of gradient + spotlight + rotated
+   logo + text shadow; a finished card greys only its poster, never its text.
+   Poster overlays 3 → 1 (2 while live / full). Flag off = the old card.
    ────────────────────────────────────────────────────────────────────── */
 
 /** Scrim palette for the poster overlays. Re-valued 2026-09-21 (THEME.md
@@ -49,6 +61,10 @@ const SCRIM = {
     tileMuted: "#6E6152", // THEME --muted (light)
     tileInk: "#2A211A", // THEME --ink (light)
     pill: "rgba(42,33,26,0.72)", // THEME --ink (light) as a scrim
+    // Lean card (2026-10-14): no blur behind the overlays any more, so the
+    // tile is the opaque THEME --panel and the pill a denser ink scrim.
+    tileSolid: "#FDFBF7", // THEME --panel (light)
+    pillSolid: "rgba(42,33,26,0.86)", // THEME --ink (light)
     pillFg: "#FFFCF7", // THEME --on-brand
 } as const
 
@@ -94,6 +110,48 @@ function Poster({ item, priority }: { item: ListingTournament; priority: boolean
                 fetchPriority={priority ? "high" : undefined}
                 decoding="async"
             />
+        )
+    }
+    // No poster, lean card (2026-10-14, art-director pass, critique P3): flat
+    // felt, the name in the heading face, one suit mark in the corner (motif
+    // 2) — no gradient, spotlight, rotated logo or text shadow.
+    if (SITE_DESIGN.leanCards) {
+        return (
+            <Flex
+                position="relative"
+                w="100%"
+                h="100%"
+                align="center"
+                justify="center"
+                overflow="hidden"
+                bg="brand.solid"
+                color="brand.contrast"
+                title={t("pages.tournaments.noPoster")}
+                aria-label={t("pages.tournaments.noPoster")}
+            >
+                <SuitMark
+                    suit="leaf"
+                    tone="current"
+                    size={28}
+                    position="absolute"
+                    right="3"
+                    bottom="3"
+                    opacity={0.35}
+                />
+                <Text
+                    px={{ base: "84px", md: "120px" }}
+                    textAlign="center"
+                    fontFamily="heading"
+                    fontSize={{ base: "md", md: "xl" }}
+                    fontWeight="semibold"
+                    lineHeight="1.15"
+                    letterSpacing="-0.015em"
+                    lineClamp={2}
+                    userSelect="none"
+                >
+                    {item.name}
+                </Text>
+            </Flex>
         )
     }
     // No poster: a felt-green "table" with the brand mark as a watermark and
@@ -171,7 +229,7 @@ function RulesChipLine({ rules }: { rules: RulesLine }) {
     if (chips.length === 0) return null
 
     return (
-        <HStack gap="1" fontSize="2xs" fontWeight="medium" color="fg.soft" minW="0" overflow="hidden" wrap="nowrap">
+        <HStack gap="1" fontSize={SITE_DESIGN.typeScale ? "11px" : "2xs"} fontWeight="medium" color="fg.soft" minW="0" overflow="hidden" wrap="nowrap">
             {rules.targetScore != null && (
                 <Box flexShrink="0" display="inline-flex" color="fg.soft">
                     <FiTarget size={11} />
@@ -251,9 +309,10 @@ export default function ListingCard({
             }}
         >
             <Box
+                className="group"
                 borderWidth="1px"
                 borderColor="border.subtle"
-                rounded="xl"
+                rounded="l3" /* was xl */
                 overflow="hidden"
                 bg="bg.panel"
                 shadow="card"
@@ -266,7 +325,7 @@ export default function ListingCard({
                 // restores full colour — the card is still a link worth
                 // opening, and the mute must never fight legibility once the
                 // user has aimed at it.
-                css={finished ? { filter: "grayscale(0.55)", opacity: 0.86 } : undefined}
+                css={finished && !SITE_DESIGN.leanCards ? { filter: "grayscale(0.55)", opacity: 0.86 } : undefined}
                 _hover={{
                     shadow: "raised",
                     transform: "translateY(-2px)",
@@ -288,7 +347,16 @@ export default function ListingCard({
                     even the portrait 118 px and the title comes into view. */}
                 <Box position="relative" h={{ base: "118px", md: "170px" }} overflow="hidden" bg="bg.muted"
                     css={{ [SHORT_LANDSCAPE]: { h: "96px" } }}>
-                    <Poster item={item} priority={priority} />
+                    {/* Lean card: a finished tournament greys only its
+                        poster (critique C5) — the winner's name below stays
+                        at full ink. Hover restores the colour as before. */}
+                    {finished && SITE_DESIGN.leanCards ? (
+                        <Box h="100%" filter="grayscale(0.55)" transition="filter .15s ease" _groupHover={{ filter: "none" }}>
+                            <Poster item={item} priority={priority} />
+                        </Box>
+                    ) : (
+                        <Poster item={item} priority={priority} />
+                    )}
 
                     {parts && (
                         <VStack
@@ -299,17 +367,17 @@ export default function ListingCard({
                             minW="52px"
                             px="2.5"
                             py="1.5"
-                            rounded="lg"
-                            bg={SCRIM.tile}
+                            rounded="l2" /* was lg */
+                            bg={SITE_DESIGN.leanCards ? SCRIM.tileSolid : SCRIM.tile}
                             textAlign="center"
                             // A white tile needs an edge of its own: over the
                             // poster-less placeholder (a pale `bg.subtle` box)
                             // it would otherwise have no visible boundary.
                             boxShadow={SCRIM.tileShadow}
-                            css={{ backdropFilter: "blur(6px)" }}
+                            css={SITE_DESIGN.leanCards ? undefined : { backdropFilter: "blur(6px)" }}
                         >
                             <Text
-                                fontSize="2xs"
+                                fontSize={SITE_DESIGN.typeScale ? "11px" : "2xs"}
                                 fontWeight="bold"
                                 letterSpacing="0.12em"
                                 lineHeight="1.3"
@@ -329,7 +397,7 @@ export default function ListingCard({
                                 {parts.day}
                             </Text>
                             <Text
-                                fontSize="2xs"
+                                fontSize={SITE_DESIGN.typeScale ? "11px" : "2xs"}
                                 fontWeight="bold"
                                 letterSpacing="0.12em"
                                 lineHeight="1.3"
@@ -337,28 +405,73 @@ export default function ListingCard({
                             >
                                 {parts.month}
                             </Text>
+                            {/* Lean card: the start time is the tile's fourth
+                                line — the pill that carried it is gone. */}
+                            {SITE_DESIGN.leanCards && parts.time && (
+                                <Text
+                                    mt="1"
+                                    pt="1"
+                                    w="full"
+                                    borderTopWidth="1px"
+                                    borderColor="rgba(42,33,26,0.14)" // THEME --ink at low alpha, fixed like SCRIM
+                                    fontSize="11px"
+                                    fontWeight="semibold"
+                                    fontFamily="mono"
+                                    fontVariantNumeric="tabular-nums"
+                                    lineHeight="1.2"
+                                    color={SCRIM.tileInk}
+                                >
+                                    {parts.time}
+                                </Text>
+                            )}
                         </VStack>
                     )}
 
-                    <HStack
-                        position="absolute"
-                        top="3"
-                        right="3"
-                        gap="1.5"
-                        px="2.5"
-                        py="1"
-                        rounded="full"
-                        bg={SCRIM.pill}
-                        color={SCRIM.pillFg}
-                        css={{ backdropFilter: "blur(6px)" }}
-                    >
-                        <Box w="6px" h="6px" rounded="full" bg={STATUS_DOT[status.kind]} flexShrink="0" />
-                        <Text fontSize="2xs" fontWeight="bold" letterSpacing="0.04em" whiteSpace="nowrap">
-                            {status.label}
-                        </Text>
-                    </HStack>
+                    {SITE_DESIGN.leanCards ? (
+                        /* Lean card: status only when it adds something the
+                           date cannot say — running, or full. One dot, for
+                           live only (critique C4). */
+                        (status.kind === "live" || status.kind === "full") && (
+                            <HStack
+                                position="absolute"
+                                top="3"
+                                right="3"
+                                gap="1.5"
+                                px="2.5"
+                                py="1"
+                                rounded="full"
+                                bg={SCRIM.pillSolid}
+                                color={SCRIM.pillFg}
+                            >
+                                {status.kind === "live" && (
+                                    <Box w="6px" h="6px" rounded="full" bg={STATUS_DOT.live} flexShrink="0" />
+                                )}
+                                <Text fontSize="11px" fontWeight="bold" letterSpacing="0.04em" whiteSpace="nowrap">
+                                    {status.label}
+                                </Text>
+                            </HStack>
+                        )
+                    ) : (
+                        <HStack
+                            position="absolute"
+                            top="3"
+                            right="3"
+                            gap="1.5"
+                            px="2.5"
+                            py="1"
+                            rounded="full"
+                            bg={SCRIM.pill}
+                            color={SCRIM.pillFg}
+                            css={{ backdropFilter: "blur(6px)" }}
+                        >
+                            <Box w="6px" h="6px" rounded="full" bg={STATUS_DOT[status.kind]} flexShrink="0" />
+                            <Text fontSize="11px" /* was 2xs */ fontWeight="bold" letterSpacing="0.04em" whiteSpace="nowrap">
+                                {status.label}
+                            </Text>
+                        </HStack>
+                    )}
 
-                    {parts?.time && (
+                    {!SITE_DESIGN.leanCards && parts?.time && (
                         <HStack
                             position="absolute"
                             bottom="3"
@@ -366,7 +479,7 @@ export default function ListingCard({
                             gap="1.5"
                             px="2.5"
                             py="1"
-                            rounded="md"
+                            rounded="l2" /* was md */
                             bg={SCRIM.pill}
                             color={SCRIM.pillFg}
                             css={{ backdropFilter: "blur(6px)" }}
@@ -451,7 +564,7 @@ export default function ListingCard({
                         winner ? (
                             <HStack gap="2" align="center" minW="0">
                                 <Text
-                                    fontSize="2xs"
+                                    fontSize={SITE_DESIGN.typeScale ? "11px" : "2xs"}
                                     fontWeight="bold"
                                     letterSpacing="0.1em"
                                     textTransform="uppercase"
@@ -479,6 +592,30 @@ export default function ListingCard({
                                 {t("pages.tournaments.card.noWinner")}
                             </Text>
                         )
+                    ) : SITE_DESIGN.leanCards ? (
+                        /* Lean card (critique P2): "Popunjenost" was said
+                           three times — label, count, bar. Bar + count. */
+                        <HStack gap="2.5" align="center">
+                            <Box flex="1" h="6px" bg="bg.muted" rounded="full" overflow="hidden">
+                                <Box
+                                    h="100%"
+                                    w={`${Math.round(fill * 100)}%`}
+                                    rounded="full"
+                                    bg={status.kind === "full" ? "live" : "brand.solid"}
+                                    transition="width .2s ease"
+                                />
+                            </Box>
+                            <Text
+                                textStyle="numericSm"
+                                fontSize="xs"
+                                color="fg.soft"
+                                flexShrink="0"
+                                aria-label={t("pages.tournaments.card.fillLabel")}
+                            >
+                                {item.registeredPairs ?? 0}
+                                {typeof item.maxPairs === "number" ? ` / ${item.maxPairs}` : " / ∞"}
+                            </Text>
+                        </HStack>
                     ) : (
                         <Box>
                             <Flex justify="space-between" align="baseline" mb="1.5">
@@ -533,7 +670,7 @@ export default function ListingCard({
                                 >
                                     {price}
                                 </Text>
-                                <Text fontSize="2xs" color="fg.muted" fontWeight="medium">
+                                <Text fontSize={SITE_DESIGN.typeScale ? "11px" : "2xs"} color="fg.muted" fontWeight="medium">
                                     {t("pages.tournaments.card.entryFeeLabel")}
                                 </Text>
                             </HStack>
@@ -556,7 +693,7 @@ export default function ListingCard({
                                     >
                                         {repassage}
                                     </Text>
-                                    <Text fontSize="2xs" color="fg.muted" fontWeight="medium">
+                                    <Text fontSize={SITE_DESIGN.typeScale ? "11px" : "2xs"} color="fg.muted" fontWeight="medium">
                                         {t("pages.tournaments.card.repassageLabel")}
                                     </Text>
                                 </HStack>
@@ -576,11 +713,11 @@ export function ListingCardSkeleton() {
         <Box
             borderWidth="1px"
             borderColor="border.subtle"
-            rounded="xl"
+            rounded="l3" /* was xl */
             overflow="hidden"
             bg="bg.panel"
         >
-            <Skeleton h={{ base: "150px", md: "170px" }} css={{ [SHORT_LANDSCAPE]: { h: "96px" } }} />
+            <Skeleton h={{ base: SITE_DESIGN.leanCards ? "118px" : "150px", md: "170px" }} css={{ [SHORT_LANDSCAPE]: { h: "96px" } }} />
             <VStack align="stretch" gap="3" p="4">
                 <Skeleton h="4" w="75%" />
                 <Skeleton h="3" w="45%" />

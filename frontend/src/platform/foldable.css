@@ -28,6 +28,19 @@
         "actions . list" !important;
 }
 
+/* The blok's TABLET board (2026-10-28, owner; `utils/tablet.ts` sets
+   `html[data-tablet]`, BLOK.md §3.1) has other areas: results on the left,
+   the deal being typed on the right. A hinged device that is also a tablet
+   (a Duo, a half-opened Fold) keeps the hinge column above, but gets the
+   tablet's areas — one half per screen, which is exactly what that layout
+   wants. The tablet grid therefore KEEPS the `fold-two-pane-grid` class;
+   only the areas differ, and a more specific selector supplies them. */
+:root[data-fold-orientation="vertical"][data-tablet] .fold-two-pane-grid {
+    grid-template-areas:
+        "head . entry"
+        "list . entry" !important;
+}
+
 :root[data-fold-orientation="vertical"] .fold-mobile-action-bar .fold-split-actions,
 :root[data-fold-orientation="vertical"] .fold-control-strip {
     display: grid !important;
@@ -78,6 +91,17 @@
     width: calc(var(--fold-segment-start-width) - 16px) !important;
     max-width: calc(var(--fold-segment-start-width) - 16px) !important;
     transform: translateX(calc((var(--fold-segment-start-width) - 100vw) / 2 + 8px));
+}
+
+/* Below 48em the room's box is not centred: it bleeds to both screen edges
+   (mx -16px against the page's 16 px inset), so it already starts at x = 0
+   and the centring shift above pushed it off the left edge — the
+   segment's own 8 px gutter is all it needs (2026-10-12, owner screenshot,
+   Z Fold 6 unfolded). */
+@media (max-width: 47.99em) {
+    :root[data-fold-orientation="vertical"] .fold-game-board {
+        transform: translateX(8px);
+    }
 }
 
 :root[data-fold-orientation="vertical"] .fold-game-hand {
@@ -147,6 +171,13 @@
             "actions . list" !important;
     }
 
+    /* Tablet areas — see the note by the `data-fold-orientation` twin above. */
+    html[data-tablet] .fold-two-pane-grid {
+        grid-template-areas:
+            "head . entry"
+            "list . entry" !important;
+    }
+
     .fold-mobile-action-bar .fold-split-actions,
     .fold-control-strip { display: grid !important; }
     .fold-mobile-action-bar .fold-split-actions > :first-child { grid-column: 1; }
@@ -188,6 +219,10 @@
         width: calc(var(--fold-segment-start-width) - 16px) !important;
         max-width: calc(var(--fold-segment-start-width) - 16px) !important;
         transform: translateX(calc((var(--fold-segment-start-width) - 100vw) / 2 + 8px));
+    }
+
+    @media (max-width: 47.99em) {
+        .fold-game-board { transform: translateX(8px); }
     }
 
     .fold-game-hand {
@@ -260,4 +295,60 @@
     .responsive-card-grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
+
+    /* Tablet landscape (2026-10-29, owner) */
+    html[data-tablet] .responsive-card-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* Tablet (2026-10-28, owner): the lobby's room cards go three across on
+       a landscape iPad / a 1280 px Android tablet — the page Container is
+       72rem there, a portrait iPad (≤ 64.5rem) keeps the two columns above.
+       `html[data-tablet]` comes from `utils/tablet.ts`; a desktop browser at
+       the same width stays on two. `GameLobbySkeleton` shares the class. */
+    html[data-tablet] .responsive-room-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* ── Tabletop: the blok's entry sheet in the BOTTOM segment (2026-10-29,
+   owner; docs/FOLDABLES.md §4) ─────────────────────────────────────────
+   Half-opened with the hinge across, the bottom half is the one under the
+   thumbs, so `RoundEntrySheet` opens there instead of covering the score.
+   Two shapes carry it — the phone `BottomSheet` (Ark drawer,
+   `data-scope="drawer"`) and Chakra's `Drawer` (the dialog machine,
+   `data-scope="dialog"`, which the horizontal dialog rule above would
+   otherwise confine to the TOP segment) — and both mark their content with
+   `data-step`, which no other sheet or dialog in the app sets; `EntryPanel`
+   carries it too, but is no `content` part inside a `positioner`. */
+:root[data-fold-orientation="horizontal"][data-fold-state="half-opened"] [data-part="positioner"]:has(> [data-part="content"][data-step]) {
+    top: var(--fold-segment-end-top) !important;
+    bottom: 0 !important;
+    height: calc(100% - var(--fold-segment-end-top)) !important;
+}
+
+:root[data-fold-orientation="horizontal"][data-fold-state="half-opened"] [data-part="positioner"] > [data-part="content"][data-step] {
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow-y: auto;
+}
+
+/* The fit step is still chosen from the full viewport (RoundEntrySheet
+   measures `visualViewport`), so the sheet scrolls as one, the way its own
+   `xxs` step does, rather than clipping the pad. */
+:root[data-fold-orientation="horizontal"][data-fold-state="half-opened"] [data-part="positioner"] > [data-part="content"][data-step] [data-part="body"] {
+    flex: none !important;
+    overflow: visible !important;
+}
+
+/* A flip phone's outer screen (`utils/formFactor.ts` sets `html[data-cover]`,
+   docs/FOLDABLES.md §3). App.tsx keeps the whole shell mounted under the
+   glance, so closing the phone loses no page state; this hides everything
+   on <body> but the glance (`components/CoverGlance.tsx` portals there):
+   #root with the shell, and the Chakra portals beside it — an open dialog,
+   a sheet, the landscape table, toasts. `display: none` also takes them out
+   of focus order and the accessibility tree. Unfolding drops the attribute
+   and the very same tree comes back; ResizeObservers re-measure it. */
+html[data-cover] body > :not([data-cover-glance]) {
+    display: none !important;
 }

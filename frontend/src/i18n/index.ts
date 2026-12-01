@@ -55,6 +55,7 @@ import { hrCore, type CoreDictionary, type Dictionary, type LazyNamespaces } fro
 const localeLoaders = {
     sl: () => import("./sl").then((mod) => mod.sl),
     en: () => import("./en").then((mod) => mod.en),
+    sr: () => import("./sr").then((mod) => mod.sr),
 } as const
 
 export type Locale = "hr" | keyof typeof localeLoaders
@@ -72,6 +73,7 @@ export const LOCALE_LABELS: Record<Locale, { name: string; code: string; flag: s
     hr: { name: "Hrvatski", code: "HR", flag: "🇭🇷" },
     sl: { name: "Slovenščina", code: "SL", flag: "🇸🇮" },
     en: { name: "English", code: "EN", flag: "🇬🇧" },
+    sr: { name: "Srpski", code: "SR", flag: "🇷🇸" },
 }
 
 const STORAGE_KEY = "bela:locale"
@@ -131,21 +133,25 @@ const namespaceLoaders: NamespaceLoaders = {
         hr: () => import("./hr/admin").then((mod) => mod.admin),
         sl: () => import("./sl/admin").then((mod) => mod.admin),
         en: () => import("./en/admin").then((mod) => mod.admin),
+        sr: () => import("./sr/admin").then((mod) => mod.admin),
     },
     legal: {
         hr: () => import("./hr/legal").then((mod) => mod.legal),
         sl: () => import("./sl/legal").then((mod) => mod.legal),
         en: () => import("./en/legal").then((mod) => mod.legal),
+        sr: () => import("./sr/legal").then((mod) => mod.legal),
     },
     game: {
         hr: () => import("./hr/game").then((mod) => mod.game),
         sl: () => import("./sl/game").then((mod) => mod.game),
         en: () => import("./en/game").then((mod) => mod.game),
+        sr: () => import("./sr/game").then((mod) => mod.game),
     },
     blok: {
         hr: () => import("./hr/blok").then((mod) => mod.blok),
         sl: () => import("./sl/blok").then((mod) => mod.blok),
         en: () => import("./en/blok").then((mod) => mod.blok),
+        sr: () => import("./sr/blok").then((mod) => mod.blok),
     },
 }
 
@@ -243,15 +249,26 @@ function loadDictionaryFor(locale: Locale): void {
     })
 }
 
+/** Base subtags we do not ship but can serve with a neighbouring language.
+ *  Montenegrin ("cnr"; "me" is what some devices report) reads Serbian
+ *  ekavian/Latin most naturally. Bosnian ("bs") is deliberately NOT here: it
+ *  is ijekavian, so it falls through to the Croatian default, which is closer
+ *  than ekavian Serbian. Serbian in Cyrillic ("sr-Cyrl…") matches "sr" by base
+ *  subtag and gets the Latin UI — we ship no Cyrillic. Keep in sync with
+ *  `LocaleRequestFilter.toSupportedLocale` on the backend. */
+const LOCALE_ALIASES: Record<string, Locale> = { cnr: "sr", me: "sr" }
+
 /** First supported locale among the browser's preferred languages, matched by
- *  base subtag ("sl-SI" → "sl", "en-US" → "en"). `DEFAULT_LOCALE` when none
- *  match. */
+ *  base subtag ("sl-SI" → "sl", "en-US" → "en", "sr-Latn-RS" → "sr"), then
+ *  through `LOCALE_ALIASES`. `DEFAULT_LOCALE` when none match. */
 function detectBrowserLocale(): Locale {
     try {
         const candidates = navigator.languages?.length ? navigator.languages : [navigator.language]
         for (const lang of candidates) {
             const base = lang?.split("-")[0]?.toLowerCase()
             if (isLocale(base)) return base
+            const alias = base ? LOCALE_ALIASES[base] : undefined
+            if (alias) return alias
         }
     } catch {
         /* no navigator (SSR / very old browser) — fall through */
@@ -479,8 +496,8 @@ export function useTranslation(): { t: (key: TKey, params?: TParams) => string; 
 }
 
 /* ─────────────────────────── plurals ───────────────────────────
- * The three shipped languages do not agree on plural categories. Croatian
- * has three (one / few / other); Slovenian has four, because it kept the
+ * The four shipped languages do not agree on plural categories. Croatian
+ * and Serbian have three (one / few / other); Slovenian has four, because it kept the
  * dual: 1 turnir, 2 turnirja, 3-4 turnirji, 5+ turnirjev; English has only
  * two (one / other). Getting this wrong is instantly visible to a native
  * speaker, so every count-dependent string goes through here rather than
@@ -520,7 +537,9 @@ export function pluralCategory(locale: Locale, count: number): PluralCategory {
         return "other"
     }
 
-    // CLDR hr (and the same shape for sr/bs): the teens are the exception,
+    // CLDR hr and sr (identical rules — the `sr` dictionaries, like hr's,
+    // carry a `.two` leaf only to satisfy the type; it is never selected,
+    // 2 is "few"): the teens are the exception,
     // which is why mod100 has to be checked alongside mod10.
     if (mod10 === 1 && mod100 !== 11) return "one"
     if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "few"

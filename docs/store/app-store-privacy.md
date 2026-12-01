@@ -50,11 +50,11 @@ Privacy policy URL to enter in App Store Connect: `https://bela-turniri.com/priv
 ## Location
 
 Applies to the **full app "Bela Turniri" (`com.belaturniri.app`) only**; the
-games app "Bela Online" ships without any `NSLocation*UsageDescription` key
+games app "Belot Games" ships without any `NSLocation*UsageDescription` key
 (stripped by `create-games-native.sh`, which fails if one survives).
 
 The full app's `Info.plist` has **`NSLocationWhenInUseUsageDescription`**
-(translated in `{hr,sl,en}.lproj/InfoPlist.strings`) — when-in-use only,
+(translated in `{hr,sl,en,sr-Latn}.lproj/InfoPlist.strings`) — when-in-use only,
 never "Always", no background location mode. It backs "turniri u blizini" on
 the tournaments list, map and calendar.
 

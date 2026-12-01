@@ -81,11 +81,16 @@ public class LocaleRequestFilter implements ContainerRequestFilter {
         return null;
     }
 
-    /** "sl-SI" / "SL" / "sl" → the "sl" locale, when supported; else null. */
+    /** "sl-SI" / "SL" / "sl" → the "sl" locale, when supported; else null.
+     *  "sr-Latn-RS" / "sr-Cyrl" → "sr" (we ship Serbian in Latin script only),
+     *  and Montenegrin ("cnr", "me") is served Serbian too. Bosnian ("bs") is
+     *  not aliased: it falls through to the Croatian default — the same rule
+     *  as {@code detectBrowserLocale} in {@code frontend/src/i18n/index.ts}. */
     private static Locale toSupportedLocale(String tag) {
         if (tag.isEmpty()) return null;
         int dash = tag.indexOf('-');
         String base = (dash >= 0 ? tag.substring(0, dash) : tag).toLowerCase(Locale.ROOT);
+        if (base.equals("cnr") || base.equals("me")) base = "sr";
         return MessageService.isSupported(base) ? Locale.forLanguageTag(base) : null;
     }
 }

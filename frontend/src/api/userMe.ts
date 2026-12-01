@@ -24,6 +24,8 @@ export type MyTournamentParticipation = {
 export type UserProfile = {
     phoneCountry: string | null
     phone: string | null
+    /** Owner opted in to showing the phone on the public profile (default false). */
+    phonePublic: boolean
     displayName?: string | null
     slug?: string | null
     avatarUrl?: string | null
@@ -35,8 +37,9 @@ export type UserProfile = {
      */
     avatarPreset?: string | null
     /** "light" or "dark"; null until the user picks one. */
-    colorMode?: "light" | "dark" | null
-    /** BCP-47 base tag ("hr" | "sl" | "en"); null until the user picks one.
+    /** "system" since 2026-10-14 (design review): follow the OS. */
+    colorMode?: "light" | "dark" | "system" | null
+    /** BCP-47 base tag ("hr" | "sl" | "en" | "sr"); null until the user picks one.
      *  Deliberately `string` rather than the `Locale` union: the column may
      *  hold a value written by an older or newer client, and `LocaleSync`
      *  runs it through `isLocale()` before applying it. */
@@ -93,16 +96,19 @@ export async function getProfile(): Promise<UserProfile> {
  * splitting this into two payload shapes: the backend rewrites both from
  * the body unconditionally on every PUT, so a caller that wants to change
  * only the avatar must still echo back the current phone fields, or it
- * silently blanks them. See `MyDataCard`'s avatar-pick handler.
+ * silently blanks them. `phonePublic` is the opposite: null/absent means
+ * unchanged, so an avatar-only PUT does NOT need to echo it. See `MyDataCard`'s avatar-pick handler.
  */
 export async function updateProfile(
-    payload: { phoneCountry: string | null; phone: string | null; avatarPreset?: string | null },
-    opts?: { silentErrorStatuses?: true | number[] },
+    payload: { phoneCountry: string | null; phone: string | null; avatarPreset?: string | null; phonePublic?: boolean },
+    opts?: { silentErrorStatuses?: true | number[]; silent?: boolean },
 ): Promise<UserProfile> {
     const { data } = await http.put<UserProfile>(
         "/user/me/profile",
         payload,
-        { successMessage: t("common.toast.profileSaved"), ...opts },
+        // `silent` is for writes the user did not make on this screen (the
+        // first-run flow carrying its face over to a new account).
+        opts?.silent ? { ...opts, silent: true } : { successMessage: t("common.toast.profileSaved"), ...opts },
     )
     return data
 }
@@ -112,7 +118,7 @@ export async function updateProfile(
  * because the toggle lives outside the contact-form UX. Silent — the
  * UI flips colors instantly, a "saved" toast would be redundant noise.
  */
-export async function updateColorMode(mode: "light" | "dark"): Promise<UserProfile> {
+export async function updateColorMode(mode: "light" | "dark" | "system"): Promise<UserProfile> {
     const { data } = await http.put<UserProfile>(
         "/user/me/profile",
         { colorMode: mode },
@@ -125,7 +131,8 @@ export async function updateColorMode(mode: "light" | "dark"): Promise<UserProfi
  * Persist the user's language choice so it follows the account across devices
  * (LocaleSync applies it again on the next login elsewhere). PATCH, not the
  * profile PUT: that endpoint rewrites the contact fields from the body, so a
- * language-only PUT would blank the user's phone number. Silent — the UI has
+ * language-only PUT would blank the user's phone number (`phonePublic` is not touched by this
+ * PATCH, nor does the profile PUT need to echo it). Silent — the UI has
  * already switched language, a "saved" toast would be noise.
  */
 export async function updateLocale(locale: string): Promise<UserProfile> {
@@ -262,6 +269,31 @@ export async function fetchMyGameStats(): Promise<GameStatsDto> {
         "/user/me/game-stats",
         { silent: true },
     )
+    return data
+}
+
+type StatBucket = { games: number; wins: number; losses: number; winRate: number }
+
+/**
+ * `GET /user/me/game-stats/details` (2026-10-28). `vsHumans`, the streaks,
+ * `recentForm`, `biggestWin`, `dealsPlayed` and `activity` count normal games
+ * (people, guests and demo people); `vsBots` is the practice record against
+ * real bots (game/README.md §8.5).
+ */
+export type GameStatsDetailsDto = {
+    vsHumans: StatBucket
+    vsBots: StatBucket
+    currentStreak: number
+    bestStreak: number
+    recentForm: { won: boolean; targetScore: number; playedAt: string }[]
+    biggestWin: { ourScore: number; theirScore: number; targetScore: number; playedAt: string } | null
+    dealsPlayed: number
+    /** Whole history, one entry per day with games, oldest first. */
+    activity: { date: string; games: number }[]
+}
+
+export async function fetchMyGameStatsDetails(): Promise<GameStatsDetailsDto> {
+    const { data } = await http.get<GameStatsDetailsDto>("/user/me/game-stats/details", { silent: true })
     return data
 }
 

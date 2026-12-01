@@ -1,0 +1,34 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- Serbian, Latin script, ekavian (BCP-47 sr-Latn). Brand name unchanged
+         across locales; declared here only because adding this folder makes
+         lint check every default-locale string for a translation. A device set
+         to Serbian Cyrillic does not match this qualifier and gets the default
+         (Croatian) resources — we ship no Cyrillic. -->
+    <string name="app_name">Bela Turniri</string>
+    <string name="title_activity_main">Bela Turniri</string>
+    <string name="notification_channel_name">Obaveštenja</string>
+
+    <!-- N4.4 live game notification, Serbian. See values/strings.xml for the
+         hr source and LiveGameNotification.kt for how these are used. -->
+    <string name="live_channel_name">Partija uživo</string>
+    <string name="live_notif_title">Mi %1$d : %2$d Oni</string>
+    <string name="live_notif_text_your_turn">Ti si na potezu</string>
+    <string name="live_notif_text_other_turn">Na potezu je igrač %1$d</string>
+    <string name="live_notif_win">Pobeda!</string>
+    <string name="live_notif_lose">Poraz</string>
+    <string name="live_notif_public_title">Partija u toku</string>
+
+    <!-- N5.3 widget, Serbian. See values/strings.xml for the hr source. -->
+    <string name="widget_title">Predstojeći turniri</string>
+    <string name="widget_empty">Nema predstojećih turnira</string>
+    <string name="widget_description">Prikazuje sledeća tri predstojeća turnira.</string>
+
+    <!-- N5.4 static app shortcuts, Serbian. -->
+    <string name="shortcut_blok_short">Blok</string>
+    <string name="shortcut_blok_long">Otvori blok</string>
+    <string name="shortcut_new_tournament_short">Novi turnir</string>
+    <string name="shortcut_new_tournament_long">Novi turnir</string>
+    <string name="shortcut_play_short">Igraj</string>
+    <string name="shortcut_play_long">Igraj</string>
+</resources>

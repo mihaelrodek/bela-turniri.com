@@ -79,6 +79,11 @@ export const common: CommonDict = {
     "nav.profileMenuAriaLabel": "Profile menu",
     "nav.avatarAlt": "Profile picture",
     "nav.themeLabel": "Theme",
+    // 2026-10-14, design review: the theme choice gains "system" (follow the OS).
+    "nav.themeSystem": "System",
+    "nav.themeLight": "Light",
+    "nav.themeDark": "Dark",
+    "nav.themeSystemHint": "System follows your device's light or dark setting.",
     "nav.menuAriaLabel": "Menu",
     "mobileNav.ariaLabel": "Mobile navigation",
     "mobileNav.kreiraj": "Create",
@@ -312,4 +317,14 @@ export const common: CommonDict = {
     // --- Native push (platform/NativeShell.tsx) -----------------------------
     "push.fallbackTitle": "{site}",
     "push.channelName": "Notifications",
+    // --- Flip-phone cover screen (components/CoverGlance.tsx, 2026-10-29) ---
+    "cover.unfold": "Unfold your phone to play",
+    "cover.yourTurn": "Your turn",
+    "cover.turnOf": "{name} to play",
+    "cover.cards": "Cards in hand: {n}",
+    "cover.waiting": "Waiting to start",
+    "cover.us": "US",
+    "cover.them": "THEM",
+    "winter.toggle": "Winter mood",
+    "winter.toggleHint": "Snow and winter cards. Applies to this device.",
 }

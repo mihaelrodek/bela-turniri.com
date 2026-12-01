@@ -1,8 +1,12 @@
 import { initializeApp, type FirebaseOptions } from "firebase/app"
 import {
+    browserLocalPersistence,
+    browserSessionPersistence,
     createUserWithEmailAndPassword,
     deleteUser,
     getAuth,
+    indexedDBLocalPersistence,
+    initializeAuth,
     GoogleAuthProvider,
     OAuthProvider,
     onAuthStateChanged,
@@ -32,9 +36,34 @@ import {
  * Never import this file statically from anywhere. See `src/firebase.ts`.
  */
 
-export function createFirebaseAuth(config: FirebaseOptions) {
+export function createFirebaseAuth(config: FirebaseOptions, opts?: { native?: boolean }) {
     const app = initializeApp(config)
-    const auth = getAuth(app)
+    /*
+     * Native shell: `getAuth()` wires in the browser popup/redirect resolver,
+     * which loads a hidden iframe from `authDomain`. Inside the Capacitor
+     * WebView (`capacitor://localhost`) that iframe never answers, so
+     * `onAuthStateChanged` never fires, `AuthContext.loading` stays true and
+     * every screen sits on its skeleton. Native sign-in goes through the
+     * Capacitor plugin + `signInWithCredential`, which needs no resolver, so
+     * build the instance without it.
+     *
+     * Persistence is the SAME ordered chain `getAuth()` uses, not IndexedDB
+     * alone: (a) if IndexedDB is unavailable or failing in the WebView the SDK
+     * falls back to localStorage / sessionStorage instead of silently going
+     * in-memory (which would sign the user out on every launch); (b) a session
+     * an earlier `getAuth()` build left in a lower-priority store is migrated
+     * into the first working one, so existing users are not logged out once
+     * by this update.
+     */
+    const auth = opts?.native
+        ? initializeAuth(app, {
+              persistence: [
+                  indexedDBLocalPersistence,
+                  browserLocalPersistence,
+                  browserSessionPersistence,
+              ],
+          })
+        : getAuth(app)
     const googleProvider = new GoogleAuthProvider()
     /*
      * Sign in with Apple. Apple is not a first-class provider class in the Web

@@ -14,6 +14,15 @@ import { botAvatarPreset } from "../util/botAvatar"
 import { EVENT_DWELL_MS } from "../hooks/useEventQueue"
 import { GLASS_STRONG, INK, INK_MUTED, TEAM } from "./tableStyles"
 import { OVERLAY_SAFE_INSET } from "../../components/navChrome"
+import { useOverlayDialog } from "../hooks/useOverlayDialog"
+import { useTableReducedMotion } from "../hooks/usePrefersReducedMotion"
+import { overlayEnter } from "./overlayKeyframes"
+import { TABLET, useTablet } from "../../utils/tablet"
+
+/* A tablet's read-back (2026-10-29, owner: "prikaz zvanja … bi mogao biti
+   veći"): a 760 px card, `ml` cards (84 × 135) overlapping by 15 px (the
+   phone's 10 of 56, scaled), names `md`, points `lg`, the totals `2xl`. */
+const CARDS = { phone: { size: "sm", overlap: "-10px" }, tablet: { size: "ml", overlap: "-15px" } } as const
 
 /* ──────────────────────────────────────────────────────────────────────────
    DeclarationsReveal — the overlay that answers "who had what, and who got
@@ -47,6 +56,7 @@ import { OVERLAY_SAFE_INSET } from "../../components/navChrome"
 /** The "Bela!" flash — 20 points for K+Q of trump, announced as it is played. */
 export function BelaFlash({ seats, seat }: { seats: RoomState["seats"]; seat: Seat }) {
     const { t } = useTranslation()
+    const reducedMotion = useTableReducedMotion()
     return (
         <Flex position="absolute" inset="0" align="center" justify="center" pointerEvents="none" zIndex={9}>
             <VStack
@@ -57,14 +67,9 @@ export function BelaFlash({ seats, seat }: { seats: RoomState["seats"]; seat: Se
                 px="7"
                 py="4"
                 boxShadow="0 0 40px color-mix(in srgb, var(--chakra-colors-brand-fg) 40%, transparent)"
-                css={{
-                    ...GLASS_STRONG.css,
-                    animation: "belaFlashIn 220ms cubic-bezier(0.22, 1.2, 0.36, 1)",
-                    "@keyframes belaFlashIn": {
-                        from: { transform: "scale(0.7)", opacity: 0 },
-                        to: { transform: "scale(1)", opacity: 1 },
-                    },
-                }}
+                css={GLASS_STRONG.css}
+                // Module-scope keyframes (2026-10-14, motion review).
+                animation={overlayEnter.belaFlash(reducedMotion)}
             >
                 <Text fontSize="3xl" fontFamily="heading" fontWeight="bold" color="brand.fg" lineHeight="1.1">
                     {t("game.bela.title")}
@@ -113,6 +118,7 @@ export function TrumpFlash({
     glyphRef?: Ref<HTMLDivElement>
 }) {
     const { t } = useTranslation()
+    const reducedMotion = useTableReducedMotion()
     return (
         <Portal>
             <Flex
@@ -128,9 +134,9 @@ export function TrumpFlash({
                     // Backdrop to every edge, content inside the safe area —
                     // see OVERLAY_SAFE_INSET in navChrome.ts.
                     ...OVERLAY_SAFE_INSET,
-                    animation: "trumpBackdropIn 160ms ease-out",
-                    "@keyframes trumpBackdropIn": { from: { opacity: 0 }, to: { opacity: 1 } },
                 }}
+                // Module-scope keyframes (2026-10-14, motion review).
+                animation={overlayEnter.trumpBackdrop(reducedMotion)}
             >
                 <VStack
                     gap="3"
@@ -144,14 +150,8 @@ export function TrumpFlash({
                     role="status"
                     aria-live="polite"
                     boxShadow="0 18px 40px rgba(0,0,0,0.55)"
-                    css={{
-                        ...GLASS_STRONG.css,
-                        animation: "trumpFlashIn 180ms cubic-bezier(0.22, 1.2, 0.36, 1)",
-                        "@keyframes trumpFlashIn": {
-                            from: { transform: "scale(0.8)", opacity: 0 },
-                            to: { transform: "scale(1)", opacity: 1 },
-                        },
-                    }}
+                    css={GLASS_STRONG.css}
+                    animation={overlayEnter.trumpFlash(reducedMotion)}
                 >
                     {/* A wrapper rather than the icon itself so the measured
                         box is the glyph's — `SuitIcon` draws the plain-text
@@ -248,6 +248,7 @@ export default function DeclarationsReveal({
     onDismiss?: () => void
 }) {
     const { t } = useTranslation()
+    const reducedMotion = useTableReducedMotion()
     const myTeam: Team = mySeat === null ? "A" : teamOf(mySeat)
     // Belt and braces: the payload is already trimmed server-side, but the
     // overlay must not render a losing block even if one ever reached it.
@@ -316,6 +317,10 @@ export default function DeclarationsReveal({
     }, [defaultTeam])
     const selectedRows = seatRowsFor(selectedTeam)
     const selectedBela = belaDeclared === selectedTeam
+    // role=dialog + aria-modal + Esc + focus trap/return (2026-10-14, HIG review C5).
+    const { titleId, dialogProps } = useOverlayDialog(onDismiss)
+    const tablet = useTablet()
+    const cards = tablet ? CARDS.tablet : CARDS.phone
 
     return (
         <Portal>
@@ -338,11 +343,12 @@ export default function DeclarationsReveal({
                     userSelect: "none",
                     WebkitUserSelect: "none",
                     WebkitTouchCallout: "none",
-                    animation: "belaRevealIn 180ms ease-out",
-                    "@keyframes belaRevealIn": { from: { opacity: 0 }, to: { opacity: 1 } },
                 }}
+                // Module-scope keyframes (2026-10-14, motion review).
+                animation={overlayEnter.backdrop(reducedMotion)}
             >
             <VStack
+                {...dialogProps}
                 gap="2"
                 align="stretch"
                 {...GLASS_STRONG}
@@ -358,17 +364,11 @@ export default function DeclarationsReveal({
                 // A small lift as it arrives (2026-10-08, owner: "just a
                 // little motion") — the backdrop's fade alone made the
                 // list simply exist. Same overshoot curve as the trump
-                // flash; the system's reduced-motion setting is honoured
-                // through the media query in the keyframe block.
-                css={{
-                    ...GLASS_STRONG.css,
-                    animation: "declRevealPop 220ms cubic-bezier(0.22, 1.2, 0.36, 1) backwards",
-                    "@keyframes declRevealPop": {
-                        from: { transform: "translateY(10px) scale(0.96)", opacity: 0 },
-                        to: { transform: "translateY(0) scale(1)", opacity: 1 },
-                    },
-                    "@media (prefers-reduced-motion: reduce)": { animation: "none" },
-                }}
+                // flash. Reduced motion (OS or "Smanji animacije") is a
+                // 120 ms fade since 2026-10-14 (motion review), not nothing.
+                // Tablet (2026-10-29, owner): roomier centred card.
+                css={{ ...GLASS_STRONG.css, [TABLET]: { maxW: "760px", p: "6", gap: "3" } }}
+                animation={overlayEnter.declRevealPop(reducedMotion)}
                 onClick={(event) => event.stopPropagation()}
             >
                 {onDismiss && (
@@ -376,7 +376,7 @@ export default function DeclarationsReveal({
                         aria-label={t("game.common.close")}
                         title={t("game.common.close")}
                         variant="ghost"
-                        size="xs"
+                        size={tablet ? "sm" : "xs"}
                         position="absolute"
                         top="2"
                         right="2"
@@ -385,12 +385,12 @@ export default function DeclarationsReveal({
                         <FiX />
                     </IconButton>
                 )}
-                <Text fontSize="sm" fontFamily="heading" fontWeight="bold" textAlign="center" color={INK} letterSpacing="wide">
+                <Text id={titleId} fontSize={tablet ? "md" : "sm"} fontFamily="heading" fontWeight="bold" textAlign="center" color={INK} letterSpacing="wide">
                     {t("game.declarations.title")}
                 </Text>
 
                 {nothingToShow ? (
-                    <Text fontSize="xs" color={INK_MUTED} textAlign="center" py="2">
+                    <Text fontSize={tablet ? "sm" : "xs"} color={INK_MUTED} textAlign="center" py="2">
                         {t("game.declarations.none")}
                     </Text>
                 ) : (
@@ -437,7 +437,7 @@ export default function DeclarationsReveal({
                                         _focusVisible={{ outline: "2px solid", outlineColor: TEAM[side], outlineOffset: "2px" }}
                                     >
                                         <Text
-                                            fontSize="2xs"
+                                            fontSize={tablet ? "13px" : "11px"} // was 2xs (10px) — 2026-10-14, HIG review
                                             fontFamily="mono"
                                             fontWeight="bold"
                                             color={TEAM[side]}
@@ -447,7 +447,7 @@ export default function DeclarationsReveal({
                                             {label}
                                         </Text>
                                         <Text
-                                            fontSize="xl"
+                                            fontSize={tablet ? "2xl" : "xl"}
                                             lineHeight="1"
                                             fontFamily="mono"
                                             fontWeight="black"
@@ -464,7 +464,7 @@ export default function DeclarationsReveal({
                         {/* The selected team's rows only — the scoring pair's
                             declared cards, and/or its bela, whichever apply. */}
                         {selectedRows.length === 0 && !selectedBela ? (
-                            <Text fontSize="xs" color={INK_MUTED} textAlign="center" py="2">
+                            <Text fontSize={tablet ? "sm" : "xs"} color={INK_MUTED} textAlign="center" py="2">
                                 {t("game.declarations.noneForTeam")}
                             </Text>
                         ) : (
@@ -477,22 +477,22 @@ export default function DeclarationsReveal({
                                         <Box
                                             key={seat}
                                             rounded="l2"
-                                            px="2"
-                                            py="1.5"
+                                            px={tablet ? "3" : "2"}
+                                            py={tablet ? "2.5" : "1.5"}
                                             bg="bg.subtle"
                                             borderWidth="1px"
                                             borderColor="border"
                                         >
                                         <HStack justify="space-between" gap="2">
                                             <HStack gap="1.5" minW="0">
-                                                <Text fontSize="xs" fontWeight="bold" color={INK} lineClamp={1}>
+                                                <Text fontSize={tablet ? "md" : "xs"} fontWeight="bold" color={INK} lineClamp={1}>
                                                     {seatName(seats, seat, t("game.seat.empty"))}
                                                 </Text>
                                                 <Text
-                                                    fontSize="xs"
+                                                    fontSize={tablet ? "lg" : "xs"}
                                                     fontFamily="mono"
                                                     fontWeight="black"
-                                                    color="gold"
+                                                    color="gold.fg" // was gold (#B88A24, 2.91:1) — 2026-10-14, HIG review
                                                     fontVariantNumeric="tabular-nums"
                                                     flexShrink={0}
                                                 >
@@ -505,11 +505,11 @@ export default function DeclarationsReveal({
                                             its combined value lives beside the player's
                                             name, where it is easier to scan. */}
                                         {declarations.map((declaration) => (
-                                            <HStack key={declaration.cards.join("-")} gap="2" mt="1.5" wrap="wrap">
+                                            <HStack key={declaration.cards.join("-")} gap="2" mt={tablet ? "2" : "1.5"} wrap="wrap">
                                                 <HStack gap="0" flex="1" minW="0">
                                                     {declaration.cards.map((card, i) => (
-                                                        <Box key={card} ml={i === 0 ? "0" : "-10px"}>
-                                                            <PlayingCard card={card} size="sm" />
+                                                        <Box key={card} ml={i === 0 ? "0" : cards.overlap}>
+                                                            <PlayingCard card={card} size={cards.size} />
                                                         </Box>
                                                     ))}
                                                 </HStack>
@@ -523,18 +523,18 @@ export default function DeclarationsReveal({
                                     belaRow && trumpSuit !== null ? (
                                         <Box
                                             rounded="l2"
-                                            px="2"
-                                            py="1.5"
+                                            px={tablet ? "3" : "2"}
+                                            py={tablet ? "2.5" : "1.5"}
                                             bg="bg.subtle"
                                             borderWidth="1px"
                                             borderColor="border"
                                         >
                                             <HStack justify="space-between" gap="2">
-                                                <Text fontSize="xs" fontWeight="bold" color={INK} lineClamp={1}>
+                                                <Text fontSize={tablet ? "md" : "xs"} fontWeight="bold" color={INK} lineClamp={1}>
                                                     {t("game.declarations.bela")}
                                                 </Text>
                                                 <Text
-                                                    fontSize="2xs"
+                                                    fontSize={tablet ? "13px" : "11px"} // was 2xs (10px) — 2026-10-14, HIG review
                                                     fontFamily="mono"
                                                     fontWeight="bold"
                                                     color={TEAM[belaRow.side]}
@@ -545,10 +545,10 @@ export default function DeclarationsReveal({
                                                     {belaRow.label}
                                                 </Text>
                                             </HStack>
-                                            <HStack gap="0" mt="1.5">
+                                            <HStack gap="0" mt={tablet ? "2" : "1.5"}>
                                                 {[makeCard("K", trumpSuit), makeCard("Q", trumpSuit)].map((card, i) => (
-                                                    <Box key={card} ml={i === 0 ? "0" : "-10px"}>
-                                                        <PlayingCard card={card} size="sm" />
+                                                    <Box key={card} ml={i === 0 ? "0" : cards.overlap}>
+                                                        <PlayingCard card={card} size={cards.size} />
                                                     </Box>
                                                 ))}
                                             </HStack>
@@ -558,7 +558,7 @@ export default function DeclarationsReveal({
                                         // propagated to this snapshot yet — see
                                         // `trumpSuit` doc above; a plain line
                                         // beats a missing block.
-                                        <Text fontSize="2xs" fontWeight="bold" color={INK_MUTED} textAlign="center">
+                                        <Text fontSize={tablet ? "13px" : "11px"} /* was 2xs (10px) — 2026-10-14, HIG review */ fontWeight="bold" color={INK_MUTED} textAlign="center">
                                             {t("game.declarations.bela")}
                                         </Text>
                                     )

@@ -13,9 +13,18 @@ import { useGameSocket } from "../hooks/useGameSocket"
 import { readGuest, saveGuest } from "../hooks/guestIdentity"
 import PlayingCard from "./PlayingCard"
 import GameOption from "./GameOption"
-import { FiBookOpen, FiChevronRight, FiInfo } from "react-icons/fi"
+import { FiBookOpen, FiChevronRight, FiFileText, FiInfo, FiLogOut } from "react-icons/fi"
 import { Link } from "react-router-dom"
-import { gameLearnPath } from "../../site"
+import { gameLearnPath, gameLobbyPath, gameRulesPath } from "../../site"
+import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
+import { BottomSheet, SheetBody, SheetFooter, SheetTitle } from "../../components/sheet/AdaptiveSheet"
+import { usePhoneSheet } from "../../components/sheet/usePhoneSheet"
+import { DESIGN } from "../../designFlags"
+import { BlockedPlayersList } from "./PlayerModerationMenu"
+import ThemeChoice from "../../components/ThemeChoice"
+import LanguagePicker from "../../components/LanguagePicker"
+import { TABLET } from "../../utils/tablet"
+import { useWinterMode } from "../../winter/winterMode"
 
 /**
  * "Ime za igru" — the name this player wears at the card table, which is a
@@ -76,7 +85,7 @@ function GameNameSetting() {
                         <IconButton
                             aria-label={t("game.settings.gameNameHint")}
                             title={t("game.settings.gameNameHint")}
-                            size="2xs"
+                            size="xs" // was 2xs (24 px) — 2026-10-14, design review: HIG ≥ 28 pt, now 32 px
                             variant="ghost"
                             color="fg.muted"
                         >
@@ -144,10 +153,10 @@ function GameAvatarSetting() {
     return (
         <VStack align="stretch" gap="1.5">
             <Text fontSize="sm" fontWeight="semibold">{t("game.settings.avatar")}</Text>
-            {/* Two complete rows keep the settings sheet compact. The rest of
-                the faces remain in the same keyboard-accessible radio group
-                and can be reached by scrolling this small region. */}
-            <Box maxH="124px" overflowY="auto" overflowX="hidden" py="1" pr="1">
+            {/* Every face at once (2026-10-30, owner): since the sheet split
+                into tabs the profile tab has the room, so the two-row window
+                with its own scroll is gone. */}
+            <Box py="1">
                 <AvatarPicker value={me?.avatarPreset ?? null} onChange={pick} size="40px"
                     label={t("game.settings.avatar")} />
             </Box>
@@ -264,6 +273,50 @@ function RoomSettings({ room, onChange }: {
     )
 }
 
+type SettingsTab = "profile" | "game"
+
+/** Two segments in a pill track: a tab list with real tab semantics. */
+function SettingsTabs({ value, onChange }: { value: SettingsTab; onChange: (tab: SettingsTab) => void }) {
+    const { t } = useTranslation()
+    const tabs: { id: SettingsTab; label: string }[] = [
+        { id: "profile", label: t("game.settings.tabProfile") },
+        { id: "game", label: t("game.settings.title") },
+    ]
+    return (
+        <HStack role="tablist" aria-label={t("game.settings.title")} gap="1" p="1" rounded="full" bg="bg.muted">
+            {tabs.map((tab) => {
+                const selected = tab.id === value
+                return (
+                    <Button
+                        key={tab.id}
+                        id={`game-settings-tab-${tab.id}`}
+                        role="tab"
+                        aria-selected={selected}
+                        aria-controls={`game-settings-panel-${tab.id}`}
+                        tabIndex={selected ? 0 : -1}
+                        flex="1"
+                        size="sm"
+                        rounded="full"
+                        variant={selected ? "solid" : "ghost"}
+                        colorPalette={selected ? "brand" : undefined}
+                        color={selected ? undefined : "fg.muted"}
+                        onClick={() => onChange(tab.id)}
+                        onKeyDown={(e) => {
+                            if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return
+                            e.preventDefault()
+                            const next = tabs[(tabs.findIndex((x) => x.id === value) + 1) % tabs.length].id
+                            onChange(next)
+                            document.getElementById(`game-settings-tab-${next}`)?.focus()
+                        }}
+                    >
+                        {tab.label}
+                    </Button>
+                )
+            })}
+        </HStack>
+    )
+}
+
 export default function GameSettingsSheet({ open, onClose, room, isHost = false, onChangeOptions }: {
     open: boolean
     onClose: () => void
@@ -275,34 +328,97 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
 }) {
     const { t } = useTranslation()
     const [prefs, setPrefs] = useGamePrefs()
+    const winter = useWinterMode()
     /* Once a deal is running these settings are the rules it is judged by, so
        the server refuses them — and a control that cannot work must not be on
        screen. */
     const canEditRoom =
         room != null && room.status !== "PLAYING" && isHost && onChangeOptions !== undefined
-    return (
-        <Dialog.Root open={open} onOpenChange={(e) => { if (!e.open) onClose() }} placement="center" scrollBehavior="inside">
-            <Portal>
-                <Dialog.Backdrop backdropFilter="blur(6px)" />
-                <Dialog.Positioner>
-                    <Dialog.Content maxW={{ base: "94%", md: "480px" }} rounded="2xl">
+    /* A real bottom sheet on a phone (2026-10-14, design review, Faza 2),
+       resting at half height first — name, avatar and the first switches —
+       and dragged up to the whole list. `DESIGN.nativeSheets` off → the
+       centred dialog everywhere, as before. */
+    const phoneSheet = usePhoneSheet()
+    /* The way out of a running table (2026-10-14, design review). With the
+       NavBar gone from the portrait table (`DESIGN.hideNavInRoom`) the
+       portrait header has the gear and nothing else, so leaving lives here:
+       a plain link to the lobby, which `GameRoomExitGuard` intercepts and
+       turns into its usual "Napustiti stol?" confirmation — the same path
+       the NavBar's links took. */
+    const showLeave = DESIGN.hideNavInRoom && room != null && room.status === "PLAYING"
+    /* Two tabs (2026-10-30, owner): who I am (name, face, language, theme,
+       blocked players) and how the game plays. Opens on the profile tab; a
+       host in a waiting room opens on the game tab, where the room's own
+       settings sit. */
+    const [tab, setTab] = useState<SettingsTab>("profile")
+    useEffect(() => {
+        if (open) setTab(canEditRoom ? "game" : "profile")
+        // Only on opening: a host who switches tabs must not be thrown back.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open])
+
+    const parts = (
+                    <>
                         {/* No visible heading (2026-10-12, owner): on a phone,
                             and above all on the landscape table, "Postavke
                             igre" cost the row that should show my name and
                             the first row of faces the moment the sheet
                             opens. The title stays for assistive tech. */}
-                        <Dialog.Title srOnly>{t("game.settings.title")}</Dialog.Title>
-                        <Dialog.Body pt="4">
-                            <VStack gap="3" align="stretch">
-                                {/* Name and avatar FIRST, before the host's room
-                                    settings — they are what everyone opens the
-                                    sheet for. */}
+                        <SheetTitle srOnly>{t("game.settings.title")}</SheetTitle>
+                        <SheetBody pt="4">
+                            <SettingsTabs value={tab} onChange={setTab} />
+                            <VStack gap="3" align="stretch" mt="4">
+                                {/* Both panels share one grid cell, the hidden one
+                                    included, so the sheet is as tall as the longer
+                                    of them and switching tabs never resizes it
+                                    (2026-11-03, owner: "oba taba iste visine"). */}
+                                <Box display="grid">
+                                <VStack gap="3" align="stretch" gridArea="1 / 1" minW="0" role="tabpanel"
+                                    id="game-settings-panel-profile" aria-labelledby="game-settings-tab-profile"
+                                    visibility={tab === "profile" ? "visible" : "hidden"}
+                                    // `opacity` too: a deck sample sets its own
+                                    // `visibility`, which beats an inherited hidden.
+                                    opacity={tab === "profile" ? 1 : 0} pointerEvents={tab === "profile" ? undefined : "none"}
+                                    aria-hidden={tab !== "profile"} inert={tab !== "profile"}>
+                                {/* Name and avatar FIRST — they are what
+                                    everyone opens the sheet for. */}
                                 <GameNameSetting />
                                 <GameAvatarSetting />
+                                {/* Language and theme, right under who I am
+                                    (2026-10-28, owner). The games app's native
+                                    shell has no NavBar menu and a guest has no
+                                    Postavke page, so this is where both live
+                                    after the onboarding. Flags with the codes
+                                    (owner); the theme icons wrap to their own
+                                    line when the two do not fit side by side. */}
+                                {/* One under the other, each across the whole
+                                    sheet, the theme with its words (2026-11-03,
+                                    owner: names next to the icons, wider
+                                    language chips). */}
+                                <VStack align="stretch" gap="1.5">
+                                    <Text fontSize="sm" fontWeight="semibold">{t("common.language.label")}</Text>
+                                    <LanguagePicker fill />
+                                </VStack>
+                                <VStack align="stretch" gap="1.5">
+                                    <Text fontSize="sm" fontWeight="semibold">{t("common.nav.themeLabel")}</Text>
+                                    <ThemeChoice size="sm" fill />
+                                </VStack>
+                                {/* "Blokirani igrači" (App Store 1.2): only once
+                                    there is someone on it — a guest has no
+                                    profile page to unblock from, so this is
+                                    their only way back. */}
+                                <BlockedPlayersList showEmpty={false} />
+                                </VStack>
+                                <VStack gap="3" align="stretch" gridArea="1 / 1" minW="0" role="tabpanel"
+                                    id="game-settings-panel-game" aria-labelledby="game-settings-tab-game"
+                                    visibility={tab === "game" ? "visible" : "hidden"}
+                                    // `opacity` too: a deck sample sets its own
+                                    // `visibility`, which beats an inherited hidden.
+                                    opacity={tab === "game" ? 1 : 0} pointerEvents={tab === "game" ? undefined : "none"}
+                                    aria-hidden={tab !== "game"} inert={tab !== "game"}>
                                 {canEditRoom ? (
                                     <RoomSettings room={room} onChange={onChangeOptions} />
                                 ) : null}
-                                <Separator my="1" />
                                 {/* "Nauči kartati belu" (2026-09-29): the
                                     tutorial the lobby offers once, here for
                                     good. Lobby only — inside a room it would
@@ -325,10 +441,33 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
                                         </Link>
                                     </Button>
                                 )}
+                                {/* "Pravila igre" (2026-10-28): the reference
+                                    page. Lobby only, like the lessons. */}
+                                {room == null && (
+                                    <Button asChild variant="outline" h="auto" minH="44px" px="3" py="2.5" rounded="lg"
+                                        justifyContent="space-between" onClick={onClose}>
+                                        <Link to={gameRulesPath}>
+                                            <HStack gap="2" minW="0">
+                                                <FiFileText />
+                                                <Box textAlign="start" minW="0">
+                                                    <Text fontSize="sm" fontWeight="semibold">{t("game.rulesPage.settingsRow")}</Text>
+                                                    <Text fontSize="xs" color="fg.muted" fontWeight="normal" whiteSpace="normal">
+                                                        {t("game.rulesPage.settingsRowHint")}
+                                                    </Text>
+                                                </Box>
+                                            </HStack>
+                                            <FiChevronRight />
+                                        </Link>
+                                    </Button>
+                                )}
                                 <GameOption label={t("game.settings.alwaysReady")} hint={t("game.settings.alwaysReadyHint")}
                                     checked={prefs.alwaysReady} onChange={(alwaysReady) => setPrefs({ alwaysReady })} />
                                 <GameOption label={t("game.settings.sound")} checked={prefs.sound} onChange={(sound) => setPrefs({ sound })} />
                                 <GameOption label={t("game.settings.reduceMotion")} checked={prefs.reduceMotion} onChange={(reduceMotion) => setPrefs({ reduceMotion })} />
+                                {winter.available && (
+                                    <GameOption label={t("common.winter.toggle")} hint={t("common.winter.toggleHint")}
+                                        checked={winter.on} onChange={(on) => winter.setOn(on)} />
+                                )}
                                 {/* Only offered where the browser can actually
                                     do it (Screen Wake Lock: Chrome/Edge, and
                                     Safari from iOS 16.4; always in the native
@@ -340,26 +479,74 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
                                         checked={prefs.keepAwake} onChange={(keepAwake) => setPrefs({ keepAwake })} />
                                 )}
                                 <Text fontSize="sm" fontWeight="semibold" mt="3">{t("game.settings.deckType")}</Text>
-                                {/* Four decks since 2026-09-20 (util/cards.ts),
-                                    so 2×2 rather than a row: four sample cards
-                                    side by side do not fit a 360 px phone.
+                                {/* Four decks since 2026-09-20 (util/cards.ts).
                                     Each sample FORCES its deck through
                                     `PlayingCard`'s `deck` prop — including the
                                     image decks, which decode here exactly as
                                     they do at the table. */}
-                                <SimpleGrid columns={2} gap="3">
+                                {/* One row of four since 2026-10-30 (owner: "malo
+                                    kompaktnije"): the sample card at 80 % of
+                                    `sm`, the label at 11 px so "Francuske"
+                                    still fits a 320 px phone's column. */}
+                                <SimpleGrid columns={4} gap="2">
                                     {DECK_STYLES.map((deck) => (
-                                        <Button key={deck} h="auto" py="4" px="2" flexDirection="column" gap="3" colorPalette="brand"
-                                            fontSize="sm" whiteSpace="normal"
+                                        <Button key={deck} h="auto" py="2.5" px="1" flexDirection="column" gap="1.5" colorPalette="brand"
+                                            fontSize="11px" whiteSpace="normal" minW="0"
                                             variant={prefs.deck === deck ? "subtle" : "outline"} aria-pressed={prefs.deck === deck} onClick={() => setPrefs({ deck })}>
-                                            <PlayingCard card="JHERC" size="sm" deck={deck} />
+                                            <Box css={{ zoom: 0.8 }}>
+                                                <PlayingCard card="JHERC" size="sm" deck={deck} />
+                                            </Box>
                                             {t(`game.settings.deck.${deck}`)}
                                         </Button>
                                     ))}
                                 </SimpleGrid>
+                                </VStack>
+                                </Box>
                             </VStack>
-                        </Dialog.Body>
-                        <Dialog.Footer><Button colorPalette="brand" onClick={onClose}>{t("game.common.close")}</Button></Dialog.Footer>
+                        </SheetBody>
+                        {/* "Izađi iz sobe" lives in the footer, opposite
+                            Zatvori (2026-11-03, owner): a quiet red ghost
+                            button instead of a full-width red box in the
+                            middle of the profile. */}
+                        <SheetFooter display="flex" justifyContent={showLeave ? "space-between" : "flex-end"} gap="2">
+                            {showLeave && (
+                                <Button asChild variant="ghost" colorPalette="red" color="fg.error" minH="44px" gap="2"
+                                    px="3" onClick={onClose}>
+                                    <Link to={gameLobbyPath}>
+                                        <FiLogOut />
+                                        {t("game.exit.leave")}
+                                    </Link>
+                                </Button>
+                            )}
+                            <Button colorPalette="brand" onClick={onClose}>{t("game.common.close")}</Button>
+                        </SheetFooter>
+                    </>
+    )
+
+    if (phoneSheet) {
+        return (
+            <BottomSheet open={open} onOpenChange={(next) => { if (!next) onClose() }}
+                // No snap points and no drag on the content (2026-10-28,
+                // owner: "čudno je scrollanje"): resting at 55 % left the
+                // bottom of the list and Zatvori below the screen edge, and
+                // every swipe was both a scroll and a sheet drag. The sheet
+                // now opens at its content's height (capped below the status
+                // bar), the body scrolls on its own, the grabber drags.
+                contentDraggable={false}>
+                {parts}
+            </BottomSheet>
+        )
+    }
+
+    return (
+        <Dialog.Root open={open} onOpenChange={(e) => { if (!e.open) onClose() }} placement="center" scrollBehavior="inside">
+            <Portal>
+                <Dialog.Backdrop backdropFilter="blur(6px)" />
+                <Dialog.Positioner>
+                    <Dialog.Content maxW={{ base: "94%", sm: "480px" }} rounded="2xl"
+                        // Tablet (2026-10-29, owner): roomier centred card.
+                        css={{ ...DIALOG_SHORT_LANDSCAPE, [TABLET]: { maxW: "600px" } }}>
+                        {parts}
                     </Dialog.Content>
                 </Dialog.Positioner>
             </Portal>

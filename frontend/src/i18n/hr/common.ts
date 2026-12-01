@@ -100,6 +100,11 @@ export const common = {
     "nav.profileMenuAriaLabel": "Profil meni",
     "nav.avatarAlt": "Profilna slika",
     "nav.themeLabel": "Tema",
+    // 2026-10-14, design review: the theme choice gains "system" (follow the OS).
+    "nav.themeSystem": "Sustav",
+    "nav.themeLight": "Svijetla",
+    "nav.themeDark": "Tamna",
+    "nav.themeSystemHint": "Sustav prati svijetlu ili tamnu temu uređaja.",
     "nav.menuAriaLabel": "Izbornik",
     "mobileNav.ariaLabel": "Mobilna navigacija",
     "mobileNav.kreiraj": "Kreiraj",
@@ -346,6 +351,16 @@ export const common = {
     // Android notification channel name (NativeShell's createChannel call);
     // shown to the user in the OS notification settings for this app.
     "push.channelName": "Obavijesti",
+    // --- Flip-phone cover screen (components/CoverGlance.tsx, 2026-10-29) ---
+    "cover.unfold": "Rasklopi telefon za igru",
+    "cover.yourTurn": "Tvoj potez",
+    "cover.turnOf": "Na potezu: {name}",
+    "cover.cards": "Karata u ruci: {n}",
+    "cover.waiting": "Čeka se početak",
+    "cover.us": "MI",
+    "cover.them": "ONI",
+    "winter.toggle": "Zimski ugođaj",
+    "winter.toggleHint": "Snijeg i zimske karte. Vrijedi na ovom uređaju.",
 }
 
 /** Contract every other locale's `common` namespace must satisfy. */

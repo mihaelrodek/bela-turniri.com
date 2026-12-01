@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      2026-10-12 — reporting players at the online card table (App Store 1.2).
+
+      1. content_reports.target_id 64 → 128. A GAME_PLAYER report points at the
+         uid the game server knows the player by, and a guest's is
+         `guest:` + 64 hex = 70 characters. 128 matches every other uid column
+         (reporter_uid, user_blocks.*, game_names.game_uid). Widening a varchar
+         in Postgres is a catalogue-only change — no rewrite, no lock worth
+         mentioning.
+
+      2. An index for the "one open report per reporter / target / type" guard
+         (ContentReportRepository.existsOpen), which runs on every filing.
+         Deliberately NOT a unique partial index: a duplicate that already
+         exists in production would make the changeset fail at startup, and
+         the service check is the actual rule.
+    -->
+
+    <changeSet id="2026-10-12-content-reports-game-players" author="mrodek">
+        <modifyDataType tableName="content_reports" columnName="target_id" newDataType="varchar(128)"/>
+        <rollback>
+            <modifyDataType tableName="content_reports" columnName="target_id" newDataType="varchar(64)"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="2026-10-12-content-reports-reporter-target-idx" author="mrodek">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists tableName="content_reports" indexName="idx_content_reports_reporter_target"/>
+            </not>
+        </preConditions>
+        <createIndex tableName="content_reports" indexName="idx_content_reports_reporter_target">
+            <column name="reporter_uid"/>
+            <column name="target_type"/>
+            <column name="target_id"/>
+        </createIndex>
+        <rollback>
+            <dropIndex tableName="content_reports" indexName="idx_content_reports_reporter_target"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

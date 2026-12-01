@@ -1,4 +1,8 @@
 import { LANDSCAPE_TABLE_QUERY } from "../landscapeQuery"
+import { TABLET } from "../../utils/tablet"
+import { WINTER } from "../../winter/winterMode"
+import { TABLETOP } from "../../utils/formFactor"
+import { CONTENT_TOP, NAVBAR_SAFE_TOP } from "../../components/navChrome"
 /** Theme-aware game surfaces and responsive seat/card geometry. */
 
 const BLUR = {
@@ -26,6 +30,23 @@ export type TeamSide = keyof typeof TEAM
 export const PLAY_AREA = {
     bg: "transparent",
     color: "fg.ink",
+    // Winter mode: a frosted upper rim, painted behind every child (first in
+    // DOM order, pointer-events none). Contrast of anything on top is
+    // untouched — the tint is under 12 % and only in the top 56 px.
+    css: {
+        [WINTER]: {
+            "&::before": {
+                content: '""',
+                position: "absolute",
+                insetInline: 0,
+                top: 0,
+                height: "56px",
+                pointerEvents: "none",
+                backgroundImage: "linear-gradient(to bottom, rgba(150,190,230,0.14), transparent)",
+                _dark: { backgroundImage: "linear-gradient(to bottom, rgba(220,235,255,0.09), transparent)" },
+            },
+        },
+    },
 }
 
 export const GLASS = {
@@ -82,6 +103,48 @@ export const WIDE = "@media (min-width: 48em)"
  *  tap that plays the card, i.e. always and pointlessly. */
 export const HOVER = "@media (hover: hover) and (pointer: fine)"
 
+/* ── tabletop / flex mode (2026-10-29, owner; docs/FOLDABLES.md §4) ─────
+   The portrait column split at a horizontal hinge: the top segment is
+   looked at (score + felt), the bottom one is touched (pill, hand, action
+   slot). Three wrappers that are `display: contents` everywhere else, so a
+   flat device lays the same children out exactly as before. The column's
+   top sits under the (possibly hidden) navbar — `NAVBAR_SAFE_TOP` below
+   48em, `CONTENT_TOP` from it, the room root's own offsets — so the upper
+   wrapper ends on the hinge; the hinge band is a spacer; the lower wrapper
+   takes the rest and centres its rows. */
+const TT_UPPER_BASE = `calc(var(--fold-segment-start-height, 50vh) - ${NAVBAR_SAFE_TOP.base})`
+const TT_UPPER_WIDE = `calc(var(--fold-segment-start-height, 50vh) - ${CONTENT_TOP.md})`
+/** The score panel above the felt in the top segment, for `--box-h`. */
+const TT_HEADER = 106
+
+export const TABLETOP_UPPER = {
+    display: "contents",
+    [TABLETOP]: {
+        display: "flex",
+        flexDirection: "column",
+        flex: "none",
+        minHeight: 0,
+        height: TT_UPPER_BASE,
+        [WIDE]: { height: TT_UPPER_WIDE },
+    },
+} as const
+
+export const TABLETOP_HINGE = {
+    display: "none",
+    [TABLETOP]: { display: "block", flex: "none", height: "var(--fold-height, 0px)" },
+} as const
+
+export const TABLETOP_LOWER = {
+    display: "contents",
+    [TABLETOP]: {
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        flex: "1 1 0",
+        minHeight: 0,
+    },
+} as const
+
 /** Shared geometry keeps player seats clear of the central trick.
  * The centre follows the available height, including compact desktop windows. */
 
@@ -93,6 +156,11 @@ export const HOVER = "@media (hover: hover) and (pointer: fine)"
  *  because the anchors clamp against it and the box's own floor is the sum
  *  of it and the two gaps — see `Seat.tsx` for the drawing. */
 const SEAT_BLOCK = "102px"
+/** The same block on a tablet: a 72 px avatar (+30) and a 15 px name (+6)
+ *  — `Seat.tsx` sizes both off `useTablet()` (2026-10-29, owner: avatars
+ *  bigger; was 52 / 13 → 114). Keep in step with `TABLET_SEAT_EXTRA` in
+ *  `hooks/useTableScale.ts`. */
+const TABLET_SEAT_BLOCK = "138px"
 
 /**
  * The geometry block for the table's root element.
@@ -125,6 +193,9 @@ export function tableGeometry(bottomSeat: boolean) {
     // so the felt keeps the geometry it has always had: a centred ring and a
     // gentler rate. The compaction below is a phone fix, not a desktop one.
     const vyWide = bottomSeat ? "0.22" : "0.32"
+    // A tablet's box is up to 960 px, so the partner may go further up —
+    // a spectator's ring still has to fit twice (2026-10-28, owner).
+    const vyTablet = bottomSeat ? "0.30" : "0.36"
 
     return {
         // Just the ring: partner block (102, see SEAT_BLOCK) + its 14 px
@@ -182,15 +253,63 @@ export function tableGeometry(bottomSeat: boolean) {
         // 50 + 68, with a little air. The box is taller too (was 392/50/520),
         // because the table now sits at the TOP of its row on the web as well
         // — the partner used to float a hand's breadth under the score box.
+        //
+        // SHORT WIDE SCREENS (2026-10-12, owner — a Fold held sideways at
+        // 840 × 690, a tablet at 1133 × 744): the felt row is 270–330 px
+        // there, and a full-size `ml` cross centred at 60 % ran into the
+        // partner and under the turn pill. The clearances now follow
+        // `--pile-k` as on a phone (`computeWideScale` sizes it from the
+        // MEASURED row: `(row − 108) / 236`), and the player's centre is
+        // clamped between "the pile's top clears the partner block" and "its
+        // bottom stays in the box". At `--pile-k` 1 in a box of 430+ px the
+        // clamp is a no-op — a desktop is exactly what it was.
         [WIDE]: {
             "--box-h": boxH(430, 54, 580),
             "--seat-w": "116px",
-            "--seat-clear-x": "132px",
-            "--seat-clear-y": "126px",
+            "--seat-clear-x": "calc(var(--pile-k, 1) * 132px)",
+            "--seat-clear-y": "calc(var(--pile-k, 1) * 126px)",
             "--seat-x": "max(var(--seat-clear-x), min(calc(0.46 * var(--box-h)), 240px))",
             "--seat-y": `max(var(--seat-clear-y), min(calc(${vyWide} * var(--box-h)), 190px))`,
             "--cy-free": "calc(var(--seat-y) + 10px)",
-            "--table-cy": bottomSeat ? "50%" : "60%",
+            "--table-cy": bottomSeat
+                ? "50%"
+                : "clamp(calc(var(--seat-h) + 4px + var(--pile-k, 1) * 118px), 60%, calc(100% - var(--pile-k, 1) * 118px - 2px))",
+        },
+
+        // TABLETS (2026-10-28, owner: "na stolu da su igrači dalje jedni od
+        // drugih, karte da su veće"). `html[data-tablet]` (utils/tablet.ts):
+        // a touch screen from 48em and 640 px tall — an iPad (not the mini,
+        // which is below 48em and on the phone budget) or an Android tablet,
+        // either way up. A desktop browser never matches, so the WIDE block
+        // above is exactly what it was there; this key wins over it by
+        // specificity, not by order. The box takes the felt row: 64vh is
+        // about the row on a portrait iPad (13": 880 of ~900, 11": 764 of
+        // ~766) and `min(100%)` catches a landscape tablet's shorter row.
+        // The flanks go to the column's edge — 0.5·box is past the anchors'
+        // own `100% − seat-w − gutter` clamp (`SEAT_ANCHORS`) on any column
+        // up to ~1100 px — and the partner to 0.36·box above the centre;
+        // both stay floored by the pile's clearances, so a 1.8 trick (238 /
+        // 227 px) can still never reach a seat. The block grows with the 72
+        // px avatar (`TABLET_SEAT_BLOCK`, 156 px wide; 2026-10-29, owner);
+        // the centre keeps the WIDE clamp, whose bounds stay ordered for
+        // every box the trick can be drawn in (pile 1.74 in an 880 box:
+        // lower 138 + 4 + 205 = 347, upper 880 − 207 = 673). Keep 430/64/960 in step with `TABLET_BOX` in
+        // `hooks/useTableScale.ts`, which mirrors it for `--felt-lift`.
+        [TABLET]: {
+            "--box-h": boxH(430, 64, 960),
+            "--seat-w": "156px",
+            "--seat-h": TABLET_SEAT_BLOCK,
+            "--seat-x": "max(var(--seat-clear-x), min(calc(0.5 * var(--box-h)), 480px))",
+            "--seat-y": `max(var(--seat-clear-y), min(calc(${vyTablet} * var(--box-h)), 330px))`,
+        },
+
+        // TABLETOP (2026-10-29, owner): the felt row fills the top segment
+        // (`TABLETOP_UPPER`), so the box may take all of it rather than
+        // just the ring; seats spread inside it. Wins over WIDE/TABLET by
+        // specificity (two attributes). `useTableScale` sizes `--pile-k`
+        // from the same row (`computeTabletopScale`).
+        [TABLETOP]: {
+            "--box-h": `min(100%, calc(var(--fold-segment-start-height, 100%) - ${NAVBAR_SAFE_TOP.base} - ${TT_HEADER}px))`,
         },
 
         [NARROW]: {

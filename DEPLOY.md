@@ -291,7 +291,7 @@ for d in bela.games belot.games; do
   curl -sI "https://$d/" | head -1
   curl -s  "https://$d/" | grep -o '<title>[^<]*</title>'
 done
-# → <title>bela.games — igraj belu online i vodi zapisnik</title>  (both)
+# → <title>Belot Games — igraj belu i vodi zapisnik</title>  (both)
 
 # 2. The canonical is bela.games on BOTH — that is the duplicate-content fix.
 for d in bela.games belot.games; do
@@ -341,7 +341,7 @@ Then open both games domains in a browser and sign in on each.
   twin will be asked to sign in again on the other, with the same account.
 - **An installed PWA is per-origin too.** Installing from `bela.games` and
   from `belot.games` gives **two** home-screen apps (both named
-  "bela.games", both starting at `/igra`), each with its own service-worker
+  "Belot Games", both starting at `/igra`), each with its own service-worker
   cache and its own push subscription, alongside any existing "Bela Turniri"
   install. Worth pointing people at one of the two when you promote it.
 
@@ -773,6 +773,43 @@ extension itself (task N4.1). If a future downgrade drops the method, the
 backend logs `LiveActivity: firebase-admin on the classpath lacks ...` once and
 the iOS branch becomes a no-op; `LiveActivitySenderTest` fails first.
 
+## Native push (Huawei Push Kit)
+
+Huawei phones sold since 2019 (P40, Mate 30+, nova/Pura) run Android without
+Google services, so FCM cannot reach them. On those devices the Android shell
+registers a Huawei Push Kit token on the same `PUT /push/device` with
+`platform: "huawei"`, and `HmsSender` delivers it over Push Kit REST v1
+(OAuth2 client credentials, plain JDK `HttpClient`, no new dependency). Every
+other row still goes through FCM; nothing changes for Google-services phones.
+
+```
+# Bela Turniri (com.belaturniri.app)
+HMS_CLIENT_ID=<OAuth 2.0 client ID>
+HMS_CLIENT_SECRET=<client secret>
+# Belot Games (games.bela.app)
+HMS_GAMES_CLIENT_ID=<OAuth 2.0 client ID>
+HMS_GAMES_CLIENT_SECRET=<client secret>
+```
+
+Each pair comes from that app's AppGallery Connect page -> Project settings ->
+General information (the OAuth 2.0 client ID is **not** the `app_id`). A Push
+Kit token only works with the credentials of the app that issued it, so the
+backend picks the pair by the device row's `app_id` (rows without one use
+`HMS_CLIENT_*`). Never put the games app's pair into `HMS_CLIENT_*`. The client
+secret is the same value as `client/client_secret` in that app's
+`agconnect-services.json`, so treat that file as a secret too (it is gitignored).
+
+With a pair unset, HMS is **disabled** for that app, not broken: its huawei
+tokens are still accepted and stored (never deleted), nothing is sent to them,
+and there is deliberately no `StartupSanityCheck` warning (HMS is optional).
+Verify after deploy:
+`docker compose -f docker-compose.prod.yaml logs backend | grep 'Push:'` shows
+`Push: Huawei Push Kit configured, HMS push enabled (Bela Turniri: yes, Belot Games: yes).` or
+`Push: Huawei Push Kit not configured — HMS push disabled.` Send failures log
+`Push: HMS send failed` with Huawei's `code`, `requestId` and HTTP status (never
+the token). Live Updates over HMS are best-effort. Design, AppGallery steps and
+the tap-intent rules: `docs/HUAWEI.md`.
+
 ## Google Places / map tiles
 
 Build-time frontend variables (`frontend/.env.example`, mirrored empty in
@@ -1083,6 +1120,23 @@ it is the same credential native push already needs.
   **for the signed-in blocker only**. A blocked user's **pairs are still
   listed** in a tournament — the organiser needs the full roster and the other
   players need the draw.
+* **Online game (2026-10-12).** Players at the card table — guests included —
+  report and block over the game socket (`player.report` / `player.block` /
+  `player.unblock`, `game/README.md` §3.5). The game server forwards them to
+  `/api/internal/game-moderation/*` (same `GAME_RESULTS_TOKEN` as the profile
+  channel — nothing new to configure); they land in the same
+  `content_reports` (target type `GAME_PLAYER`, `target_id` = game uid) and
+  `user_blocks` tables. A block keeps the two apart at the table: no
+  reactions either way, the other's tables are hidden from the lobby list,
+  joining a table they sit at is refused with `BLOCKED`, and the blocker's
+  client drops the other's uploaded photo.
+* **One open report per reporter / target.** A second report on the same
+  thing while the first is unresolved is **409 `ALREADY_REPORTED`** (REST and
+  game alike). Profile reports from the web now resolve the slug the page
+  sends — before 2026-10-12 every one of them 404'd.
+* Migration `content_reports_game_players.xml`: `target_id` widened to
+  varchar(128) (a guest uid is 70 chars) + index
+  `idx_content_reports_reporter_target` for the dedupe check.
 * Caching: `PublicReadCacheFilter` now skips any request carrying an
   `Authorization` header outright, so only the uniform anonymous listing is
   ever cacheable by the browser or by Caddy.

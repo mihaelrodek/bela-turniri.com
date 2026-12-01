@@ -8,7 +8,7 @@ i karte.
 |---|---|---|
 | domene | bela-turniri.com | **bela.games** + **belot.games** |
 | appId / bundle id / applicationId | `com.belaturniri.app` | **`games.bela.app`** |
-| ime na ekranu | Bela Turniri | **Bela Online** |
+| ime na ekranu | Bela Turniri | **Belot Games** |
 | native projekt | `frontend/ios`, `frontend/android` | **`frontend/ios-games`, `frontend/android-games`** |
 | Vite mode | `native` (`.env.native`) | **`native-games` (`.env.native-games`)** |
 | build | `npm run build:native` | **`npm run build:native:games`** |
@@ -31,15 +31,15 @@ je isključivo u tome **što se prikazuje** (`frontend/src/site.ts`).
 > podijeljen s belot.games kaže belot.games. Nativna ljuska nema hostname
 > (`capacitor://localhost`) pa uvijek koristi primarnu.
 
-> **Zašto ime "Bela Online", a ne "bela.games"?**
-> Brend u aplikaciji i na webu ostaje `bela.games` (`siteName` u `site.ts`).
-> Ali ispod ikone na početnom zaslonu i u tražilici trgovina, goli domenski
-> naziv s točkom loše izgleda i loše se pretražuje. `Bela Online` ima 11 znakova
-> (iOS/Android ne režu ništa do ~12), a limit imena u App Store Connectu i na
-> Google Playu je 30 znakova — dakle ima mjesta i za podnaslov tipa
-> `Bela Online — igraj belu`. Ako ipak želiš doslovno `bela.games`, to je jedna
-> linija u `frontend/capacitor.config.ts` (`APPS.games.appName`) plus ista
-> promjena u `Info.plist` / `strings.xml`.
+> **Ime: "Belot Games"** (odluka vlasnika 2026-10-12; do tada "Belot Games").
+> Isti naziv nosi brend u aplikaciji i na webu (`GAMES_BRAND_NAME` / `siteName`
+> u `site.ts`, `GAMES_NAME` u `vite.config.ts`), PWA manifest i ime ispod ikone
+> (`APPS.games.appName` u `frontend/capacitor.config.ts`, `NEW_NAME` u
+> `scripts/create-games-native.sh` → `Info.plist` / `strings.xml`). Domene
+> (`bela.games`, `belot.games`) i bundle id (`games.bela.app`) se NE mijenjaju.
+> `Belot Games` ima 11 znakova (iOS/Android ne režu ništa do ~12), a limit
+> imena u App Store Connectu i na Google Playu je 30 znakova — ima mjesta i za
+> podnaslov tipa `Belot Games — igraj belu`.
 
 ---
 
@@ -86,13 +86,13 @@ su isti.
 1. Firebase Console → postojeći projekt → **Project settings → Your apps**.
 2. **Add app → iOS**
    - Bundle ID: `games.bela.app`
-   - Nadimak: `Bela Online (iOS)`
+   - Nadimak: `Belot Games (iOS)`
    - Preuzmi **`GoogleService-Info.plist`** →
      `frontend/ios-games/App/App/GoogleService-Info.plist`
      (dodaj ga u Xcode targetu App, "Copy items if needed", target membership ✓).
 3. **Add app → Android**
    - Package name: `games.bela.app`
-   - Nadimak: `Bela Online (Android)`
+   - Nadimak: `Belot Games (Android)`
    - **SHA-1 i SHA-256** — obavezno za Google prijavu:
      - debug: `keytool -list -v -alias androiddebugkey -keystore ~/.android/debug.keystore -storepass android -keypass android`
      - release: SHA-256 uzmi iz **Play Console → Release → Setup → App signing
@@ -126,6 +126,18 @@ aplikacije (2× iOS, 2× Android) unutar jednog projekta.
 
 ---
 
+## 1b. Huawei AppGallery Connect
+
+- Aplikacija `games.bela.app` treba **vlastiti** `agconnect-services.json` u
+  `frontend/android-games/app/` — preuzmi ga iz AGC-a za taj paket (nije isti
+  kao Firebase `google-services.json`).
+- Datoteka je gitignored, a `create-games-native.sh` je briše iz kopije.
+- Njezin `client_secret` je ujedno backendov `HMS_CLIENT_SECRET` (OAuth client
+  za Push Kit) — ne ustupati dalje.
+- Koraci i rizici: `docs/HUAWEI.md` (§6 koraci za vlasnika, §7 rizici).
+
+---
+
 ## 2. Apple Developer
 
 ### 2.1 Novi App ID
@@ -133,7 +145,7 @@ aplikacije (2× iOS, 2× Android) unutar jednog projekta.
 *developer.apple.com → Certificates, Identifiers & Profiles → Identifiers → +*
 
 - Tip: **App IDs → App**
-- Description: `Bela Online`
+- Description: `Belot Games`
 - Bundle ID: **Explicit** → `games.bela.app`
 - Capabilities (mora biti uključeno **sve troje**, inače potpisivanje pukne jer
   ih `App.entitlements` traži):
@@ -174,7 +186,7 @@ Apple po **App ID** generira **različit `sub`** (Apple korisnički ID) za istog
 korisnika. Ako `games.bela.app` **ne grupiraš** s `com.belaturniri.app`:
 
 > Korisnik koji se u Bela Turniri aplikaciji prijavio preko Applea, pa instalira
-> Bela Online i opet se prijavi preko Applea, dobit će **drugi Apple `sub`**.
+> Belot Games i opet se prijavi preko Applea, dobit će **drugi Apple `sub`**.
 > Firebase iz tog `sub`-a radi **novi identitet**, dakle **novi Firebase UID** →
 > novi profil, novi `UserProfile` red, nula odigranih partija, drugi slug.
 > To izgleda kao izgubljen račun i nema čistog načina da se naknadno spoji.
@@ -199,7 +211,7 @@ korisnika. Ako `games.bela.app` **ne grupiraš** s `com.belaturniri.app`:
 ### 2.4 App Store Connect
 
 - **My Apps → + → New App**
-- Platform iOS, Name: `Bela Online`, Primary Language: hrvatski,
+- Platform iOS, Name: `Belot Games`, Primary Language: hrvatski,
   Bundle ID: `games.bela.app`, SKU: npr. `bela-games-ios`.
 - Primary Category: **Games → Card**.
   (Postojeća aplikacija je *Sports* / *Utilities* — različite kategorije su
@@ -224,7 +236,7 @@ Apple i Associated Domains entitlemente, `UIBackgroundModes`, hrvatske
 `FirebaseApp.configure()`, `BelaLiveActivityPlugin`, `GuestKeychainPlugin`,
 `FoldablePlugin`, `BelaMessagingService` (koji `tools:node="remove"`-a plugin
 servis i zamjenjuje ga svojim), FileProvider, ikone, splash, `values-sl`
-prijevode, `{hr,sl,en}.lproj/InfoPlist.strings` i shortcutove.
+prijevode, `{hr,sl,en,sr-Latn}.lproj/InfoPlist.strings` i shortcutove.
 
 Zato skripte `npm run cap:games:add:ios` / `cap:games:add:android` **postoje,
 ali ih ne koristi** osim ako svjesno želiš prazan projekt od nule.
@@ -308,7 +320,7 @@ Otvaranje projekata:
 ```bash
 npx cap open ios                       # Bela Turniri
 npx cap open android
-npm run cap:games:open:ios             # Bela Online
+npm run cap:games:open:ios             # Belot Games
 npm run cap:games:open:android
 ```
 
@@ -317,6 +329,7 @@ Android release:
 ```bash
 cd frontend/android-games
 ./gradlew bundleRelease                # AAB za Play
+./gradlew assembleRelease              # APK za AppGallery (isti -PbelaVersionCode/-PbelaVersionName) → app/build/outputs/apk/release/app-release.apk
 ```
 
 iOS release: Xcode → `ios-games/App/App.xcodeproj` → Product → Archive →
@@ -331,7 +344,7 @@ Distribute App → App Store Connect.
 
 ## 5. Google Play
 
-1. Play Console → **Create app**: naziv `Bela Online`, kategorija
+1. Play Console → **Create app**: naziv `Belot Games`, kategorija
    **Games → Card**, besplatno.
 2. Prvi upload AAB-a → Play uključuje **Play App Signing**.
 3. **Release → Setup → App signing** → kopiraj **SHA-256** *App signing key
@@ -381,11 +394,17 @@ Direktorij radi drugi agent; ovdje su vrijednosti koje u njega idu:
   { "relation": ["delegate_permission/common.handle_all_urls"],
     "target": { "namespace": "android_app",
                 "package_name": "games.bela.app",
-                "sha256_cert_fingerprints": ["REPLACE_WITH_PLAY_APP_SIGNING_SHA256"] } }
+                "sha256_cert_fingerprints": ["REPLACE_WITH_PLAY_APP_SIGNING_SHA256",
+                                             "REPLACE_WITH_GAMES_UPLOAD_KEY_SHA256"] } }
 ]
 ```
 
 `TEAMID` i SHA-256 zamijeni stvarnim vrijednostima.
+
+Drugi unos je SHA-256 **našeg upload ključa**, za APK koji šaljemo na
+AppGallery (taj build potpisujemo sami, bez Play App Signinga, pa je otisak
+drugačiji). Otisak: `keytool -list -v -keystore <upload keystore>`; Play build
+i dalje koristi prvi.
 
 **Ista, nepromijenjena datoteka poslužuje se na obje domene** — i na
 `https://bela.games/.well-known/...` i na `https://belot.games/.well-known/...`.
@@ -410,12 +429,12 @@ vidi već iz store stranice:
 
 - **Različit primarni sadržaj.** Bela Turniri je alat za *organizaciju turnira
   uživo* (prijave parova, ždrijeb rundi, rezultati, obračun pića, kalendar i
-  karta turnira po Hrvatskoj). Bela Online je *online kartaška igra protiv
+  karta turnira po Hrvatskoj). Belot Games je *online kartaška igra protiv
   ljudi i botova*. Zajednički su im samo prijava i pravila bele — kao što
   fizička kartaška igra i softver za vođenje lige nisu ista stvar.
 - **Različita kategorija** u trgovini: Games → Card vs. Sports/Utilities.
 - **Različit screenshot set i opis** — nijedan screenshot ne smije biti isti.
-  Bela Online: lobi, stol, karte u ruci, statistika. Bela Turniri: lista
+  Belot Games: lobi, stol, karte u ruci, statistika. Bela Turniri: lista
   turnira, karta, ždrijeb, blok.
 - **Bez unakrsnog reklamiranja i bez mrtvih ruta.** U games buildu uopće nema
   ekrana za turnire (`src/site.ts`), pa recenzent ne može naletjeti na "isto
@@ -431,7 +450,7 @@ vidi već iz store stranice:
   promjena.
 
 Bilješke o recenziji drži u `docs/store/review-notes.md` (dodaj zaseban odjeljak
-za Bela Online s demo računom i uputom kako doći do partije u jednom potezu —
+za Belot Games s demo računom i uputom kako doći do partije u jednom potezu —
 recenzent koji ne uspije naći protivnika u lobiju odbija aplikaciju kao
 "nefunkcionalnu"; osiguraj da igra protiv botova kreće odmah).
 
@@ -487,10 +506,11 @@ Odgovori dosljedno na sva tri formulara:
       `https://bela-turniri.com/turniri/<slug>` otvara **preglednik**
 - [ ] Regresija: aplikacija Bela Turniri i dalje otvara
       `https://bela-turniri.com/turniri/<slug>` **u sebi**, ne u pregledniku
-- [ ] Push test: notifikacija stiže i na Bela Online uređaj, tap otvara pravu rutu
+- [ ] Push test: notifikacija stiže i na Belot Games uređaj, tap otvara pravu rutu
 - [ ] Prijava istim Apple/Google računom u obje aplikacije daje **isti profil**
 - [ ] Store: različita kategorija, različiti screenshotovi, različit opis (§7.1)
 - [ ] Dobna oznaka ispunjena kao u §7.2
+- [ ] AppGallery: `docs/HUAWEI.md §6`
 
 ---
 
@@ -926,7 +946,7 @@ manifestu to kaže doslovno).
 - [ ] APNs .p8 ključ povezan s novom iOS aplikacijom
 - [ ] Apple provider keys za Sign in with Apple (ako nije već postavljeno)
 - [ ] Xcode: Team odabran i potpisivanje konfigurirano za App i BelaActivity target
-- [ ] App Store Connect: nova aplikacija `Bela Online` + App Privacy popunjena
+- [ ] App Store Connect: nova aplikacija `Belot Games` + App Privacy popunjena
 
 ### ⚠️ Samo vlasnik — Google Play i ključi
 
@@ -951,7 +971,7 @@ manifestu to kaže doslovno).
 
 - [ ] Deep link test na uređaju: `https://bela.games/igra/...` i `https://belot.games/igra/...` otvaraju aplikaciju
 - [ ] Push test: notifikacija stignu na oba brendinga i tap otvara pravu rutu
-- [ ] Prijava s Google/Apple u Bela Online vraća isti profil kao u Bela Turniri
+- [ ] Prijava s Google/Apple u Belot Games vraća isti profil kao u Bela Turniri
 - [ ] Live Activity vidljiv na zaključanom zaslonu kada partija traje
 - [ ] Android back dugme traži potvrdu na game tablici
 - [ ] Account deletion radi iz profila i putem javne stranice

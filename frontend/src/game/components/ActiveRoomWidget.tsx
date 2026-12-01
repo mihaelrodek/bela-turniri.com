@@ -8,6 +8,7 @@ import { WHATS_NEW_FAB } from "../../components/navChrome"
 import { ACTION_BAR_RESERVE } from "../../blok/actionBar"
 import { useActiveRoom } from "../hooks/useGameSocket"
 import { isGameRoute } from "../../site"
+import { SHORT_LANDSCAPE } from "../../utils/shortLandscape"
 
 /* ──────────────────────────────────────────────────────────────────────────
    ActiveRoomWidget — the small "you are still at a table" dock, bottom-right,
@@ -83,7 +84,11 @@ export default function ActiveRoomWidget() {
                         base: `calc(${WHATS_NEW_FAB.bottom.base} + ${(WHATS_NEW_FAB.size - PILL_H) / 2}px)`,
                         md: `calc(${WHATS_NEW_FAB.bottom.md} + ${(WHATS_NEW_FAB.size - PILL_H) / 2}px)`,
                     }}
-                h={`${PILL_H}px`}
+                // A sideways phone has no blok action bar (it moves into the
+                // board's left column, 2026-10-12), so the pill drops back to
+                // the corner there.
+                css={onBlokRoute ? { [SHORT_LANDSCAPE]: { bottom: "calc(12px + var(--safe-bottom))" } } : undefined}
+                minH={`${PILL_H}px`} // was h — 2026-10-14, HIG review: scaled text grows the pill
                 display="flex"
                 alignItems="center"
                 zIndex={950}
@@ -106,14 +111,14 @@ export default function ActiveRoomWidget() {
                     }
                 }}
             >
-                <HStack justify="space-between" gap="1" ps="3" pe="1" py="1">
+                <HStack justify="space-between" gap="1" ps="3" pe="0.5" /* was 1 */ py="px" /* was 1 — room for the 32 px ✕ */>
                 <HStack gap="2" minW="0">
                     <Box boxSize="8px" rounded="full" bg={playing ? "ok" : "live"} flexShrink={0} />
                     <Text fontSize="xs" fontWeight="bold" color="fg.ink" lineClamp={1}>{room.name}</Text>
                 </HStack>
                 <HStack flexShrink={0}>
                     <IconButton
-                        size="2xs"
+                        size="xs" // was 2xs (24 px) — 2026-10-14, HIG review: ≥ 28 pt target
                         rounded="full"
                         variant="ghost"
                         aria-label={t("game.active.leave")}

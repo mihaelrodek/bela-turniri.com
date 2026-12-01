@@ -114,6 +114,17 @@
 :root {
     --nav-h: 48px;
     --nav-pin: 48px;
+    /* MobileTabBar's body height while it is drawn (navChrome.ts
+       MOBILE_TABBAR_H). 0 from 600 px — `NAV_TOP_QUERY`, where the header
+       carries the navigation (2026-10-12, owner) — and on a phone held
+       sideways. Read through MOBILE_TABBAR_CLEARANCE, never directly. */
+    --tabbar-h: 64px;
+}
+
+@media screen and (min-width: 37.5rem) {
+    :root {
+        --tabbar-h: 0px;
+    }
 }
 
 @media screen and (min-width: 48rem) {
@@ -127,5 +138,45 @@
     :root {
         --nav-h: 40px;
         --nav-pin: 0px;
+        --tabbar-h: 0px;
     }
+}
+
+/* ── Reduced motion for dialogs, drawers and sheets (2026-10-14, design review)
+   motion-review.md F7: "reduced motion" must be a short cross-fade, not a
+   cut, and the game's own "Smanji animacije" switch has to reach the Chakra
+   dialogs/drawers and the Ark bottom sheets (components/sheet/AdaptiveSheet)
+   too. Game pages set `data-reduce-motion` on <html> while either the OS or
+   that switch asks for it (`useReduceMotionAttribute`, usePrefersReducedMotion.ts);
+   this swaps every slide/scale for a 150 ms opacity fade. */
+@keyframes bela-rm-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes bela-rm-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+[data-reduce-motion] [data-scope="dialog"][data-part="content"][data-state="open"],
+[data-reduce-motion] [data-scope="drawer"][data-part="content"][data-state="open"],
+[data-reduce-motion] [data-scope="dialog"][data-part="backdrop"][data-state="open"],
+[data-reduce-motion] [data-scope="drawer"][data-part="backdrop"][data-state="open"] {
+    animation: bela-rm-fade-in 150ms ease-out !important;
+    transition: none !important;
+}
+
+[data-reduce-motion] [data-scope="dialog"][data-part="content"][data-state="closed"],
+[data-reduce-motion] [data-scope="drawer"][data-part="content"][data-state="closed"],
+[data-reduce-motion] [data-scope="dialog"][data-part="backdrop"][data-state="closed"],
+[data-reduce-motion] [data-scope="drawer"][data-part="backdrop"][data-state="closed"] {
+    animation: bela-rm-fade-out 150ms ease-in forwards !important;
+    transition: none !important;
+}
+
+[data-reduce-motion] [data-scope="dialog"][data-part="positioner"],
+[data-reduce-motion] [data-scope="drawer"][data-part="positioner"] {
+    animation: none !important;
+    transition: none !important;
 }

@@ -13,6 +13,7 @@ import { usePolling } from "../hooks/usePolling"
 import { useTranslation, type TParams } from "../i18n"
 import { qk } from "../queryClient"
 import { publicOrigin } from "../site"
+import { TABLET } from "../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    Public, read-only "Bela blok" share page — /blok/z/{token}
@@ -254,7 +255,24 @@ export default function SharedBlokPage() {
     }
 
     return (
-        <VStack maxW="lg" mx="auto" mt={{ base: "2", md: "6" }} gap="4" align="stretch">
+        <Box
+            maxW="lg"
+            mx="auto"
+            mt={{ base: "2", md: "6" }}
+            display="grid"
+            gridTemplateColumns="minmax(0, 1fr)"
+            gap="4"
+            alignItems="start"
+            /* 2026-10-29, owner: tablet board like the editable blok — header
+               card left, deals list right. */
+            css={{
+                [TABLET]: {
+                    maxW: "1100px",
+                    gridTemplateColumns: "minmax(0, 1fr) minmax(24rem, 30rem)",
+                    gridTemplateAreas: '"head list"',
+                },
+            }}
+        >
             {/* `bg.subtle`, not the card recipe's default `bg.panel`: that
                 token is 61% translucent by design (system.ts), which let the
                 canvas illustration read straight through a card whose whole
@@ -266,6 +284,7 @@ export default function SharedBlokPage() {
                 borderColor="border.emphasized"
                 bg="bg.subtle"
                 shadow="sm"
+                css={{ [TABLET]: { gridArea: "head" } }}
             >
                 <Card.Body p={{ base: "5", md: "6" }}>
                     <VStack gap="3" align="stretch">
@@ -329,11 +348,13 @@ export default function SharedBlokPage() {
                 </Card.Body>
             </Card.Root>
 
-            <BlokGamesList
-                games={data.games}
-                nameUs={us}
-                nameThem={them}
-            />
-        </VStack>
+            <Box minW="0" css={{ [TABLET]: { gridArea: "list" } }}>
+                <BlokGamesList
+                    games={data.games}
+                    nameUs={us}
+                    nameThem={them}
+                />
+            </Box>
+        </Box>
     )
 }

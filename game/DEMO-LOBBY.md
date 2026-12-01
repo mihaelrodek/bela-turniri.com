@@ -34,7 +34,14 @@ klijentu se serijalizira **točno kao pravi igrač** (`kind: "PLAYER"`,
 `connected: true`, `ready: true`, `UserInfo` s `uid: demo:…`, imenom, licem,
 `gameStats`, `karma`, `reliability`). Kartama upravlja postojeći bot
 (`isBotControlled`), a vrijeme razmišljanja dolazi iz `DemoTempo`, ne iz
-`botThinkMin/Max`.
+`botThinkMin/Max`. Od 2026-10-30 taj tempo je i **situacijski**
+(`gameRoom.demoThinkMs`): jedina legalna karta ili zadnja u ruci pada odmah
+(350–950 ms), dvije opcije su pogled, praćenje štiha s više opcija u ~30 %
+slučajeva ide bez vidljivog razmišljanja, vođenje štiha traje malo dulje, a
+„dalje” u licitaciji dolazi brže od zvanja. Svako sjedalo nosi i `rhythm`,
+slučajnu šetnju 0.75–1.3 koja daje brze i spore serije poteza umjesto
+nezavisnog bacanja novčića. Pravi `BOT` ostaje na `botThinkMin/Max` —
+njegov tok je namjerno uvijek isti.
 
 `DEMO` **nije** `PLAYER`: ne ulazi u statistiku, karmu, napuštanja, Live
 Activity ni analitiku (`isDemoUid`). Ali se **broji kao čovjek** tamo gdje bi

@@ -23,14 +23,14 @@ import { Box, HStack, Skeleton, SkeletonCircle, SkeletonText, VStack } from "@ch
 export function ProfileCardSkeleton({ lines = 3 }: { lines?: number }) {
     return (
         <Box
-            rounded="xl"
+            rounded="l3" /* was xl */
             borderWidth="1px"
             borderColor="border.subtle"
             bg="bg.panel"
             p="5"
             aria-hidden="true"
         >
-            <Skeleton h="20px" w="40%" maxW="220px" rounded="md" mb="4" />
+            <Skeleton h="20px" w="40%" maxW="220px" rounded="l2" /* was md */ mb="4" />
             <SkeletonText noOfLines={lines} gap="3" />
         </Box>
     )
@@ -40,7 +40,7 @@ export default function ProfilePageSkeleton() {
     return (
         <VStack align="stretch" gap="4" maxW="900px" mx="auto" w="full" aria-busy="true">
             <Box
-                rounded="xl"
+                rounded="l3" /* was xl */
                 borderWidth="1px"
                 borderColor="border.subtle"
                 bg="bg.panel"
@@ -50,12 +50,12 @@ export default function ProfilePageSkeleton() {
                 <HStack gap="4">
                     <SkeletonCircle size="72px" />
                     <VStack align="stretch" gap="2" flex="1" minW="0">
-                        <Skeleton h="22px" w="55%" maxW="260px" rounded="md" />
-                        <Skeleton h="14px" w="35%" maxW="160px" rounded="md" />
+                        <Skeleton h="22px" w="55%" maxW="260px" rounded="l2" /* was md */ />
+                        <Skeleton h="14px" w="35%" maxW="160px" rounded="l2" /* was md */ />
                     </VStack>
                 </HStack>
             </Box>
-            <Skeleton h="44px" rounded="xl" aria-hidden="true" />
+            <Skeleton h="44px" rounded="l3" /* was xl */ aria-hidden="true" />
             <ProfileCardSkeleton lines={5} />
         </VStack>
     )

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { Box, Button, Dialog, HStack, IconButton, Portal, Text, VStack } from "@chakra-ui/react"
 import { FiArrowRight, FiPlus, FiRotateCcw, FiSave, FiShare2, FiX } from "react-icons/fi"
@@ -9,6 +9,10 @@ import { useAuth } from "../../auth/authContextValue"
 import { useDocumentHead } from "../../hooks/useDocumentHead"
 import { usePlural, useTranslation } from "../../i18n"
 import { publicOrigin } from "../../site"
+import { SHORT_LANDSCAPE } from "../../utils/shortLandscape"
+import { TABLET, useTablet } from "../../utils/tablet"
+import { FOLD_WIDE, TABLETOP, useFoldWide, usePosture } from "../../utils/formFactor"
+import { useShortLandscape } from "../../hooks/useShortLandscape"
 import { showError, showSuccess, toaster } from "../../toaster"
 import { fetchTournamentDetails } from "../../api/tournaments"
 import { linkWriteToken, revokeMyBlokLink } from "../blokLinkApi"
@@ -28,6 +32,7 @@ import BlokMenu, { RenameDialog, TargetDialog } from "../components/BlokMenu"
 import BlokSeriesGames from "../components/BlokSeriesGames"
 import BlokSummary from "../components/BlokSummary"
 import DealerTracker from "../components/DealerTracker"
+import EntryPanel from "../components/EntryPanel"
 import RoundEntrySheet from "../components/RoundEntrySheet"
 import RoundsList from "../components/RoundsList"
 import { saveSessionNow } from "../components/useBlokHistoryUpload"
@@ -35,6 +40,8 @@ import { useBlokLiveUpload } from "../components/useBlokLiveUpload"
 import { finalizeBlokLink, submitFinalBlokLink, useBlokLinkSync } from "../components/useBlokLinkSync"
 import { sidePalette, useSideNames } from "../components/blokSide"
 import { useLiveTournament } from "../components/useLiveTournament"
+import { dealerAt, sideOfDealerSeat } from "../dealer"
+import { liveEntryFor, type EntryState } from "../entryState"
 import { keyframes } from "@emotion/react"
 import { FiLink2 } from "react-icons/fi"
 import { useKeyboardOpen } from "../../platform/useKeyboardOpen"
@@ -111,14 +118,114 @@ const linkPulse = keyframes`
  *  NAVBAR_H.base here, and the 40 px bar on a phone held sideways. */
 const PAGE_CHROME = "calc(var(--nav-h) + 48px + var(--safe-top))"
 
+/* ── EVERY SCREEN SHAPE GETS A FIXED-HEIGHT BOARD (2026-10-12, owner) ──────
+   "Skršeno" on tablets, foldables and phones held sideways. Three shapes now:
+
+     - PHONE PORTRAIT (base, also a fold's cover screen and an unfolded fold
+       held upright, ~690 px): the column described in the header above —
+       score card, one scroller, the fixed MI / VI bar.
+     - WIDE (md+: tablets either way round, an unfolded fold on its side,
+       desktop): two columns, and the page no longer scrolls either. It used
+       to, with only the score card sticky, so after twenty deals the MI / VI
+       buttons had scrolled away with the rail on exactly the devices that are
+       held like a phone. Now the rail is score card (scrolls inside itself if
+       it ever has to) / verdict (takes what is left) / buttons (pinned to the
+       rail's foot, under the thumb), and the deal history scrolls on its own
+       on the right.
+     - SHORT LANDSCAPE (a phone on its side, 667–932 × 375–430): the same two
+       columns even below md. The fixed bottom bar would have eaten 140 of
+       ~290 px and left the deal list a sliver (on a 667 px phone it was
+       literally zero rows), so the buttons move into the rail as on a tablet,
+       and the verdict shares the right-hand scroller with the deals, because
+       a 290 px rail has no room for a third block.
+
+   The rail is capped at a share of the width so a narrow landscape phone
+   still leaves the history a readable column. */
+const RAIL_COLUMNS = "minmax(0, min(25rem, 48%)) minmax(0, 1fr)"
+const RAIL_AREAS = `"head list" "summary list" "actions list"`
+/** Score card as tall as it needs up to what is there, the verdict the rest,
+ *  the buttons their own height at the bottom. `minmax(0, max-content)` is
+ *  what lets the card shrink (and scroll inside) instead of pushing the
+ *  buttons out of the board when the games panel is open on a short screen. */
+const RAIL_ROWS = "minmax(0, max-content) minmax(0, 1fr) auto"
+/** Short landscape: half and half — the score's four digits need the width. */
+const SL_COLUMNS = "minmax(0, 1fr) minmax(0, 1fr)"
+
+/* ── TABLET: RESULTS ON ONE SIDE, THE DEAL BEING TYPED ON THE OTHER ────────
+   (2026-10-28, owner: "s jedne strane rezultati, s druge trenutni upis
+   runde"). An iPad or an Android tablet, either way up (`useTablet()`,
+   `utils/tablet.ts`), has the width for both at once, so the pad stops
+   being a sheet that covers the list: the LEFT column is the results —
+   score card, then the deal history filling the rest (the verdict instead
+   of it once a game is won) — and the RIGHT column is the entry — the
+   "Sljedeći dijeli" strip, then `EntryPanel`, the very same form the sheet
+   shows on a phone, always open. The MI + / VI + buttons are gone there:
+   the caller chips at the top of the form are that choice, and the panel
+   preselects the side that calls first (the seat after the dealer) when the
+   dealer strip is on. After a win the panel gives way to the Undo / Next
+   game pair in the same place. The board keeps its exact height; only the
+   history (left) and the middle of the form (right) scroll.
+
+   The right column is 24–30 rem (384–480 px), and never more than 45 % of
+   the board, so an 834 px iPad still gives the score card ~400 px; on a
+   1376 px landscape screen the history simply gets roomier. Decided in JS
+   (the modal sheet must not mount beside the inline panel), styled with
+   `[TABLET]` blocks where a css block is all it takes. Phones, desktops and
+   a phone on its side (`SHORT_LANDSCAPE`) are untouched by any of it. */
+const TABLET_COLUMNS = "minmax(0, 1fr) minmax(24rem, min(30rem, 45%))"
+const TABLET_AREAS = `"head entry" "list entry"`
+const TABLET_ROWS = "minmax(0, max-content) minmax(0, 1fr)"
+
+/* ── TABLETOP / FLEX MODE (2026-10-29, owner; docs/FOLDABLES.md §4) ──────
+   Half-opened with the hinge across: ONE column split at the hinge. Top
+   segment = score card, 12 px, the deals list (scrolls); a row the size
+   of the hinge band; bottom segment = the action bar (dealer strip + MI+ /
+   VI+) in flow, vertically centred — or the inline `EntryPanel` when that
+   segment is ≥ `TT_INLINE_MIN` px tall on a tablet / fold-wide screen. The
+   bottom row is sized from the viewport (`100dvh − --fold-segment-end-top`
+   less the container padding under the board), so the top rows end on the
+   hinge whatever the chrome above the board is. */
+const TT_COLUMNS = "minmax(0, 1fr)"
+const TT_INLINE_MIN = 480
+const ttAreas = (inline: boolean) => `"head" "." "list" "." "${inline ? "entry" : "actions"}"`
+const ttRows = (below: number) =>
+    `minmax(0, max-content) 12px minmax(0, 1fr) var(--fold-height, 0px) calc(100dvh - var(--fold-segment-end-top, 50dvh) - ${below}px)`
+
+/** Height of the bottom segment under a horizontal hinge, px, resolved from
+ *  `--fold-segment-end-top` (px from the Android plugin / the dev override,
+ *  `env()` on the web) through a probe; 0 when not `active`. */
+function useBottomSegment(active: boolean): number {
+    const [height, setHeight] = useState(0)
+    useLayoutEffect(() => {
+        if (!active) {
+            setHeight(0)
+            return
+        }
+        const probe = document.createElement("div")
+        probe.setAttribute("aria-hidden", "true")
+        probe.style.cssText = "position:fixed;left:0;width:0;height:0;visibility:hidden;pointer-events:none;top:var(--fold-segment-end-top, 100vh)"
+        document.body.appendChild(probe)
+        const read = () => setHeight(Math.max(0, Math.round(window.innerHeight - probe.getBoundingClientRect().top)))
+        read()
+        window.addEventListener("resize", read)
+        // The plugin rewrites the variables on <html> without a resize.
+        const observer = new MutationObserver(read)
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] })
+        return () => {
+            window.removeEventListener("resize", read)
+            observer.disconnect()
+            probe.remove()
+        }
+    }, [active])
+    return height
+}
+
+/** The big action buttons step down a little when the rail is short. */
+const ACTION_BUTTON_CSS = { [SHORT_LANDSCAPE]: { h: "3rem" } }
+
 /* The fixed action bar's geometry now lives in `../actionBar` — the active-game
    dock has to clear it too, and two components guessing the same number is how
    they end up on top of each other. */
-
-type EntryState =
-    | { mode: "closed" }
-    | { mode: "add"; caller: BlokSide }
-    | { mode: "edit"; round: BlokRound }
 
 const EMPTY_TALLY: Record<BlokSide, number> = { us: 0, them: 0 }
 
@@ -212,6 +319,26 @@ export default function BlokPage() {
     })
 
     const [entry, setEntry] = useState<EntryState>({ mode: "closed" })
+    /* The tablet board (see `TABLET_COLUMNS`). Both hooks are read
+       unconditionally; a phone on its side is never a tablet by the queries
+       themselves (max-height 560 vs min-height 640) — the guard is for the
+       dev override in `utils/tablet.ts`, which forces "tablet" in any
+       window. */
+    const isTablet = useTablet()
+    const shortLandscape = useShortLandscape()
+    /* Fold-wide (2026-10-29, owner): a 640–767 px Fold inner screen gets
+       the `md` rail + history board (modal entry kept). Tabletop: the split
+       board above; `tablet` then means only "the inline form is mounted". */
+    const foldWide = useFoldWide()
+    const tabletop = usePosture() === "tabletop" && !shortLandscape
+    const bottomSegment = useBottomSegment(tabletop)
+    const tabletGrid = isTablet && !shortLandscape && !tabletop
+    const tablet = tabletGrid || (tabletop && bottomSegment >= TT_INLINE_MIN && (isTablet || foldWide))
+    /** Bumped whenever the inline form must start over — after Spremi,
+     *  Odustani and a delete — because on a tablet "closed" is not a state
+     *  the form can be in (it is always on screen) and a fresh deal after a
+     *  fresh deal has the same `EntryState`. Part of `EntryPanel`'s key. */
+    const [formEpoch, setFormEpoch] = useState(0)
     const [renameOpen, setRenameOpen] = useState(false)
     const [renameFocus, setRenameFocus] = useState<BlokSide>("us")
     const [targetOpen, setTargetOpen] = useState(false)
@@ -236,6 +363,46 @@ export default function BlokPage() {
     // very field the keyboard just opened for.
     const keyboardOpen = useKeyboardOpen()
     const [barReserve, setBarReserve] = useState<string>(ACTION_BAR_RESERVE)
+
+    /* The chrome above (and the container padding below) the board, MEASURED
+       (2026-10-12, owner). `PAGE_CHROME` is the arithmetic for today's navbar
+       and Container, and stays as the first-paint value; but the navbar now
+       changes height and stickiness with the screen's shape, and any guess
+       that is off by a few pixels turns into a page that scrolls by exactly
+       that much — the one thing this layout exists to prevent. The board's
+       own document offset plus the page container's bottom padding is the
+       real number on every device, whatever the chrome turns into. */
+    const boardRef = useRef<HTMLDivElement | null>(null)
+    const [chrome, setChrome] = useState<string>(PAGE_CHROME)
+    /** The container padding under the board, px (part of `chrome`). */
+    const [chromeBelow, setChromeBelow] = useState(24)
+    useLayoutEffect(() => {
+        const el = boardRef.current
+        if (!el) return
+        const measure = () => {
+            const top = el.getBoundingClientRect().top + window.scrollY
+            const container = el.closest(".app-page-container") ?? el.parentElement
+            const below = container ? parseFloat(getComputedStyle(container).paddingBottom) || 0 : 0
+            const next = `${Math.max(0, Math.round(top + below))}px`
+            setChrome((prev) => (prev === next ? prev : next))
+            setChromeBelow(Math.round(below))
+        }
+        measure()
+        window.addEventListener("resize", measure)
+        window.addEventListener("orientationchange", measure)
+        // The navbar can change height without the window doing so (a banner,
+        // a font swap); the body resizing is the one signal that covers it.
+        // Re-measuring is idempotent, so the board's own height change does
+        // not loop.
+        const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
+        observer?.observe(document.body)
+        return () => {
+            window.removeEventListener("resize", measure)
+            window.removeEventListener("orientationchange", measure)
+            observer?.disconnect()
+        }
+    }, [])
+    const boardHeight = `calc(100dvh - ${chrome})`
     useEffect(() => {
         const el = actionBarRef.current
         if (!el || typeof ResizeObserver === "undefined") return
@@ -388,6 +555,46 @@ export default function BlokPage() {
         setEntry({ mode: "add", caller })
     }, [])
 
+    /* ── THE TABLET'S ALWAYS-OPEN FORM (2026-10-28, owner) ──────────────────
+       `entry` is the sheet's state machine and keeps its "closed" value; on a
+       tablet a closed entry simply MEANS a fresh deal, seeded with the side
+       that is on turn to call: in bela the player after the dealer calls
+       first, so while the dealer strip is on — the one place that seat is on
+       screen — the chips preselect that side; with the strip off there is
+       nothing to derive from and MI is the seed. The seed is only an initial
+       value: the chips in the form own it from there, and because it is not
+       part of the form's key, correcting the dealer mid-deal cannot wipe the
+       typed points.
+
+       An edit survives only while its deal still exists: on a tablet the
+       list stays live under the open form, so a long press elsewhere can
+       delete the very deal being edited — then this is a fresh deal again,
+       and Spremi must ADD rather than update a row that is gone. */
+    const defaultCaller: BlokSide = game.showDealer
+        ? sideOfDealerSeat(dealerAt(game.dealer.first, game.dealDirection, game.rounds.length + 1))
+        : "us"
+    /* `entry` itself may point at a deal that has since vanished (long-press
+       delete, undo, new game, a remote sync). Every consumer reads this
+       normalised value, never the raw state: the sheet sees such an edit as
+       "closed" (it must not pop open by itself when a tablet is flattened or a
+       fold closes, nor save into a row that is gone), the inline form as a
+       fresh deal. */
+    const liveEntry = useMemo<EntryState>(() => liveEntryFor(entry, game.rounds), [entry, game.rounds])
+    const inlineEntry = useMemo<Exclude<EntryState, { mode: "closed" }>>(
+        () => (liveEntry.mode === "closed" ? { mode: "add", caller: defaultCaller } : liveEntry),
+        [liveEntry, defaultCaller],
+    )
+    /** What the form on screen is actually doing — the sheet's `entry` on a
+     *  phone or a desktop, the derived inline state on a tablet. */
+    const activeEntry: EntryState = tablet ? inlineEntry : liveEntry
+
+    /* Odustani, and the sheet's backdrop / Escape / swipe: closed, and a
+       fresh form next time it is seen. */
+    const closeEntry = useCallback(() => {
+        setEntry({ mode: "closed" })
+        setFormEpoch((n) => n + 1)
+    }, [])
+
     /* The belot burst (BLOK.md §1.2). Fired on SAVE, not on the tap that
        selects the belot: until Spremi nothing has happened yet — the sheet
        writes nothing before it, and Odustani is one tap away — and a burst
@@ -400,14 +607,15 @@ export default function BlokPage() {
 
     const onEntrySave = useCallback(
         (round: Omit<BlokRound, "id">) => {
-            if (entry.mode === "edit") updateRound(entry.round.id, round)
+            if (activeEntry.mode === "edit") updateRound(activeEntry.round.id, round)
             else addRound(round)
             setEntry({ mode: "closed" })
+            setFormEpoch((n) => n + 1)
             // An edit that ADDS a belot celebrates too: the game has just been
             // won, whichever way the deal got there.
             if (round.belot !== null) setCelebrateBelot(randomSuit())
         },
-        [entry, addRound, updateRound],
+        [activeEntry, addRound, updateRound],
     )
 
     /* Delete-from-inside-the-sheet: the long press that deletes a row from
@@ -423,10 +631,11 @@ export default function BlokPage() {
        confirmation still exists for the deal list's long press, where there
        is no sheet to hold a dialog. */
     const onEntryDelete = useCallback(() => {
-        if (entry.mode !== "edit") return
-        removeRound(entry.round.id)
+        if (activeEntry.mode !== "edit") return
+        removeRound(activeEntry.round.id)
         setEntry({ mode: "closed" })
-    }, [entry, removeRound])
+        setFormEpoch((n) => n + 1)
+    }, [activeEntry, removeRound])
 
     /* Breaking a link is two things that must not be conflated: telling the
        server (so the organiser stops seeing an approved phone that is gone)
@@ -839,6 +1048,7 @@ export default function BlokPage() {
                         minW="0"
                         size="lg"
                         h={{ base: "3.5rem", md: "3.25rem" }}
+                    css={ACTION_BUTTON_CSS}
                         px={{ base: "2", md: "3" }}
                         fontSize={actionFontSize}
                         fontWeight="bold"
@@ -867,6 +1077,7 @@ export default function BlokPage() {
                         minW="0"
                         size="lg"
                         h={{ base: "3.5rem", md: "3.25rem" }}
+                    css={ACTION_BUTTON_CSS}
                         px={{ base: "2", md: "3" }}
                         fontSize={actionFontSize}
                         fontWeight="bold"
@@ -887,7 +1098,9 @@ export default function BlokPage() {
                         <FiArrowRight />
                     </Button>
                 </HStack>
-            ) : (
+            ) : tablet ? null : (
+            /* Not on a tablet: the caller chips at the top of the always-open
+               form are this choice (see `TABLET_COLUMNS`). */
             <HStack className="fold-split-actions" gap={{ base: "2.5", md: "3" }} w="100%">
                 {BLOK_SIDES.map((side) => (
                     <Button
@@ -896,6 +1109,7 @@ export default function BlokPage() {
                     minW="0"
                     size="lg"
                     h={{ base: "3.5rem", md: "3.25rem" }}
+                    css={ACTION_BUTTON_CSS}
                     px={{ base: "2", md: "3" }}
                     fontSize={actionFontSize}
                     fontWeight="bold"
@@ -931,14 +1145,21 @@ export default function BlokPage() {
     return (
         <>
             <Box
+                ref={boardRef}
                 className="fold-two-pane-grid"
                 display="grid"
                 gap={{ base: "3", md: "5" }}
-                // Base STRETCHES: the scroller is a `1fr` row and has to fill
-                // it. `start` would collapse the row back to its content and
-                // there would be nothing to scroll inside.
-                alignItems={{ base: "stretch", md: "start" }}
-                gridTemplateColumns={{ base: "1fr", md: "minmax(0, 23rem) minmax(0, 1fr)" }}
+                // STRETCH everywhere: the scrollers are `minmax(0, 1fr)` /
+                // `minmax(0, max-content)` tracks and have to fill them.
+                // `start` would collapse a row back to its content and there
+                // would be nothing to scroll inside.
+                alignItems="stretch"
+                /* In JS rather than a `[TABLET]` block (2026-10-28): the
+                   template must agree with WHICH children are mounted — the
+                   entry column exists only when `tablet` does. */
+                gridTemplateColumns={tabletop
+                    ? TT_COLUMNS
+                    : tabletGrid ? TABLET_COLUMNS : foldWide ? RAIL_COLUMNS : { base: "minmax(0, 1fr)", md: RAIL_COLUMNS }}
                 // Mobile: two rows — the fixed score card, then everything
                 // that scrolls. `minmax(0, 1fr)` (not plain `1fr`) is what
                 // lets that row be SHORTER than its content, which is the
@@ -951,16 +1172,17 @@ export default function BlokPage() {
                    with the buttons now in the action bar its two arrows —
                    "prethodne partije" up at the score card, "započni novu
                    igru" down at the controls — both pointed the wrong way. */
-                gridTemplateAreas={{
-                    base: `"head" "list"`,
-                    md: `"head list" "summary list" "actions list"`,
-                }}
-                gridTemplateRows={{ base: "auto minmax(0, 1fr)", md: "none" }}
-                // EXACT height on a phone, not a minimum: the page must not
-                // scroll, only the box inside it. `pb` is inside that height
-                // (border-box), so it reserves the fixed action bar's strip
-                // at the bottom exactly as it did before.
-                h={{ base: `calc(100dvh - ${PAGE_CHROME})`, md: "auto" }}
+                gridTemplateAreas={tabletop
+                    ? ttAreas(tablet)
+                    : tabletGrid ? TABLET_AREAS : foldWide ? RAIL_AREAS : { base: `"head" "list"`, md: RAIL_AREAS }}
+                gridTemplateRows={tabletop
+                    ? ttRows(chromeBelow)
+                    : tabletGrid ? TABLET_ROWS : foldWide ? RAIL_ROWS : { base: "auto minmax(0, 1fr)", md: RAIL_ROWS }}
+                // EXACT height, not a minimum, on every shape (2026-10-12):
+                // the page must not scroll, only the boxes inside it. `pb` is
+                // inside that height (border-box), so on a phone it reserves
+                // the fixed action bar's strip at the bottom.
+                h={boardHeight}
                 /* MEASURED, not assumed. `ACTION_BAR_RESERVE` is a constant
                    guess at the bar's height, and the bar has since grown a
                    second row ("Sljedeći dijeli"), so the guess was too small
@@ -970,6 +1192,21 @@ export default function BlokPage() {
                    offset, updated by a ResizeObserver, with the constant kept
                    only as the value used for the first paint. */
                 pb={{ base: barReserve, md: "0" }}
+                css={{
+                    [SHORT_LANDSCAPE]: {
+                        gap: "3",
+                        gridTemplateColumns: SL_COLUMNS,
+                        gridTemplateAreas: RAIL_AREAS,
+                        gridTemplateRows: RAIL_ROWS,
+                        pb: "0",
+                    },
+                    // Fold-wide: the `md` board, no fixed bar (2026-10-29).
+                    [FOLD_WIDE]: { gap: "5", pb: "0" },
+                    // No fixed bar on a tablet, so nothing to reserve for.
+                    [TABLET]: { pb: "0" },
+                    // Tabletop: rows carry the gaps; the bar is in flow.
+                    [TABLETOP]: { gap: "0", pb: "0" },
+                }}
             >
                 {/* The score stays under the navbar even if mobile Safari
                     scrolls the document chrome in addition to the intended
@@ -978,9 +1215,22 @@ export default function BlokPage() {
                     outer document scroll seen on real devices. */}
                 <Box
                     gridArea="head"
-                    position="sticky"
-                    top={CONTENT_STICKY_TOP}
+                    position={{ base: "sticky", md: "relative" }}
+                    top={{ base: CONTENT_STICKY_TOP.base, md: "auto" }}
                     zIndex={5}
+                    /* In the rail (md+, short landscape) the card is a track
+                       of a fixed-height board and nothing scrolls past it, so
+                       it is not sticky; if the games panel makes it taller
+                       than the rail has room for, it scrolls inside itself
+                       and the buttons below it stay where they are. */
+                    minH="0"
+                    overflowY={{ base: "visible", md: "auto" }}
+                    overscrollBehavior="contain"
+                    css={{
+                        [SHORT_LANDSCAPE]: { position: "relative", top: "auto", overflowY: "auto" },
+                        [FOLD_WIDE]: { position: "relative", top: "auto", overflowY: "auto" },
+                        [TABLETOP]: { position: "relative", top: "auto", overflowY: "auto" },
+                    }}
                 >
                     <BlokHeader
                         names={names}
@@ -1102,7 +1352,19 @@ export default function BlokPage() {
                 <Box
                     gridArea="list"
                     minW="0"
+                    // Short landscape keeps the phone's flex scroller even
+                    // past md: its rail has no room for the verdict, so the
+                    // verdict scrolls on the right with (instead of) the deals.
                     display={{ base: "flex", md: "contents" }}
+                    // A tablet too (2026-10-28): its left column has one
+                    // "list" area for the history AND the verdict, exactly
+                    // like a phone, so the wrapper is the scroller again.
+                    css={{
+                        [SHORT_LANDSCAPE]: { display: "flex" },
+                        [FOLD_WIDE]: { display: "contents" },
+                        [TABLET]: { display: "flex" },
+                        [TABLETOP]: { display: "flex" },
+                    }}
                     flexDirection="column"
                     gap="3"
                     minH="0"
@@ -1117,7 +1379,22 @@ export default function BlokPage() {
                         height and the wrapper scrolls, instead of the flex
                         column squeezing them to fit. A no-op on md, where
                         these are grid items. */}
-                    <Box gridArea="list" minW="0" flexShrink="0">
+                    <Box
+                        gridArea="list"
+                        minW="0"
+                        flexShrink="0"
+                        /* On md+ this IS the history column (its wrapper is
+                           `display: contents` there), so it is the scroller. */
+                        minH={{ base: "auto", md: "0" }}
+                        overflowY={{ base: "visible", md: "auto" }}
+                        overscrollBehavior={{ md: "contain" }}
+                        css={{
+                            [SHORT_LANDSCAPE]: { minH: "auto", overflowY: "visible" },
+                            [FOLD_WIDE]: { minH: "0", overflowY: "auto", overscrollBehavior: "contain" },
+                            [TABLET]: { minH: "auto", overflowY: "visible" },
+                            [TABLETOP]: { minH: "auto", overflowY: "visible", overscrollBehavior: "auto" },
+                        }}
+                    >
                         {/* THE OUTBOX, SAID ONCE AND QUIETLY.
 
                             Two facts, at most two lines, at the top of the deal
@@ -1141,12 +1418,12 @@ export default function BlokPage() {
                             that never ends or an evening that quietly
                             evaporates. */}
                         {pendingSessions.length > 0 ? (
-                            <Text fontSize="2xs" color="fg.muted" mb="2">
+                            <Text fontSize="xs" /* was 2xs (10px) — 2026-10-14, HIG review */ color="fg.muted" mb="2">
                                 {tp("blok.archive.pending", pendingSessions.length)}
                             </Text>
                         ) : null}
                         {rejectedSessions.length > 0 ? (
-                            <Text fontSize="2xs" color="orange.fg" mb="2">
+                            <Text fontSize="xs" /* was 2xs (10px) — 2026-10-14, HIG review */ color="orange.fg" mb="2">
                                 {tp("blok.archive.rejected", rejectedSessions.length)}
                             </Text>
                         ) : null}
@@ -1174,7 +1451,25 @@ export default function BlokPage() {
                            it names and nothing has to scroll to see it.
                            `minH="0"` keeps the flex child able to shrink on a
                            short phone rather than forcing the scrollbar back. */
-                        <Box gridArea="summary" flex="1" minH="0" display="flex">
+                        /* `1 0 auto` (2026-10-12): it still grows to the
+                           floor, but never squeezes BELOW its content — on a
+                           short screen the card used to shrink and its last
+                           rows spilled out through its own border; now the
+                           scroller scrolls instead. On md+ it is the rail's
+                           middle track and scrolls inside itself. */
+                        <Box
+                            gridArea="summary"
+                            flex="1 0 auto"
+                            minH={{ base: "auto", md: "0" }}
+                            overflowY={{ base: "visible", md: "auto" }}
+                            display="flex"
+                            css={{
+                                [SHORT_LANDSCAPE]: { minH: "auto", overflowY: "visible" },
+                                [FOLD_WIDE]: { minH: "0", overflowY: "auto" },
+                                [TABLET]: { minH: "auto", overflowY: "visible" },
+                                [TABLETOP]: { minH: "auto", overflowY: "visible" },
+                            }}
+                        >
                             <BlokSummary
                                 winner={winner}
                                 names={names}
@@ -1196,11 +1491,56 @@ export default function BlokPage() {
                     ) : null}
                 </Box>
 
-                {/* Desktop: the same buttons, in flow, in the scoreboard rail.
-                    Hidden on base, where the fixed bar below takes over. */}
-                <Box gridArea="actions" display={{ base: "none", md: "block" }}>
-                    {actionBar}
-                </Box>
+                {tablet ? (
+                    /* THE ENTRY COLUMN (2026-10-28, owner — see
+                       `TABLET_COLUMNS`): the dealer strip, then the form
+                       filling the rest; after a win the Undo / Next game
+                       pair takes the strip's row and the form is gone — a
+                       finished game takes no more deals. The bar is skipped
+                       entirely when it would be empty, so the panel starts
+                       at the top of the column. */
+                    <Box
+                        gridArea="entry"
+                        minW="0"
+                        minH="0"
+                        display="flex"
+                        flexDirection="column"
+                        gap="3"
+                    >
+                        {!winner ? (
+                            <EntryPanel
+                                formKey={`${inlineEntry.mode}:${inlineEntry.mode === "edit" ? inlineEntry.round.id : "new"}:${formEpoch}`}
+                                caller={inlineEntry.mode === "edit" ? inlineEntry.round.caller : inlineEntry.caller}
+                                names={game.names}
+                                target={game.target}
+                                declarationsRule={game.declarationsRule}
+                                initial={inlineEntry.mode === "edit" ? inlineEntry.round : null}
+                                onCancel={closeEntry}
+                                onSave={onEntrySave}
+                                onDelete={inlineEntry.mode === "edit" ? onEntryDelete : undefined}
+                            />
+                        ) : null}
+                        {/* "Dijeli sljedeći" UNDER the pad (2026-10-29, owner: "imalo
+                            bi više smisla da piše dolje") — it is about the deal
+                            after the one being typed. */}
+                        {game.showDealer || winner ? actionBar : null}
+                    </Box>
+                ) : (
+                    /* Desktop: the same buttons, in flow, in the scoreboard rail.
+                       Hidden on base, where the fixed bar below takes over. */
+                    <Box
+                        gridArea="actions"
+                        display={{ base: "none", md: "block" }}
+                        css={{
+                            [SHORT_LANDSCAPE]: { display: "block" },
+                            [FOLD_WIDE]: { display: "block" },
+                            // Tabletop: the bottom segment, centred.
+                            [TABLETOP]: { display: "flex", flexDirection: "column", justifyContent: "center", minH: "0" },
+                        }}
+                    >
+                        {actionBar}
+                    </Box>
+                )}
             </Box>
 
             {/* Mobile: the painted surface reaches the screen edge. Its
@@ -1209,6 +1549,18 @@ export default function BlokPage() {
             <Box
                 className="fold-mobile-action-bar"
                 display={{ base: keyboardOpen ? "none" : "block", md: "none" }}
+                // A phone on its side has the buttons in the rail instead;
+                // a tablet has the form itself (and is past `md` anyway —
+                // this covers the dev override in a narrow window).
+                css={{
+                    [SHORT_LANDSCAPE]: { display: "none" },
+                    [FOLD_WIDE]: { display: "none" },
+                    [TABLET]: { display: "none" },
+                    [TABLETOP]: { display: "none" },
+                    paddingBottom: `calc(var(--chakra-spacing-3) + ${ACTION_BAR_GAP} + var(--safe-bottom))`,
+                    paddingInlineStart: "max(var(--chakra-spacing-3), var(--safe-left))",
+                    paddingInlineEnd: "max(var(--chakra-spacing-3), var(--safe-right))",
+                }}
                 ref={actionBarRef}
                 position="fixed"
                 left="0"
@@ -1221,32 +1573,31 @@ export default function BlokPage() {
                 boxShadow="sticky"
                 px="3"
                 pt="2.5"
-                css={{
-                    paddingBottom: `calc(var(--chakra-spacing-3) + ${ACTION_BAR_GAP} + var(--safe-bottom))`,
-                    paddingInlineStart: "max(var(--chakra-spacing-3), var(--safe-left))",
-                    paddingInlineEnd: "max(var(--chakra-spacing-3), var(--safe-right))",
-                }}
             >
                 {actionBar}
             </Box>
 
             <BelotCelebration suit={celebrateBelot} onDone={stopCelebrating} />
 
-            <RoundEntrySheet
-                open={entry.mode !== "closed"}
-                caller={entry.mode === "edit" ? entry.round.caller : entry.mode === "add" ? entry.caller : "us"}
-                names={game.names}
-                // A belot is worth THIS game's target, so the sheet has to know
-                // it to draw the Σ it is about to save (BLOK.md §1.2).
-                target={game.target}
-                declarationsRule={game.declarationsRule}
-                initial={entry.mode === "edit" ? entry.round : null}
-                onCancel={() => setEntry({ mode: "closed" })}
-                onSave={onEntrySave}
-                // Only when editing an existing deal — adding one has nothing
-                // to delete yet.
-                onDelete={entry.mode === "edit" ? onEntryDelete : undefined}
-            />
+            {/* Never beside the tablet's inline panel: two forms would be two
+                keyboard listeners and two places for the same deal. */}
+            {!tablet ? (
+                <RoundEntrySheet
+                    open={liveEntry.mode !== "closed"}
+                    caller={liveEntry.mode === "edit" ? liveEntry.round.caller : liveEntry.mode === "add" ? liveEntry.caller : "us"}
+                    names={game.names}
+                    // A belot is worth THIS game's target, so the sheet has to know
+                    // it to draw the Σ it is about to save (BLOK.md §1.2).
+                    target={game.target}
+                    declarationsRule={game.declarationsRule}
+                    initial={liveEntry.mode === "edit" ? liveEntry.round : null}
+                    onCancel={closeEntry}
+                    onSave={onEntrySave}
+                    // Only when editing an existing deal — adding one has nothing
+                    // to delete yet.
+                    onDelete={liveEntry.mode === "edit" ? onEntryDelete : undefined}
+                />
+            ) : null}
 
             <RenameDialog
                 open={renameOpen}

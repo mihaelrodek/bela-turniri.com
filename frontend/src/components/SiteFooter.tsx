@@ -5,6 +5,8 @@ import { useTranslation } from "../i18n"
 import { isGameRoute, publicOrigin } from "../site"
 import KodekCredit from "./KodekCredit"
 import { SHORT_LANDSCAPE } from "../utils/shortLandscape"
+import { NAV_TOP } from "./navChrome"
+import { NATIVE_TAB_BAR } from "./nativeTabBarState"
 
 /** "https://bela-turniri.com" → "bela-turniri.com" (or whichever games twin
  *  the visitor is on — see `publicOrigin` in site.ts) — the copyright line
@@ -68,9 +70,9 @@ export default function SiteFooter(props: BoxProps) {
     return (
         <Box
             as="footer"
-            borderTopWidth={{ base: "0", md: "1px" }}
+            borderTopWidth="0"
             borderColor="border.subtle"
-            bg={{ base: "transparent", md: "bg.panel" }}
+            bg="transparent"
             // Mobile (base/sm) does not show the footer at all — Kontakt /
             // Privatnost / Uvjeti are reachable from the menu, and on a phone
             // the strip only ever appeared squeezed between the content and
@@ -80,21 +82,37 @@ export default function SiteFooter(props: BoxProps) {
             // plus the iOS home-indicator inset), and `mt="auto"` from App.tsx
             // keeps that reserve pinned to the bottom of short pages. md+
             // hides the tab bar, so the reserve drops and the footer shows.
-            mb={{ base: "calc(100px + var(--safe-bottom))", md: "0" }}
+            // The games app's native shell (2026-10-14, design review): its
+            // tab bar is 49 pt, not the web bar's raised 100 px, and App.tsx
+            // already folds it into `--safe-bottom` for the page.
+            mb={NATIVE_TAB_BAR ? "var(--safe-bottom)" : "calc(100px + var(--safe-bottom))"}
             // Desktop: always on screen, pinned to the viewport bottom
             // (2026-09-29, owner). `sticky`, not `fixed`: it stays the last
             // in-flow child of App.tsx's 100dvh column, so it never covers the
             // end of a page — it simply scrolls into its own slot there. The
             // game routes already return null above.
-            position={{ base: "static", md: "sticky" }}
+            //
+            // 2026-10-12, owner: pinned from `lg` only. At 768–1023 px (a
+            // tablet in portrait, a Fold opened sideways at 840×690) the
+            // credit, links and copyright wrap onto two or three lines, and
+            // ~90 px of a near-square screen permanently under the content
+            // was what read as broken. Below `lg` it simply follows the page.
+            position={{ base: "static", lg: "sticky" }}
             bottom="0"
-            zIndex={{ md: "sticky" }}
+            zIndex={{ lg: "sticky" }}
             // A phone held sideways (2026-10-12, owner): ~55 px of a 390 px
             // screen was this strip, pinned. There it is an ordinary
             // last-in-flow block — reached only at the end of the content —
             // and shows its links at every width (the bottom tab bar it used
             // to reserve room for is not drawn in this mode).
+            // From 600 px (`NAV_TOP`, 2026-10-12) there is no bottom tab bar
+            // to reserve room for, so the footer is a real strip there.
             css={{
+                [NAV_TOP]: {
+                    mb: "0",
+                    borderTopWidth: "1px",
+                    bg: "bg.panel",
+                },
                 [SHORT_LANDSCAPE]: {
                     position: "static",
                     mb: "0",
@@ -105,7 +123,10 @@ export default function SiteFooter(props: BoxProps) {
             {...props}
         >
             <Flex
-                display={{ base: "none", md: "flex" }}
+                // Native games app (2026-10-14, design review): no hamburger
+                // any more, so Pravila / Kontakt / Privatnost / Uvjeti live
+                // here at every width.
+                display={NATIVE_TAB_BAR ? "flex" : "none"}
                 maxW="6xl"
                 mx="auto"
                 px={{ base: "4", md: "6" }}
@@ -116,7 +137,10 @@ export default function SiteFooter(props: BoxProps) {
                 wrap="wrap"
                 fontSize="xs"
                 color="fg.muted"
-                css={{ [SHORT_LANDSCAPE]: { display: "flex", py: "1", gap: "3", fontSize: "2xs", "& a": { py: "1" } } }}
+                css={{
+                    [NAV_TOP]: { display: "flex" },
+                    [SHORT_LANDSCAPE]: { display: "flex", py: "1", gap: "3", fontSize: "2xs", "& a": { py: "1" } },
+                }}
             >
                 {/* Who built it, on the far left (2026-09-29, owner). */}
                 <KodekCredit />

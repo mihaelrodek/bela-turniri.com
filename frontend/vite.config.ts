@@ -331,7 +331,7 @@ const MAIN_OG_CARD = "https://bela-turniri.com/bela-turniri-og-card-v2.png"
  *  frontend/src/site.ts. */
 const GAMES_ORIGIN = "https://bela.games"
 /** Keep in step with GAMES_BRAND_NAME in frontend/src/site.ts. */
-const GAMES_NAME = "Bela Online"
+const GAMES_NAME = "Belot Games"
 const GAMES_TITLE = `${GAMES_NAME} — igraj belu i vodi zapisnik`
 const GAMES_DESCRIPTION = "Igraj belu online protiv prijatelja ili botova i vodi zapisnik partije u bloku. Besplatno, bez instalacije, u pregledniku i na mobitelu."
 
@@ -535,6 +535,13 @@ export default defineConfig({
         // and breaking bookmarks / proxy configs that target the fixed port.
         port: 5185,
         strictPort: true,
+        // The games site is keyed on the hostname (`site.ts`), so to see it in
+        // dev the page has to be opened AS bela.games: map the name to this
+        // machine (`/etc/hosts`, or Chrome's `--host-resolver-rules="MAP
+        // bela.games [::1]"` — the store-screenshot pipeline in
+        // `scripts/store-shots/` does exactly that) and open
+        // http://bela.games:5185/. Vite's host check would otherwise 403 it.
+        allowedHosts: ["bela.games", "belot.games"],
         proxy: {
             "/api": {
                 target: "http://localhost:8085",

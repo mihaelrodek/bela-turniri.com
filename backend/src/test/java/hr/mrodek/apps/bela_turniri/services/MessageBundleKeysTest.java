@@ -48,6 +48,12 @@ class MessageBundleKeysTest {
                 "messages_en.properties must have the same key set as messages_hr.properties");
     }
 
+    @Test
+    void srBundleHasTheSameKeysAsHr() {
+        assertEquals(keysOf(load("hr")), keysOf(load("sr")),
+                "messages_sr.properties must have the same key set as messages_hr.properties");
+    }
+
     private static Set<String> keysOf(Properties props) {
         return new TreeSet<>(props.stringPropertyNames());
     }

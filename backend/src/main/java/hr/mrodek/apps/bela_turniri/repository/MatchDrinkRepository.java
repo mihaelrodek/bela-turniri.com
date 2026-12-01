@@ -7,6 +7,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 @ApplicationScoped
 public class MatchDrinkRepository implements PanacheRepository<MatchDrink> {
@@ -28,6 +29,15 @@ public class MatchDrinkRepository implements PanacheRepository<MatchDrink> {
                 where d.match.id in :ids
                 order by d.match.id asc, d.id asc
                 """, Parameters.with("ids", matchIds));
+    }
+
+    /** Which of these matches have at least one drink row (one query, ids only). */
+    public Set<Long> matchIdsWithDrinks(Collection<Long> matchIds) {
+        if (matchIds == null || matchIds.isEmpty()) return Set.of();
+        return Set.copyOf(getEntityManager().createQuery(
+                "select distinct d.match.id from MatchDrink d where d.match.id in :ids", Long.class)
+                .setParameter("ids", matchIds)
+                .getResultList());
     }
 
     /** Drinks of one "Ostalo" bill (2026-10-03). */

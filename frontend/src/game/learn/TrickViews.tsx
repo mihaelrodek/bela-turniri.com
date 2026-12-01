@@ -45,14 +45,14 @@ export function TrickExample({ position, reducedMotion }: { position: TrickPosit
     const verdict = useMemo(() => describeTrick(position.trick, position.trump), [position])
     const line = useVerdictLine(position)
     return (
-        <VStack gap="3" align="stretch">
+        <VStack gap={{ base: "2", md: "3" }} align="stretch">
             <MiniTable
                 trick={position.trick}
                 trump={position.trump}
                 winner={verdict?.winner.seat ?? null}
                 reducedMotion={reducedMotion}
             />
-            <Text textAlign="center" fontWeight="semibold">{line}</Text>
+            <Text textAlign="center" fontWeight="semibold" fontSize={{ base: "sm", md: "md" }}>{line}</Text>
         </VStack>
     )
 }
@@ -93,8 +93,8 @@ export function TrickQuiz({ position, reducedMotion, onRight }: {
     }
 
     return (
-        <VStack gap="3" align="stretch">
-            <Text textAlign="center" fontSize="lg" fontWeight="bold">{t("game.learn.trick.task")}</Text>
+        <VStack gap={{ base: "2", md: "3" }} align="stretch">
+            <Text textAlign="center" fontSize={{ base: "md", md: "lg" }} fontWeight="bold">{t("game.learn.trick.task")}</Text>
             <MiniTable
                 trick={position.trick}
                 trump={position.trump}

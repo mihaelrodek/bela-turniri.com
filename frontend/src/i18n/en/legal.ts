@@ -110,7 +110,7 @@ export const legal: LegalDict = {
 
     "privacy.children.heading": "Children",
     "privacy.children.body":
-        "The service isn't intended for people under 16. If you're under 16, you may only use the site and apps with the consent and supervision of a parent or guardian.",
+        "The content of the service is suitable for all ages (4+). People aged 16 and over may open an account on their own; younger users open one with the consent of a parent or guardian. Playing as a guest, without an account, has no age limit.",
 
     "privacy.changes.heading": "Changes to this Privacy Policy",
     "privacy.changes.body":

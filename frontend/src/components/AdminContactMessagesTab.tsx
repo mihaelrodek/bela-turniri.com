@@ -90,7 +90,7 @@ export default function AdminContactMessagesTab() {
                     bg="bg.subtle"
                     borderWidth="1px"
                     borderColor="border.subtle"
-                    rounded="lg"
+                    rounded="l2" /* was lg */
                     role="group"
                     alignSelf="flex-start"
                 >
@@ -160,7 +160,7 @@ function ContactMessageRow({
             p="3"
             borderWidth="1px"
             borderColor="border.subtle"
-            rounded="md"
+            rounded="l2" /* was md */
             bg={message.handled ? "bg.panel" : "bg.muted"}
         >
             <Stack gap="2">

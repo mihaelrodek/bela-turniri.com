@@ -100,11 +100,11 @@ export function BlokHistoryCard() {
     }
 
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
             <Card.Body p={{ base: "3", md: "5" }}>
                 <VStack align="stretch" gap={{ base: "2.5", md: "3" }}>
                     <Box>
-                        <Heading size="sm">{t("profile.blok.title")}</Heading>
+                        <Heading textStyle="heading" /* was size="sm" */>{t("profile.blok.title")}</Heading>
                         <Text fontSize="xs" color="fg.muted" lineClamp={{ base: 1, md: 2 }}>
                             {t("profile.blok.description")}
                         </Text>
@@ -135,7 +135,7 @@ export function BlokHistoryCard() {
                                         key={s.uuid}
                                         borderWidth="1px"
                                         borderColor="border.emphasized"
-                                        rounded="md"
+                                        rounded="l2" /* was md */
                                         px={{ base: "2.5", md: "3" }}
                                         py={{ base: "2", md: "2.5" }}
                                         cursor="pointer"
@@ -145,11 +145,11 @@ export function BlokHistoryCard() {
                                         <HStack justify="space-between" align="center" gap="2">
                                             <Box flex="1" minW="0">
                                                 <HStack gap="1.5" color="fg.muted" minW="0">
-                                                    <Text fontSize="2xs" flexShrink={0} fontFamily="mono" fontVariantNumeric="tabular-nums">
+                                                    <Text fontSize="11px" /* was 2xs */ flexShrink={0} fontFamily="mono" fontVariantNumeric="tabular-nums">
                                                         {formatDate(s.finishedAt || s.startedAt)}
                                                     </Text>
-                                                    <Text aria-hidden fontSize="2xs">·</Text>
-                                                    <Text fontSize="2xs" truncate>
+                                                    <Text aria-hidden fontSize="11px" /* was 2xs */>·</Text>
+                                                    <Text fontSize="11px" /* was 2xs */ truncate>
                                                         {t("profile.blok.meta", {
                                                             target: s.target,
                                                             rule: endRuleLabel(s.gameEndRule, t),

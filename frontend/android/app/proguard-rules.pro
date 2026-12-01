@@ -41,6 +41,12 @@
 -keep class com.belaturniri.app.LiveGameNotification { *; }
 -keep class com.belaturniri.app.LiveGameState { *; }
 -keep class com.belaturniri.app.widget.** { *; }
+# Huawei Push Kit pair: HmsPushPlugin (registered in MainActivity, jsName
+# BelaHmsPush), BelaHmsMessageService (manifest-declared, system-instantiated)
+# and the LiveUpdateMessages renderer both push services share.
+-keep class com.belaturniri.app.HmsPushPlugin { *; }
+-keep class com.belaturniri.app.BelaHmsMessageService { *; }
+-keep class com.belaturniri.app.LiveUpdateMessages { *; }
 
 # ── WorkManager ─────────────────────────────────────────────────────────────
 # Workers are constructed by name from persisted work specs, so an obfuscated
@@ -58,6 +64,19 @@
 -dontwarn com.google.android.gms.**
 # The messaging plugin we subclass in BelaMessagingService.
 -keep class io.capawesome.capacitorjs.plugins.firebase.** { *; }
+
+# ── Huawei HMS / Push Kit ───────────────────────────────────────────────────
+# Huawei's official block (docs/HUAWEI.md §3), verbatim. -ignorewarnings is
+# theirs too: the HMS AARs reference optional classes that are not shipped.
+-ignorewarnings
+-keepattributes *Annotation*
+-keepattributes Exceptions
+-keepattributes InnerClasses
+-keepattributes Signature
+-keepattributes SourceFile,LineNumberTable
+-keep class com.huawei.hianalytics.**{*;}
+-keep class com.huawei.updatesdk.**{*;}
+-keep class com.huawei.hms.**{*;}
 
 # ── Cordova plugin shims (capacitor-cordova-android-plugins) ────────────────
 # Cordova resolves plugin classes from a generated name table — pure reflection.

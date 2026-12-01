@@ -80,6 +80,11 @@ export const common: CommonDict = {
     "nav.profileMenuAriaLabel": "Meni profila",
     "nav.avatarAlt": "Profilna slika",
     "nav.themeLabel": "Tema",
+    // 2026-10-14, design review: the theme choice gains "system" (follow the OS).
+    "nav.themeSystem": "Sistem",
+    "nav.themeLight": "Svetla",
+    "nav.themeDark": "Temna",
+    "nav.themeSystemHint": "Sistem sledi svetli ali temni temi naprave.",
     "nav.menuAriaLabel": "Meni",
     "mobileNav.ariaLabel": "Mobilna navigacija",
     "mobileNav.kreiraj": "Ustvari",
@@ -313,4 +318,14 @@ export const common: CommonDict = {
     // --- Native push (platform/NativeShell.tsx) -----------------------------
     "push.fallbackTitle": "{site}",
     "push.channelName": "Obvestila",
+    // --- Flip-phone cover screen (components/CoverGlance.tsx, 2026-10-29) ---
+    "cover.unfold": "Razpri telefon za igro",
+    "cover.yourTurn": "Tvoja poteza",
+    "cover.turnOf": "Na potezi: {name}",
+    "cover.cards": "Kart v roki: {n}",
+    "cover.waiting": "Čakanje na začetek",
+    "cover.us": "MI",
+    "cover.them": "ONI",
+    "winter.toggle": "Zimsko vzdušje",
+    "winter.toggleHint": "Sneg in zimske karte. Velja na tej napravi.",
 }

@@ -1,4 +1,4 @@
-import { NAVBAR_H } from "./navChrome"
+import { NAVBAR_H, SITE_FOOTER_H } from "./navChrome"
 import { SHORT_LANDSCAPE } from "../utils/shortLandscape"
 
 /* Map page geometry, shared by MapPage (inside the lazy, Leaflet-carrying
@@ -21,7 +21,14 @@ import { SHORT_LANDSCAPE } from "../utils/shortLandscape"
  * `100dvh` (not `vh`) so the value tracks the real visible viewport, same
  * reasoning as the mobile constant below.
  */
-export const MAP_DESKTOP_H = `calc(100dvh - ${NAVBAR_H.md + 24 + 76 + 16 + 24 + 10}px - var(--safe-top))`
+/*
+ * 2026-10-12, owner: this split layout now starts at `lg` (it was `md`: on a
+ * 768–1023 px tablet the 340 px list left the map a ~400 px sliver), and the
+ * site footer has been pinned to the viewport bottom at `lg`+ since
+ * 2026-09-29 — the "no sticky footer" above is out of date — so its ~58 px
+ * strip is subtracted too; the map's bottom edge used to sit behind it.
+ */
+export const MAP_DESKTOP_H = `calc(100dvh - ${NAVBAR_H.md + 24 + 76 + 16 + 24 + 10 + SITE_FOOTER_H}px - var(--safe-top))`
 export const MAP_DESKTOP_MIN_H = "420px"
 
 /**

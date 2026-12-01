@@ -48,11 +48,13 @@ export const LEARNER_SEAT: Seat = 0
 
 /**
  * A fresh practice game. It is played as "Brza 163" — the engine's own quick
- * discipline: to 163, or whoever leads after the third deal (README §1.7) —
- * so a first game is over in a few minutes and still ends by a real rule.
+ * discipline (README §1.7) — but always over all three deals
+ * (`playAllDeals`, 2026-10-30): the header counts "deal 1 of 3", and a
+ * learner who takes every trick in the first deal should still get to play
+ * the other two. Whoever leads after the third deal wins.
  */
 export function newPracticeGame(seed: string): GameState {
-    return newGame({ targetScore: QUICK_TARGET as TargetScore, seed })
+    return newGame({ targetScore: QUICK_TARGET as TargetScore, seed, playAllDeals: true })
 }
 
 /** The seat that has to act now, or null when nobody does — including the

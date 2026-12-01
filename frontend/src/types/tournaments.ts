@@ -18,6 +18,8 @@ export type TournamentCard = {
     longitude?: number | null;
     bannerUrl?: string | null;
     startAt?: string | null;
+    /** Real start instant (set when the tournament was started); null on old rows. */
+    startedAt?: string | null;
     maxPairs?: number | null;
     entryPrice?: number | null;
     repassagePrice?: number | null;

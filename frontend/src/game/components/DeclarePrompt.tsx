@@ -2,6 +2,7 @@ import { Box, Flex, Text, chakra } from "@chakra-ui/react"
 import { useTranslation } from "../../i18n"
 import { useTurnCountdown } from "../hooks/useTurnCountdown"
 import { INK, TEAM } from "./tableStyles"
+import { overlayEnter } from "./overlayKeyframes"
 
 /* ──────────────────────────────────────────────────────────────────────────
    DeclarePrompt — "Želiš li prijaviti zvanja?", the opt-out window.
@@ -34,6 +35,11 @@ import { INK, TEAM } from "./tableStyles"
    `DEFAULTS.declarePromptMs`. A throttled tab therefore shows the truth the
    instant it wakes, and the bar can never run longer than the window.
    ────────────────────────────────────────────────────────────────────── */
+
+/** The phone sheet's own height above the home indicator: the 3 px countdown
+ *  bar plus the 52 px row. `GameRoomPage` sizes the row under the hand to it,
+ *  so swapping this sheet for the bid row or the reactions moves nothing. */
+export const DECLARE_SHEET_H = "55px"
 
 export default function DeclarePrompt({
     checked,
@@ -108,8 +114,12 @@ export default function DeclarePrompt({
             // home-indicator inset itself. From `sm` up it is a centred
             // card again.
             mx={compact ? "0" : { base: "-2", sm: "auto" }}
-            mb={compact ? "0" : { base: "calc(-4px - var(--safe-bottom))", sm: "0" }}
-            pb={compact ? "0" : { base: "var(--safe-bottom)", sm: "0" }}
+            // The slot under the hand is now a fixed height (2026-10-28), so
+            // the sheet no longer pulls itself down with a negative margin:
+            // it pays the slot's own 4 px + home-indicator inset as padding
+            // and still ends exactly on the screen edge.
+            mb="0"
+            pb={compact ? "0" : { base: "calc(4px + var(--safe-bottom))", sm: "0" }}
             // Opaque and raised, not the outlined glass of the first cut
             // (2026-10-08, owner: too faint to read as a question): it is
             // the one thing to act on for four seconds, so it sits ON the
@@ -119,13 +129,9 @@ export default function DeclarePrompt({
             roundedTop="l3"
             roundedBottom={compact ? "l3" : { base: "0", sm: "l3" }}
             overflow="hidden"
-            css={{
-                animation: reducedMotion ? undefined : "declareAskIn 160ms cubic-bezier(0.22, 1.2, 0.36, 1)",
-                "@keyframes declareAskIn": {
-                    from: { transform: "translateY(6px)", opacity: 0 },
-                    to: { transform: "translateY(0)", opacity: 1 },
-                },
-            }}
+            // Module-scope keyframes; reduced motion is a 120 ms fade, not
+            // nothing (2026-10-14, motion review).
+            animation={overlayEnter.declareAsk(reducedMotion)}
         >
             {!compact && bar}
             {/* Compact (2026-10-08, owner): one 52 px row, the question in
@@ -160,7 +166,9 @@ export default function DeclarePrompt({
                     aria-label={t("game.declaring.switch")}
                     position="relative"
                     flexShrink={0}
-                    h={compact ? "30px" : "34px"}
+                    // 2026-10-14, HIG review: minH, not h (scaled text grows the
+                    // track), and each radio 32 px (28 compact) instead of 26/22.
+                    minH={compact ? "36px" : "40px"} // was h 30px / 34px
                     p="3px"
                     rounded="full"
                     bg="bg.muted"
@@ -192,6 +200,7 @@ export default function DeclarePrompt({
                             position="relative"
                             zIndex={1}
                             minW={compact ? "48px" : "52px"}
+                            minH={compact ? "28px" : "32px"} // was none (≈ 22/26 px from the track) — 2026-10-14, HIG review
                             px="3"
                             rounded="full"
                             fontSize="sm"

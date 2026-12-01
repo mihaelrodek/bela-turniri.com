@@ -37,7 +37,10 @@ import {
     FiX,
 } from "react-icons/fi"
 
+import { useQuery } from "@tanstack/react-query"
 import ConfirmDialog from "../../../components/ConfirmDialog"
+import { fetchTournamentCjenik } from "../../../api/cjenik"
+import { qk } from "../../../queryClient"
 import MatchRow from "../bracket/MatchRow"
 import FullscreenRoundBoard from "../bracket/FullscreenRoundBoard"
 import { FS_SIZE_STORAGE_KEY, type FsSize, readStoredFsSize } from "../bracket/fullscreenSize"
@@ -46,6 +49,8 @@ import { canFinish, type MatchLocal, type RoundLocal } from "../../../utils/tour
 import type { OrganiserBlokLink } from "../../../api/blokLink"
 import type { PairShort } from "../../../types/pairs"
 import type { TournamentDetails } from "../../../types/tournaments"
+import { TABLET } from "../../../utils/tablet"
+import { TABLET_DIALOG } from "../tabletCss"
 
 export type BracketSectionProps = {
     t: TournamentDetails
@@ -235,6 +240,15 @@ export default function BracketSection(props: BracketSectionProps) {
     const activeRoundId = rounds.find((r) => r.status !== "COMPLETED")?.id
     const tournamentFinished = t.status === "FINISHED"
     const tournamentRef = t.uuid ?? t.slug ?? ""
+    /* No price list, no per-table bills (2026-11-03, owner). One request for
+       the whole bracket; until it answers — or if it fails — the bill
+       controls stay as they were. */
+    const cjenik = useQuery({
+        queryKey: qk.cjenik(tournamentRef),
+        queryFn: () => fetchTournamentCjenik(tournamentRef),
+        enabled: tournamentRef !== "",
+    })
+    const billsEnabled = cjenik.data === undefined || cjenik.data.length > 0
 
     /* ===== Pre-start ===== */
     // The ždrijeb gets a single friendly "Turnir još nije započeo" card. The
@@ -246,7 +260,7 @@ export default function BracketSection(props: BracketSectionProps) {
         return (
             <VStack align="stretch" gap="4">
                 {canEditTournament && !tournamentFinished && (
-                    <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+                    <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                         <Card.Body py="3" px={{ base: "3", md: "4" }}>
                             <HStack
                                 gap="2"
@@ -277,7 +291,7 @@ export default function BracketSection(props: BracketSectionProps) {
                     borderWidth="1px"
                     borderColor="border.emphasized"
                     borderStyle="dashed"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     py="12"
                     px="6"
                 >
@@ -518,11 +532,13 @@ export default function BracketSection(props: BracketSectionProps) {
                 be ~430px each, which cannot hold a match row (table chip, two
                 pair names, two score boxes, the action slot) without truncating
                 the names to nothing. */}
-            <VStack align="stretch" gap="4" maxW="56rem">
+            {/* 2026-10-29, owner: on a tablet the cap goes and the match
+                cards below sit two (or more) abreast instead. */}
+            <VStack align="stretch" gap="4" maxW="56rem" css={{ [TABLET]: { maxW: "none" } }}>
                 {/* ===== Toolbar ===== */}
                 {showToolbar && (
                     ownerToolbar ? (
-                        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+                        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                             <Card.Body py="3" px={{ base: "3", md: "4" }}>
                                 {toolbarInner}
                             </Card.Body>
@@ -547,13 +563,13 @@ export default function BracketSection(props: BracketSectionProps) {
                     <Box
                         borderWidth="1px"
                         borderColor="yellow.solid"
-                        rounded="xl"
+                        rounded="l3" /* was xl */
                         bg="yellow.subtle"
                         p={{ base: "3", md: "4" }}
                     >
                         <HStack mb="2" gap="2" align="baseline">
                             <Text
-                                fontSize="2xs"
+                                fontSize="11px" /* was 2xs */
                                 color="fg.muted"
                                 fontWeight="semibold"
                                 letterSpacing="wider"
@@ -575,7 +591,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                     wrap="wrap"
                                     borderWidth="1px"
                                     borderColor="yellow.muted"
-                                    rounded="md"
+                                    rounded="l2" /* was md */
                                     bg="bg.panel"
                                     px="3"
                                     py="2"
@@ -625,7 +641,7 @@ export default function BracketSection(props: BracketSectionProps) {
                         borderWidth="1px"
                         borderColor="border.emphasized"
                         borderStyle="dashed"
-                        rounded="xl"
+                        rounded="l3" /* was xl */
                         py="12"
                         px="6"
                     >
@@ -662,7 +678,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                     // concrete element to point at.
                                     data-tour={rIdx === 0 ? "detail-first-round" : undefined}
                                     variant="outline"
-                                    rounded="xl"
+                                    rounded="l3" /* was xl */
                                     borderColor={isActive ? "blue.muted" : "border.emphasized"}
                                     borderLeftWidth={isActive ? "4px" : "1px"}
                                     borderLeftColor={isActive ? "blue.solid" : "border.emphasized"}
@@ -689,7 +705,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                                 >
                                                     {collapsed ? <FiChevronRight size={18} /> : <FiChevronDown size={18} />}
                                                 </IconButton>
-                                                <Heading size="sm">{tr("tournament.round.heading", { n: r.number })}</Heading>
+                                                <Heading textStyle="heading" fontSize="lg" /* was size="sm" — 2026-10-14, art-director pass */>{tr("tournament.round.heading", { n: r.number })}</Heading>
                                                 <Badge
                                                     variant="subtle"
                                                     colorPalette={completed ? "green" : "yellow"}
@@ -777,13 +793,27 @@ export default function BracketSection(props: BracketSectionProps) {
                                     {!collapsed && (
                                         <Card.Body pt="0" pb="3" px={{ base: "3", md: "4" }}>
                                             {r.matches.length === 0 ? (
-                                                <Box borderWidth="1px" rounded="md" p="4">
+                                                <Box borderWidth="1px" rounded="l2" /* was md */ p="4">
                                                     <Text color="fg.muted" fontSize="sm">
                                                         {tr("tournament.round.noMatches")}
                                                     </Text>
                                                 </Box>
                                             ) : (
-                                                <VStack align="stretch" gap="2">
+                                                <VStack
+                                                    align="stretch"
+                                                    gap="2"
+                                                    // 2026-10-29, owner: tablet = a grid of
+                                                    // phone-style match cards (MatchRow
+                                                    // switches layout); 300px is the card's
+                                                    // floor, so a wider column gets a third.
+                                                    css={{
+                                                        [TABLET]: {
+                                                            display: "grid",
+                                                            gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))",
+                                                            alignItems: "start",
+                                                        },
+                                                    }}
+                                                >
                                                     {(sortedMatchesByRound.get(r.id) ?? r.matches).map((m) => (
                                                         <MatchRow
                                                             key={m.id}
@@ -796,6 +826,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                                             canEdit={canEditTournament}
                                                             viewerUid={viewerUid}
                                                             autoOpenBillId={autoOpenBillId}
+                                                            billsEnabled={billsEnabled}
                                                             savingMatchId={savingMatchId}
                                                             onSaveMatch={onSaveMatch}
                                                             onSaveEditedMatch={onSaveEditedMatch}
@@ -827,7 +858,7 @@ export default function BracketSection(props: BracketSectionProps) {
                     display={{ base: "flex", lg: "none" }}
                     mt="6"
                     variant="outline"
-                    rounded="xl"
+                    rounded="l3" /* was xl */
                     borderColor="yellow.muted"
                     bg="yellow.subtle"
                     overflow="hidden"
@@ -999,7 +1030,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                 <Box
                                     borderWidth="1px"
                                     borderColor="border.emphasized"
-                                    rounded="xl"
+                                    rounded="l3" /* was xl */
                                     p="6"
                                 >
                                     <Text color="fg.muted">
@@ -1018,7 +1049,7 @@ export default function BracketSection(props: BracketSectionProps) {
             >
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW="sm">
+                    <Dialog.Content maxW="sm" css={TABLET_DIALOG}>
                         <Dialog.Header>{tr("tournament.unpaid.title")}</Dialog.Header>
                         <Dialog.Body>
                             <Text>

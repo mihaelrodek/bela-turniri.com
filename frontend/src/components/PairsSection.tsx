@@ -156,7 +156,7 @@ function GroupHeading({ label, count }: { label: string; count: number }) {
     return (
         <HStack mb="2" gap="2" align="baseline">
             <Text
-                fontSize="2xs"
+                fontSize="11px" /* was 2xs */
                 color="fg.muted"
                 fontWeight="semibold"
                 letterSpacing="wider"
@@ -355,7 +355,7 @@ function QuickAddBar({
             bg="bg.panel"
             borderWidth="1px"
             borderColor="border.emphasized"
-            rounded="xl"
+            rounded="l3" /* was xl */
             shadow="sm"
             p={{ base: "3", md: "3.5" }}
         >
@@ -414,7 +414,7 @@ function QuickAddBar({
                     flexShrink={0}
                     px="3"
                     py="2"
-                    rounded="lg"
+                    rounded="l2" /* was lg */
                     borderWidth="1px"
                     borderColor="border.subtle"
                     bg="bg.subtle"
@@ -885,7 +885,7 @@ export default function PairsSection(props: PairsSectionProps) {
                         : isPending ? "yellow.solid"
                         : "border.subtle"
                 }
-                rounded="xl"
+                rounded="l3" /* was xl */
                 px="3"
                 py="2.5"
                 bg={
@@ -927,7 +927,7 @@ export default function PairsSection(props: PairsSectionProps) {
                         >
                             {p.name?.trim() ? p.name : tr("tournament.pairs.noName")}
                         </Text>
-                        <Text fontSize="2xs" color={statusLine.color} fontWeight={600} lineHeight="1.35" truncate>
+                        <Text fontSize="11px" /* was 2xs */ color={statusLine.color} fontWeight={600} lineHeight="1.35" truncate>
                             {statusLine.text}
                         </Text>
                     </Box>
@@ -1082,7 +1082,7 @@ export default function PairsSection(props: PairsSectionProps) {
                 borderWidth="1px"
                 borderColor="border.subtle"
                 borderStyle="dashed"
-                rounded="xl"
+                rounded="l3" /* was xl */
                 bg="bg.panel"
             >
                 <EmptyState
@@ -1102,7 +1102,7 @@ export default function PairsSection(props: PairsSectionProps) {
                 borderWidth="1px"
                 borderColor="border.subtle"
                 borderStyle="dashed"
-                rounded="xl"
+                rounded="l3" /* was xl */
                 bg="bg.panel"
             >
                 <EmptyState
@@ -1159,7 +1159,7 @@ export default function PairsSection(props: PairsSectionProps) {
         <HStack
             borderWidth="1px"
             borderColor="border.subtle"
-            rounded="xl"
+            rounded="l3" /* was xl */
             bg="bg.panel"
             gap="3"
             px={{ base: "3", md: "4" }}
@@ -1388,7 +1388,7 @@ export default function PairsSection(props: PairsSectionProps) {
                 starts and only if at least one is OPEN. Collapsible so the
                 organizer can hide them once they have a handle on who's looking. */}
             {!tournamentAlready && openRequests.length > 0 && (
-                <Card.Root variant="outline" rounded="xl" borderColor="blue.muted" bg="blue.subtle" shadow="sm">
+                <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="blue.muted" bg="blue.subtle" shadow="sm">
                     <Card.Body py="3" px={{ base: "3", md: "4" }}>
                         <HStack justify="space-between" align="center" mb={pairRequestsCollapsed ? "0" : "3"}>
                             <HStack gap="2" align="center">
@@ -1426,7 +1426,7 @@ export default function PairsSection(props: PairsSectionProps) {
                                         key={r.uuid}
                                         borderWidth="1px"
                                         borderColor="border.subtle"
-                                        rounded="md"
+                                        rounded="l2" /* was md */
                                         bg="bg.panel"
                                         p="2.5"
                                         display="flex"
@@ -1552,7 +1552,7 @@ function DeletedPairsSection({
 }) {
     const { t: tr } = useTranslation()
     return (
-        <Box borderWidth="1px" borderColor="border.subtle" rounded="xl" bg="bg.panel" data-deleted-pairs>
+        <Box borderWidth="1px" borderColor="border.subtle" rounded="l3" /* was xl */ bg="bg.panel" data-deleted-pairs>
             <HStack
                 as="button"
                 w="full"
@@ -1700,7 +1700,7 @@ function PairDetailPanel({
         <Box
             borderWidth="1px"
             borderColor="border.subtle"
-            rounded="xl"
+            rounded="l3" /* was xl */
             bg="bg.panel"
             p={{ base: "3", md: "4" }}
         >

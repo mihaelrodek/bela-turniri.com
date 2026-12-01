@@ -161,12 +161,12 @@ export function DeleteAccountCard() {
     }
 
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="red.muted" shadow="sm">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="red.muted" shadow="sm">
             <Card.Body p={{ base: "3", md: "5" }}>
                 <Stack gap="3">
                     <HStack gap="2.5" align="center">
                         <Box color="red.fg" flexShrink={0}><FiAlertTriangle size={18} /></Box>
-                        <Heading size="sm" color="red.fg">{t("profile.deleteAccount.heading")}</Heading>
+                        <Heading textStyle="heading" /* was size="sm" */ color="red.fg">{t("profile.deleteAccount.heading")}</Heading>
                     </HStack>
                     <Text fontSize="sm" color="fg.muted">
                         {t("profile.deleteAccount.what")}

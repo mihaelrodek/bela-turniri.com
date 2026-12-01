@@ -17,40 +17,40 @@ export default function MapPageSkeleton() {
                 borderWidth="1px"
                 borderColor="border.subtle"
                 bg="bg.panel"
-                rounded="xl"
+                rounded="l3" /* was xl */
                 p="3"
                 shadow="xs"
                 aria-hidden="true"
             >
                 <Flex align="center" gap={{ base: "2", md: "4" }}>
                     <Skeleton h="8px" flex="1" rounded="full" />
-                    <HStack gap="3" display={{ base: "none", md: "flex" }} flexShrink="0">
+                    <HStack gap="3" display={{ base: "none", lg: "flex" }} flexShrink="0">
                         {[0, 1, 2].map((i) => (
                             <HStack key={i} gap="1.5">
                                 <SkeletonCircle size="10px" />
-                                <Skeleton h="12px" w="64px" rounded="sm" />
+                                <Skeleton h="12px" w="64px" rounded="l1" /* was sm */ />
                             </HStack>
                         ))}
                     </HStack>
-                    <Skeleton h="32px" w={{ base: "32px", md: "120px" }} rounded="md" flexShrink="0" />
+                    <Skeleton h="32px" w={{ base: "32px", lg: "120px" }} rounded="l2" /* was md */ flexShrink="0" />
                 </Flex>
             </Box>
             <Grid
-                templateColumns={{ base: "minmax(0, 1fr)", md: "340px minmax(0, 1fr)" }}
+                templateColumns={{ base: "minmax(0, 1fr)", lg: "340px minmax(0, 1fr)" }}
                 gap="5"
                 aria-hidden="true"
             >
-                <VStack display={{ base: "none", md: "flex" }} align="stretch" gap="2">
-                    <Skeleton h="20px" w="50%" rounded="md" />
+                <VStack display={{ base: "none", lg: "flex" }} align="stretch" gap="2">
+                    <Skeleton h="20px" w="50%" rounded="l2" /* was md */ />
                     {[0, 1, 2, 3].map((i) => (
-                        <Skeleton key={i} h="84px" rounded="xl" />
+                        <Skeleton key={i} h="84px" rounded="l3" /* was xl */ />
                     ))}
                 </VStack>
                 <Skeleton
-                    mt={{ base: "0", md: "7" }}
-                    rounded="xl"
-                    h={{ base: MAP_MOBILE_H, md: MAP_DESKTOP_H }}
-                    minH={{ base: MAP_MOBILE_MIN_H, md: MAP_DESKTOP_MIN_H }}
+                    mt={{ base: "0", lg: "7" }}
+                    rounded="l3" /* was xl */
+                    h={{ base: MAP_MOBILE_H, lg: MAP_DESKTOP_H }}
+                    minH={{ base: MAP_MOBILE_MIN_H, lg: MAP_DESKTOP_MIN_H }}
                     css={MAP_SHORT_LANDSCAPE_CSS}
                 />
             </Grid>

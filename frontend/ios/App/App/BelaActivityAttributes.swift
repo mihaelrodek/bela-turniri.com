@@ -47,5 +47,15 @@ struct BelaActivityAttributes: ActivityAttributes {
 
     /** Static for the activity's lifetime: the game room it follows. */
     var roomId: String
+
+    /**
+     * The widget's words in the APP's language (2026-10-14, HIG review), sent
+     * by the JS side with `start` (`LiveActivityLabels` in
+     * `src/platform/liveActivityPlugin.ts`): us, them, yourTurn, bidding,
+     * dealDone, victory, defeat, gameOver, waiting, turnOf ("{seat}"),
+     * target ("{target}"). Optional so a push-to-start payload without it
+     * still decodes; the widget then falls back to Croatian.
+     */
+    var labels: [String: String]? = nil
 }
 #endif

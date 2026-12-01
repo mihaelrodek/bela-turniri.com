@@ -6,7 +6,7 @@
    debounced 50 ms: a burst of seat changes produces one frame.
    ────────────────────────────────────────────────────────────────────── */
 
-import { LIMITS } from "@bela/protocol"
+import { isOffensiveName, LIMITS } from "@bela/protocol"
 import type { ActiveSeatInfo, GameEndRule, RoomSummary, TargetScore, TrickReview, WinRateRequirement } from "@bela/protocol"
 import type { Timings } from "./config.js"
 import { ProtocolError } from "./errors.js"
@@ -225,7 +225,10 @@ export class Lobby implements RoomHost, DemoLobbyApi {
             throw new ProtocolError("BAD_REQUEST", "Previše otvorenih soba, pokušajte kasnije.")
         }
         const trimmed = (input.name ?? "").trim().slice(0, LIMITS.roomNameMax)
-        const name = trimmed.length > 0 ? trimmed : randomRoomName()
+        // A typed room name is user content shown to every lobby subscriber:
+        // the same word filter as player names (2026-10-12, App Store 1.2);
+        // a refused one silently becomes a generated name.
+        const name = trimmed.length > 0 && !isOffensiveName(trimmed) ? trimmed : randomRoomName()
         const room = new Room({
             id: newRoomId(),
             code: this.allocateCode(),
@@ -405,11 +408,26 @@ export class Lobby implements RoomHost, DemoLobbyApi {
         conn.lobbySubscribed = false
     }
 
-    /** Every live room is discoverable. Private-room codes stay redacted for outsiders. */
+    /**
+     * Hides a room from one viewer (README §3 "Prijava i blokiranje"): set by
+     * the hub to "someone at that table and you have blocked one another".
+     * Null = every room is visible, which is also what tests get.
+     */
+    private hiddenFor: ((uid: string, room: Room) => boolean) | null = null
+
+    setRoomVisibilityFilter(filter: ((uid: string, room: Room) => boolean) | null): void {
+        this.hiddenFor = filter
+    }
+
+    /** Every live room is discoverable — except one where a block keeps you
+     *  apart. Private-room codes stay redacted for outsiders. */
     roomsFor(conn: Connection): RoomSummary[] {
         const uid = conn.user?.uid ?? null
         const out: RoomSummary[] = []
         for (const room of this.rooms.values()) {
+            // Your own table always stays listed, block or not: it is where
+            // your seat is.
+            if (uid !== null && this.hiddenFor && room.seatOfUid(uid) === null && this.hiddenFor(uid, room)) continue
             // The private code goes to people who HOLD a seat, not to everyone
             // who is merely in the room: a spectator of a running private game
             // must not be handed the way in.

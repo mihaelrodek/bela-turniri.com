@@ -10,7 +10,7 @@ import ConfirmDialog from "../../components/ConfirmDialog"
 import DetailTile from "../../components/DetailTile"
 import { showError } from "../../toaster"
 import { errorMessage } from "../../utils/apiError"
-import { useInvalidateMyProfile } from "../../hooks/useMyProfile"
+import { useInvalidateMyProfile, useMyProfile } from "../../hooks/useMyProfile"
 import { lazyWithReload } from "../../utils/lazyWithReload"
 import { useTranslation } from "../../i18n"
 import { ProfileAvatar } from "./ProfileHeader"
@@ -51,6 +51,7 @@ export function MyDataCard({
     // Avatar mutations change /user/me/profile, which the navbar avatar and
     // every other useMyProfile() consumer render from.
     const invalidateMyProfile = useInvalidateMyProfile()
+    const { data: myProfile } = useMyProfile()
     // Replaced window.confirm() — see ConfirmDialog mounted at the bottom.
     const [removeAvatarOpen, setRemoveAvatarOpen] = useState(false)
     // The pencil on the avatar opens this; it is the single entry point to
@@ -167,7 +168,7 @@ export function MyDataCard({
     }
 
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
             <Card.Body p={{ base: "3", md: "5" }}>
                 <VStack align="stretch" gap={{ base: "3", md: "4" }}>
                     <HStack justify="space-between" align="center" gap="2">
@@ -202,7 +203,7 @@ export function MyDataCard({
                                 />
                             </Box>
                             <Box minW="0">
-                                <Heading size="sm">{t("profile.details.title")}</Heading>
+                                <Heading textStyle="heading" /* was size="sm" */>{t("profile.details.title")}</Heading>
                                 <Text fontSize="xs" color="fg.muted" display={{ base: "none", sm: "block" }} lineClamp={1}>
                                     {t("profile.details.description")}
                                 </Text>
@@ -254,7 +255,11 @@ export function MyDataCard({
                             label={t("profile.details.phoneLabel")}
                             value={
                                 profile.phone
-                                    ? `${profile.phoneCountry ? `${profile.phoneCountry} ` : ""}${profile.phone}`
+                                    ? `${profile.phoneCountry ? `${profile.phoneCountry} ` : ""}${profile.phone} · ${t(
+                                          myProfile?.phonePublic
+                                              ? "profile.details.phoneVisibility.public"
+                                              : "profile.details.phoneVisibility.private",
+                                      )}`
                                     : t("profile.details.notSet")
                             }
                         />

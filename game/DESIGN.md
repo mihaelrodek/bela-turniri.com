@@ -1,7 +1,8 @@
-# Bela online — dizajn v2 (referenca: bela.fun)
+# Belot Games — dizajn v2 (referenca: bela.fun)
 
 Analiza bela.fun (odigrana partija 1 čovjek + 3 bota, 2026-09-07) i **naš cilj**.
 Ovaj dokument je ugovor za UI; `README.md` ostaje ugovor za pravila/protokol.
+Načela zajednička igri, bloku i bela-turniri.com (boje po značenju, sheetovi, tab traka u nativnoj ljusci, smanjeno kretanje): [`docs/DESIGN-PRINCIPLES.md`](../docs/DESIGN-PRINCIPLES.md) (2026-10-14).
 NE kopiramo njihove assete (PNG špil `decks/modern2`, avatari) — samo obrasce.
 
 ## 1. Što bela.fun radi dobro (preuzeti obrasce)
@@ -190,17 +191,31 @@ umjesto da pliva u njemu. Sjedala su i dalje prva, a stol se računa iz njih —
 obrnuto bi na uskom ekranu (gdje je cloth ograničen na 94 %) gurnulo sjedala
 u hrpu štiha.
 
-| var | base | ≥48em | TIGHT (≤700px vis.) | SHORT (≤560px vis.) |
-|---|---|---|---|---|
-| `--box-h` | `clamp(352, 44vh, 470)` | `clamp(392, 50vh, 520)` | `clamp(320, 42vh, 372)` | `100%` |
-| `--seat-w` | 92 | 116 | — | — |
-| `--seat-h` | 94 | — | — | 76 |
-| `--seat-clear-x` | 108 | — | 93 | 72 |
-| `--seat-clear-y` | 120 | — | 104 | 80 |
-| `--seat-overlap` | 18 | — | — | 14 |
-| `--seat-x` | `max(clear-x, min(.46·box, 200))` = 162…200 | `…min(.46·box, 240)` = 180…240 | `…min(.46·box, 170)` = 147…170 | 170 |
-| `--seat-y` | `max(clear-y, min(.32·box, 176))` = 120…150 | `…min(.32·box, 190)` = 125…166 | `…min(.32·box, 150)` = 104…119 | 84 |
-| `--cy-free` | `--seat-y + 8` | `--seat-y + 10` | `--seat-y + 8` | 92 |
+**Tablica usklađena s kodom 2026-10-28** (prethodna je bila iz 2026-09-13 i
+nije pratila 2026-09-20 / 2026-10-12: `TIGHT` blok u geometriji više ne
+postoji, kutija na telefonu prati `--pile-k`, od 48em prati izmjereni red).
+Stupci su `tableGeometry`-jevi blokovi; `pile-k` je `--pile-k` iz
+`useTableScale` (§7.6), `box` je `--box-h`, „gled.” = gledatelj
+(`bottomSeat`, donje sjedalo na filcu).
+
+| var | base (telefon) | ≥48em (`WIDE`) | tablet (`html[data-tablet]`, 2026-10-28) | NARROW (≤360 šir.) | SHORT (≤560 vis.) |
+|---|---|---|---|---|---|
+| `--box-h` | `min(100%, 116 + pile-k·214)` (gled. 206) | `min(100%, clamp(430, 54vh, 580))` (gled. +90) | `min(100%, clamp(430, 64vh, 960))` (gled. +90) | — | `100%` |
+| `--seat-w` | 92 | 116 | 156 (do 2026-10-29: 132) | 82 | — |
+| `--seat-h` | 102 | — | 138 (do 2026-10-29: 114) | — | 84 |
+| `--seat-clear-x` | `pile-k·104` | `pile-k·132` | — | — | 72 |
+| `--seat-clear-y` | `pile-k·102` | `pile-k·126` | — | — | 80 |
+| `--seat-overlap` | 18 | — | — | — | 14 |
+| `--seat-x` | `max(clear-x, min(.46·box, 200))` | `…min(.46·box, 240)` | `…min(.5·box, 480)` → anchor stane na rubu stupca | `…min(.42·box, 132)` | 170 |
+| `--seat-y` | `max(clear-y, min(.24·box, 200))` (gled. .22) | `…min(.32·box, 190)` (gled. .22) | `…min(.36·box, 330)` (gled. .30) | — | 84 |
+| `--cy-free` | `pile-k·112` | `seat-y + 10` | — | — | 86 |
+| `--table-cy` | `100% − cy-free` (gled. 50 %) | `clamp(seat-h + 4 + pile-k·118, 60 %, 100% − pile-k·118 − 2)` (gled. 50 %) | — | — | — |
+
+Kutija na telefonu je točno prsten koji drži (116 px fiksno + 214 × `pile-k`;
+`RING_FIXED` / `RING_SCALED` u hooku), od 48em `clamp` po `vh` ograničen na
+izmjereni red, a na tabletu isti `clamp` s većim stropom da uzme cijeli red
+(§7.6, „Tablet”). `--table-w` / `--table-h` još se postavljaju, ali ih od
+odlaska `TableSurface`-a ne čita nitko (provjereno grepom 2026-10-28).
 
 Stara tablica (2026-09-08), za usporedbu: `--seat-x` 126/168/104/160,
 `--seat-y` 126/146/110/72, `--cy-free` 134/142/112/78, visina kutije fiksnih
@@ -208,18 +223,20 @@ Stara tablica (2026-09-08), za usporedbu: `--seat-x` 126/168/104/160,
 
 **Čistoća prema štihu.** `--seat-x/-y` su razmaci od **središta stola** do
 unutarnjeg ruba sjedala i moraju nadmašiti polovicu hrpe štiha
-(`TrickArea.tsx`): karta miruje na `REST_X` 66 / `REST_Y` 54 od središta, `md`
-karta je 72 × 120 (dakle 36 / 60 do vlastitog ruba), a `cardScatter` je baci
+(`TrickArea.tsx`): karta miruje na `REST_X` / `REST_Y` od središta (`md` 66 /
+42 na telefonu, `ml` 78 / 50 od 48em — §7.4 i §7.9), pola karte je 36 / 58
+(`md`, 72 × 116) odnosno 42 / 68 (`ml`, 84 × 135), a `cardScatter` je baci
 još do 6 px dalje:
 
 ```
-vodoravno  66 + 36 + 6 = 108 px   → --seat-clear-x
-okomito    54 + 60 + 6 = 120 px   → --seat-clear-y
+telefon (md)   66 + 36 + 2 = 104 px → --seat-clear-x   42 + 58 + 2 = 102 px → --seat-clear-y
+od 48em (ml)   78 + 42 + 12 = 132 px                     50 + 68 + 8 = 126 px
 ```
 
-`TrickArea` skalira cijelu hrpu na 0,86 pod TIGHT i 0,66 pod SHORT, pa se s
-njom skaliraju i te dvije granice (93/104 i 72/80). Razmaci su `max()` prema
-njima, pa **nijedna veličina ekrana ne može gurnuti sjedalo u štih** — to je
+Obje se granice množe s `--pile-k`, faktorom na koji `TrickArea` stvarno
+skalira hrpu (telefon: budžet iz §7.6; od 48em 1 osim na niskim širokim
+ekranima; tablet do 1,8 → 238 / 227 px). Razmaci su `max()` prema njima, pa
+**nijedna veličina ekrana ne može gurnuti sjedalo u štih** — to je
 invarijanta koju ova datoteka čuva.
 
 **Cloth se izvodi iz sjedala**, ne obratno:
@@ -353,8 +370,8 @@ nigdje ne piše „terca” ni „četiri dečka”, karte *jesu* zvanje, a broj
 njegova vrijednost.
 - **Na filcu** (`DeclarationsOnTable.tsx`, slot `Table.declarations`): karte
   zvanja svakog sjedala para koji boduje leže uz njegov avatar — gore red
-  ispod suigrača, bočno okomita lepeza (da se dvije četvorke ne sudare na
-  360 px), dolje uz rub. Uz svaku grupu, na kraju okrenutom prema sredini
+  ispod suigrača, bočno redovi uz unutarnji rub sjedala (do 2026-10-13
+  okomita lepeza, vidi „Raspored” niže), dolje uz rub. Uz svaku grupu, na kraju okrenutom prema sredini
   stola i okomito centrirana, **mala pločica s bodovima** („+20”, „+150”):
   mono, bold, boja para (`TEAM`), na `bg.panel` s tankim rubom. Ulazi
   fade-om kad sjedne zadnja karta grupe i odlazi s kartama.
@@ -374,11 +391,56 @@ njegova vrijednost.
   skaliran oko svoje sredine iz pravokutnika ruke u pravokutnik mjesta),
   stoje tamo cijeli prozor, pa se vrate običnim letom (`CARD_RETURN_MS`
   320) — sve moje karte odjednom, bez razmaka po karti (2026-10-12).
-  Mjesta u ruci ostaju prazna dok su karte vani;
+  Mjesta u ruci dok su karte vani pokazuju **obrub praznog mjesta** (isti
+  kao kad se karta odigra; 2026-10-13, vlasnik — prije su bila prazna), pa
+  ruka drži oblik, i u lepezi;
   `playResumed` ne pušta potez (ni oznake poteza) dok zadnja karta nije
   sletjela i vratila se; sloj se skida `DECL_EXIT_MS` (360 ms) nakon
   zatvaranja prozora. Uz „Smanji animacije” karte i pločice se samo
   pojave/nestanu.
+- **Bez treptanja** (2026-10-13, prijava vlasnika s iPhonea: treperi i kad
+  karte idu na stol i kad se vraćaju). Uzroci i lijekovi:
+  (1) tuđe karte su se bacale iz `useEffect`, tj. NAKON prvog iscrtavanja —
+  jedan kadar su sve ležale gotove na svom mjestu, pa skočile do avatara i
+  tek onda poletjele; sad sve WAAPI animacije sloja kreću iz
+  `useLayoutEffect`, prvi kadar je već prvi keyframe. (2) Moja karta se
+  skrivala u ruci u istom commitu u kojem se montirao klon, a klon je novi
+  `<img decoding="async">` — WebKit ga zna prikazati kadar prazan čak i kad
+  je slika u memoriji, pa karte jedan kadar nije bilo nigdje; isto pri
+  slijetanju (klon nestaje u commitu koji pokazuje odredište). Sad se
+  predaja **preklapa**: klon se parkira iznad izvora koji ostaje vidljiv,
+  čeka `img.decode()` (najviše 150 ms) i jedan kadar, pa tek kad krene
+  `onStart` skriva izvor; na slijetanju `onLand` pokaže odredište ispod klona
+  koji drži zadnji keyframe (`fill: both`), a klon se skida dva kadra
+  kasnije (`onDone`). Vidljivost je **po karti** (`hiddenHandCards` /
+  `hiddenFeltCards`, napredak leta označen nogom `out`/`back`). (3) Slika
+  koja je već dekodirana kad se karta montira crta se s `decoding="sync"`
+  (`useDecodedImage`), pa nijedna nova karta (klon, karte na stolu, štih)
+  ne iskače prazna. (4) Sloj se skidao fiksnih 360 ms nakon kraja prozora,
+  a povratak traje 320 ms + start — na sporom telefonu klon je otkinut tik
+  pred slijetanje; sad sloj čeka da su moje karte doma (`DECL_EXIT_MS` =
+  220 + 40 vrijedi samo kad mojih karata nema). Letovi imaju zakucane
+  pravokutnike i nogu, pa ih novi identitet `tableReveal` (početak odlaska)
+  ne može ponovno pokrenuti.
+- **Raspored** (2026-10-13, vlasnik: bočni stupci pokazivali su samo ~26 px
+  svake karte i ležali preko avatara i imena). Sve karte leže u **redovima**,
+  jedan red po zvanju — i bočno: redovi naslagani, centrirani na visini
+  sjedala, odmah uz unutarnji rub bloka sjedala (portretna formula
+  `50% − --seat-x` nije znala za `--seat-gutter` stezanje pa je na 390 px
+  stupac stajao 36 px u sjedalu; gornji red je počinjao 8 px u bloku
+  partnera). Svaka karta osim zadnje pokazuje 26 od 56 px (**46 %**, cijeli
+  kut s rangom i bojom). Pločica bočnog reda visi s unutarnjeg kraja reda
+  (preklapa zadnju kartu 10 px); dva zvanja istog sjedala su dvije grupe sa
+  svojim pločicama. Svaki blok se **prilagodi filcu** u layout effectu
+  (`--decl-fit`, nikad iznad `--decl-k` 0,86 / 1 / 0,72, ni ispod 0,5):
+  bočni red smije do središnje crte (ili do drugog sjedala kad druga strana
+  nema karata), visina ostaje između partnerova sjedala i dna filca, gornji/
+  donji red unutar širine. Kad karte imaju **obje** strane i to daje veće
+  karte, redovi se **smaknu** (`--decl-shift`): lijevi iznad središnje crte,
+  desni ispod, svaki slobodan preko cijele širine — na 390 px jedna terca po
+  strani je 0,64 centrirano, 0,86 smaknuto. Landscape (`landscapeDeclSlot`,
+  `scale` 0,78) dobiva isti fit i pomak; sjedala na `Table` nose
+  `data-table-seat` da fit nađe dno partnerova bloka.
 - **Dolje ništa.** Za vrijeme prozora (i dok se moje karte vraćaju) traka
   ispod ruke je prazna — ni reakcije ni obavijest; reakcije se vrate s
   potezom. (Prvi prolaz je ondje imao `DeclarationsNotice` s imenima
@@ -655,11 +717,145 @@ preko karata):
 Primjeri (ruka / štih): PWA 393 × 852 → 57/67 px, 393 × 850 u devtoolsu →
 61/67, Safari kartica → 53/53, Pro Max PWA → 66/72.
 
-Od 48em naviše ništa od ovoga ne vrijedi (ruka je jedan red fiksne veličine,
-oba faktora 1; položeni telefon zadržava 0.66 za štih). `TIGHT` blok u
+Od 48em naviše ruka je jedan red, a faktori su 1 osim na niskim širokim
+ekranima (vidi niže, 2026-10-12); položeni telefon zadržava 0.66 za štih. `TIGHT` blok u
 geometriji i `PILE_SCALE` u `TrickArea` su uklonjeni — bili su pogađanje
 onoga što hook sad mjeri. Traka reakcija ostaje 34 px na telefonu.
 Preglednik bez CSS `zoom` (Firefox < 126) jednostavno zadržava `sm` ruku.
+
+**Preklopni telefoni i tableti (2026-10-12, vlasnik: „skršeno”).** Isti
+budžet sad pokriva i ekrane koji nisu telefon:
+
+- **ispod 48em, širi od telefona** (otklopljeni Z Fold 690–744 × 840–860,
+  iPad mini uspravno 744 × 1133): strop štiha raste sa širinom — 1 do 480 px
+  (svaki telefon ostaje kakav je bio), linearno do **1,6** na 720 px — a strop
+  ruke prati ga omjerom `HAND_VS_PILE` (do ~1,9). Fold 690 × 840 → ruka 65 /
+  štih 76 px, iPad mini → 106 / 115 px (bilo 66 / 72 u trećini visine).
+  Kutija sobe ispod 48em više nema `maxW` 720 (na 744–767 px stajala je uz
+  lijevi rub s rupom zdesna);
+- **red filca se MJERI** (`feltRef` na redu u kojem je `Table`): štih nikad
+  ne prelazi `(red − 4 − 116) / 214` (gledatelj 206), a višak visine iznad
+  `LIFT_KEEP` (96 px) dijeli se pola-pola iznad i ispod prstena
+  (`--felt-lift`, gornji padding reda). Običan telefon nema toliki višak pa se
+  ne pomiče; Fold vanjski ekran 344 × 882 i uspravni tableti (stol staje na
+  580 px) više nemaju jednu rupu između štiha i pilule;
+- **od 48em** (`computeWideScale`): Fold položeno 840 × 690 i tablet 1133 ×
+  744 imaju samo 270–330 px filca, a `ml` križ (± 118 px oko centra na 60 %)
+  ulazio je u partnera i pod pilulu. Štih se sad računa iz izmjerenog reda —
+  `(red − 108) / 236`, najviše 1 — razmaci sjedala od 48em množe se s
+  `--pile-k`, a centar je `clamp(partner + 4 + pola hrpe, 60 %, dno − pola
+  hrpe)`. Jednoredna ruka dobiva `zoom` `--hand-k` (min 0,8) kad je stupac
+  prenizak za nju i štih iste širine (procjena fiksnih redova 210 px), avatar
+  ostaje uz njezin stvarni rub. Na desktopu (1440 × 900) i 1180 × 820 svi su
+  faktori 1 i clamp ne radi ništa — isto kao prije. Fold 840 × 690 → ruka 60 /
+  štih 65 px, 1133 × 744 → 71 / 77 px;
+- klasa `fold-game-board` (polovica preklopa u `platform/foldable.css`) više
+  nije na sobi u fazi čekanja — gurala je lobby pola izvan ekrana na Fold 6 —
+  a ispod 48em stol se na polovici pomiče samo 8 px (kutija tamo počinje
+  na x = 0, nije centrirana).
+
+**Tablet (2026-10-28, vlasnik: „na stolu da su igrači dalje jedni od
+drugih, karte da su veće”).** Jedan prekidač za cijelu aplikaciju,
+`utils/tablet.ts`: `(min-width: 48em) and (min-height: 640px) and (hover:
+none)` — iPad 13" (1032 × 1376) i 11" (834 × 1194) uspravno i položeno,
+Android tableti 800–1280 px; iPad mini (744) ostaje ispod 48em na budžetu za
+telefon, a desktop preglednik iste veličine nikad ne odgovara (`hover:
+hover`), pa tvrdnje o faktoru 1 na 1440 × 900 i 1180 × 820 gore i dalje
+vrijede. U JS-u `isTablet()` / `useTablet()`, u CSS-u ključ `TABLET`
+(`html[data-tablet] &`, viša specifičnost od media bloka); dev-override
+`localStorage["bela:tablet"] = "1"`.
+
+- **Sjedala na rub filca** (`tableGeometry`, blok `[TABLET]` iza `[WIDE]`,
+  §4.1): `--box-h` `min(100%, clamp(430, 64vh, 960))` (gledatelj +90) —
+  64vh je otprilike izmjereni red na uspravnom iPadu (13": 880 od ~900, 11":
+  764 od ~766), a `min(100%)` hvata kraći red položenog tableta;
+  `--seat-x` `max(clear-x, min(.5·box, 480))`, što je uvijek preko
+  anchorovog `100% − seat-w − gutter`, pa bočna sjedala sjede uz rub stupca;
+  `--seat-y` `max(clear-y, min(.36·box, 330))` (gledatelj .30), partner
+  visoko iznad hrpe. `--seat-w` 132, `--seat-h` 114 (avatar 52 px i ime 13
+  px u `Seat.tsx`, preko `useTablet()`). `--seat-clear-*` ostaju pod
+  (štih 1,6 → 211 / 202 px, oba ispod novih kapova), `--table-cy` zadržava
+  WIDE clamp (granice ostaju uređene do kutije od 960: 118 + 189 < 960 −
+  191).
+- **Veće karte** (`computeWideScale` uz `tablet`): stropovi ruke i štiha 1
+  → **1,6** (`PILE_MAX_BIG`), ograničeni (a) visinskim budžetom kao dosad
+  (na uspravnom tabletu nikad ne veže; prsten dobiva +12 za viši blok
+  sjedala), (b) **širinom stupca**: jedan red od osam × `--hand-k` mora
+  ostaviti mojem avataru 70 px sa svake strane centrirane mreže (`(W − 140)
+  / handRowWidth`), i (c) štih nikad širi od ruke u omjeru `HAND_VS_PILE`.
+  `--felt-lift` zrcali novi `clamp` (`TABLET_BOX`), pa ne broji dvaput.
+  Širina je ta koja veže: na stupcu od 880 px (`lg`, `ml` red 714) ruka
+  staje na **1,04**, na 1000 px na 1,20, na 760 (`md`, red 618) na 1,00 —
+  strop 1,6 dosegne tek stupac od ~1280 px, pa su veće karte na iPadu
+  stvar `maxW` stupca u `GameRoomPage`, ne ovog budžeta.
+- **Brojke.** 13" uspravno (1032 × 1376, PWA, stupac 880): ruka 1,036 →
+  87 × 140 px, štih 1,126 → 95 × 152; kutija 880 (red ~900, lift 0);
+  bočna sjedala 8–140 / 740–872, avatar 366 px od centra (bilo 298);
+  `--seat-y` 317, partner na y 108–222, centar 528, hrpa 395–661 (173 px
+  do partnera), avatar partnera 379 px iznad centra — prsten je približno
+  okrugao. 11" uspravno (834 × 1194, stupac 760, `md`): ruka 1,003 → 72 ×
+  116, štih 1,003 → 84 × 135 (kao prije — širina); kutija 764, `--seat-y`
+  275, partner y 76–190, centar 458, hrpa 340–576, bočna 8–140 / 620–752
+  (avatar 306 od centra, bilo 298). 13" položeno (1376 × 1032, stupac
+  900): ruka 1,064 → 89 px, štih 1,157 → 97; kutija 576 (red), partner
+  24–138, centar 346, hrpa 209–483 — ništa ne puca, a 11" položeno (1194 ×
+  834) pada na WIDE-ovu kratku logiku (kutija 382, štih 1,11, partner uz
+  vrh, 4 px do hrpe). Položeni tablet i dalje crta uspravni stupac:
+  `GameRoomLandscape` je samo za telefon (`SHORT_LANDSCAPE`) i za tablet
+  nije spojen. (Od 2026-10-29 spojen je — vidi „Tablet u landscapeu”; ovaj
+  stupac ostaje samo uz ručni prekidač `preferNormal`.)
+- **Veći štih, sjedala i zvanja (2026-10-29, vlasnik, 13" uspravno:
+  „prikaz zvanja i zvanja na stolu i korisnički avatari bi mogli biti
+  veći … i karte bi mogle biti malo veće koje su bačene na stol”).** Sve
+  iza `useTablet()` / `[TABLET]`; telefon i desktop bajt-identični.
+  - *Štih veći od ruke:* u `computeWideScale` štih ≤ ruka · **1,45**
+    (`TABLET_PILE_VS_HAND`, umjesto uravnoteženih ~1,09), strop
+    `TABLET_PILE_MAX` 1,6 → **1,8**, i dalje ispod `byFelt`; visinski budžet
+    ruke računa s tim omjerom. 13" (1032 × 1376, stupac 1000, `lg`): ruka
+    1,20 → 101 px karte, štih **1,74 → 146 px** (bilo 1,31 → 110). 11"
+    (834 × 1194, stupac 802, `md`): ruka ~1,07 → 77 px, štih **~1,55 →
+    130 px**. Lift ostaje 0 (ne ovisi o štihu).
+  - *Sjedala:* avatar 52 → **72 px**, ime 13 → **15 px**, oznake (djelitelj,
+    adut) 18 → 22 px kad je avatar ≥ 60 (`pinAt` ih i dalje stavlja na
+    dijagonalu, prepust ~8 px < `pt` 10); `--seat-w` 132 → **156**,
+    `--seat-h` 114 → **138**, `TABLET_SEAT_EXTRA` 12 → 36. Položeni tablet:
+    `TABLET_SEAT_W/H` 132 × 118 → **156 × 141**, `SEAT_AVATAR_CY` 41 → 51.
+  - *Provjera prstena,* 13" (kutija 880, štih 1,74): `--seat-clear-y` 219 <
+    `--seat-y` 317, `--seat-clear-x` 230 < `--seat-x` 440 (unutarnji rub
+    bočnog sjedala 336 px od centra, rub hrpe 209); `--table-cy` granice
+    138 + 4 + 205 = 347 < 60 % = 528 < 880 − 207 = 673; partner y 84–222,
+    hrpa 323–733. 11" (kutija 764, štih 1,55): clear-y 195 < seat-y 275,
+    clear-x 205 < seat-x 382 (unutarnji rub 237 od centra, hrpa 186);
+    granice 325 < 458 < 579; partner y 52–190, hrpa 275–641.
+  - *Zvanja na stolu:* `--decl-k` 1 → **1,3** na uspravnom tabletu (~73 px,
+    otprilike `md`), 0,78 → **1,1** na položenom; `--decl-fit` i dalje
+    smanjuje red koji ne bi stao uz sjedala (štih je za tog prozora prazan).
+  - *Pregled zvanja* (`DeclarationsReveal`): kartica 640 → **760 px**,
+    karte `sm` → **`ml`** (84 × 135, preklop 10 → 15 px), imena `md`,
+    bodovi `lg`, ukupni zbroj u tabovima `2xl`, oznake 13 px. *Kraj
+    podjele* (`DealSummary`, bez karata): 640 → **760 px**, redovi `md`
+    (ukupno `lg`), stupci 56 px, značke `lg`.
+  - *Adut u rezultatu* (`TrumpBadge`, složena ćelija): znak 28 → 36 px, ime
+    11 → 13 px, ćelija 80 × 66 (max 140, stane u 160 px `MID_W`).
+
+**Tabletop / flex (2026-10-29, vlasnik; `docs/FOLDABLES.md` §4).** Napola
+otvoren uređaj sa šarkom vodoravno (Flip u flex modu, Fold kao „laptop”;
+`TABLETOP` / `usePosture()` iz `utils/formFactor.ts`): portretni stupac
+(`GameRoomPage`, i zrcalno `PracticeGame`) dijeli se na šarki. Tri omotača iz
+`tableStyles.ts` — `TABLETOP_UPPER`, `TABLETOP_HINGE`, `TABLETOP_LOWER` —
+`display: contents` su na ravnom uređaju (raspored bajt-identičan); pod
+`TABLETOP` gornji je visok `--fold-segment-start-height` minus vrh stupca
+(`NAVBAR_SAFE_TOP`, od 48em `CONTENT_TOP`) i drži ScoreBoard + felt (felt
+`flex: 1` unutar njega, ništa ne raste preko šarke), razmak je visok
+`--fold-height`, a donji uzima ostatak i vertikalno centrira traku vremena,
+TurnPill, ruku, moj avatar i red reakcija/licitacije. `useTableScale`
+(`computeTabletopScale`) tada dijeli budžet: `--pile-k` iz IZMJERENOG felta
+gornjeg segmenta, `--hand-k` iz IZMJERENOG donjeg omotača (`lowerRef`, fiksni
+redovi 107 px na telefonu), `--felt-lift` 0; ruka ostaje dva reda `sm` ispod
+48em. 360 × 880 (428 + 24 + 428): ruka 0,98 (širina), štih 0,77 (širina);
+707 × 823 (400 + 24 + 399): ruka 1,57 (visina donjeg segmenta), štih 0,81
+(felt ~294). `tableGeometry` ima `[TABLETOP]` blok: `--box-h` = cijeli red
+(`min(100%, segment − vrh − 106)`).
 
 **Miješanje se čuje na svakom dijeljenju.** `gameStart` je dosad išao samo na
 `DEALT` s `dealNo === 1`, a upravo taj je bio progutan: kursor za zvukove
@@ -1075,7 +1271,7 @@ Jedna aplikacija, dva brenda. Sve što je vezano uz izgled brenda stoji na
 Trenutne datoteke u `public/games/` su kopije logotipa turnira kao rezervno
 rješenje dok se ne dostavi novi.
 
-Naziv brenda domena igre je **Bela Online** (odluka vlasnika 2026-09-21); isti naziv nosi i mobilna aplikacija (`appName`).
+Naziv brenda domena igre je **Belot Games** (odluka vlasnika 2026-10-12; prije toga **Bela Online**, 2026-09-21); isti naziv nosi i mobilna aplikacija (`appName`). Domene `bela.games` / `belot.games` ostaju.
 
 ### Tri blage animacije u lobbyju i na ulazu (2026-09-21)
 
@@ -1400,3 +1596,128 @@ traje, pitanje o zvanjima). Okomite trake više nema.
   gornji rub mog reda), centriran na grupu, `zIndex` iznad karata; razmak
   između grupa 12 px. Bokovi i dalje nose bedž na unutarnjoj strani stupca.
   Vrijedi za portretne i landscape slotove.
+
+### Tablet u landscapeu (2026-10-29, vlasnik)
+
+„Tablet da koristi cijeli ekran.” Položeni tablet dobiva isti stol preko
+cijelog ekrana kao telefon. **Okidač:** `TABLET_LANDSCAPE_QUERY` u
+`game/landscapeQuery.ts` = `(orientation: landscape) and (min-width: 48em)
+and (min-height: 561px) and (hover: none)`; `useLandscapeTable` /
+`useLandscapeTableMedia` su istiniti kad vrijedi **ili** telefonski
+(`SHORT_LANDSCAPE_QUERY`, netaknut) **ili** tabletni upit (dvije
+`matchMedia` liste). Kompaktni krom aplikacije (`SHORT_LANDSCAPE`) se na
+tabletu NE pali; `App.tsx` gasi NavBar/footer/tab-barove preko hooka, pa ih
+oko stola nema ni na tabletu. `RotateToPortrait` se na tabletu ne prikazuje
+(`useTabletLandscapeMedia`), a prekidač `preferNormal` vraća uspravni stupac
+s tabletnom geometrijom (bez `maxW` 1100 dok je stol preko cijelog ekrana).
+
+**Mjere** (sve iza `useTablet()`; telefon bajt-identičan): sjedalo kako ga
+`Seat.tsx` crta na tabletu — 132 × 118 (avatar 52, ime 13 px, statusni slot
+ostaje jer `SHORT` ne vrijedi; od 2026-10-29 156 × 141 s avatarom 72 i imenom
+15 px, bok 317, partner 23 px viši — štih i dalje 1,6 na sva tri ekrana,
+bok 11" otprilike y 428–569, x 104–309), `--seat-gutter` 44 → 64; poleđine
+`SEAT_FAN_SCALE` 0,36 → 0,5 (28 × 45, korak 8, dubina 49, čita se jednom pri
+učitavanju); HUD u kutovima 24 px od ruba (vrh `max(24, safe-top + 8)`),
+blok poteza 220 px, gumbi 44 px, rezultat i potez za stupanj veći. U
+`computeLandscapeScale` stropovi ruke 1,15 → **1,8** i štiha 1 → **1,6**, i
+dalje ograničeni izmjerenim budžetom (kutovi 14 + 18 + 220 sa svake strane
+lepeze, bok 40 + 64 + 132 + 49 + 8 = 293).
+
+- **13" (1376 × 1032):** budžet > 2 → ruka 1,8 (101 × 162 px), štih 1,6
+  (115 × 186); lepeza x 335–1041, partnerove poleđine do y 171, vrh hrpe
+  551, bok y 633–751 (poleđine 632–716), x 104–285.
+- **11" (1194 × 834):** kutovi vežu ruku na 1,76 (99 × 158), štih 1,6;
+  lepeza 252–942, vrh hrpe 357, bok y 439–557.
+- **Android 1280 × 800:** ruka 1,8, štih 1,6; lepeza 287–993, vrh hrpe 319,
+  bok y 401–519.
+
+Rezultat gore lijevo završava oko y 140, blok poteza dolje lijevo počinje na
+H − 60 (774 na 11"), pa bok (x 104–285) ne dira ni jedan kut; partner je
+centriran (±66 px) daleko od oba gornja kuta.
+
+### Pokret: odziv, let iz ruke, prekidivi štih (2026-10-14, motion review)
+
+Faza 1 (1–6) i Faza 2 (2, 7) iz `docs/design/review-2026-10-14/motion-review.md`.
+Svaka promjena je iza jedne zastavice u `MOTION` (`game/util/spring.ts`) i
+može se vratiti zasebno. Odluke vlasnika ostaju: bez staggera na zvanjima,
+bez treptanja osim crvenog urgentnog timera, bez podizanja legalnih karata,
+belot slavlje netaknuto, adut 650 ms, bacanje zvanja (620 ms) netaknuto.
+
+- **Haptika** (`haptics`): `yourTurn` kad se oznaka poteza stvarno upali
+  (ne dok se štih još skuplja, ne za potez na koji je karta već poslana,
+  ne pri ulasku u sobu), `trickWon` u frameu kad kreće sweep prema mom
+  paru, `bela` s „Bela!” bljeskom, nova `cardCommit` (lagani udar) na
+  poslanu kartu i `illegal` (error obavijest) na nelegalnu. Sve iza `sound`
+  postavke kao i prije; web ih ne dobiva (samo `turnHurry`/`keyTap`).
+- **Odziv na dodir** (`pressFeedback`): dotaknuta karta na pointer-down ide
+  na `scale(0.97)`, 100 ms ease-out (`:active`, ne u hover media queryju,
+  pa radi na telefonu; u lepezi samo vršna karta). Samo karta koju je prst
+  dotaknuo, legalna ili ne — odgovor na dodir, ne preporuka (pravilo 2).
+  Nelegalna karta se jednom trese (±4 px, 120 ms, samo `transform`) uz
+  `illegal` haptiku i postojeći toast.
+- **Optimistični potez** (`optimisticPlay`): dodir legalne karte odmah je
+  označi kao poslanu (ostaje stisnuta na 0,97 i zatamni se na 60 %), ruka
+  je zaključana do odgovora. Karta ostaje u svom utoru dok je štih ne
+  prikaže (state servera je već nema, red je još ne pušta) — nikad nije
+  nigdje. Odbijanje, pad veze, potez koji je otišao dalje bez nje ili 8 s
+  bez odgovora vraćaju je. Stanje je mali store (`util/trickMotion.ts`),
+  pa ga vide obje ruke (portret i landscape) bez novih propova.
+- **Moja karta leti iz svog utora** (`flightFromSlot`): `Hand` pri dodiru
+  zapamti pravokutnik utora, `TrickArea` iz layout effecta (WAAPI, prvi
+  iscrtani kadar = prvi keyframe) pokreće let iz njega — uspravno, u
+  veličini utora, puna neprozirnost. Tuđe karte i dalje dolaze iz smjera
+  sjedala (45 %). Stari start (`requestAnimationFrame` + `setState`) je
+  maknut iz istog razloga kao kod zvanja („Bez treptanja”).
+- **Springovi** (`springs`): `util/spring.ts` (~1 KB, bez biblioteke)
+  simulira Appleov (damping, response) spring na 60 Hz i daje keyframeove
+  za WAAPI s `linear` easingom (radi i na iOS 15/16 bez CSS `linear()`).
+  `springForDuration` rješava response za zadano trajanje, pa ugođeni
+  tempo ostaje: let u štih 320 ms, sweep 500 ms, povratak zvanja u ruku
+  320 ms, znak aduta 650 ms. Sve kritično prigušeno (1,0); 0,8 je
+  rezerviran za pokret iza kojeg stoji bacanje prstom (još ne postoji).
+  Sweep kreće iz *trenutnog* položaja karte (ako je još u letu, iz
+  sredine leta).
+- **Adut** (`springs`): znak leti po luku — X i Y su dva springa (X se
+  smiri u ~60 % vremena, Y u 650 ms), pa znak prvo krene u stranu i tek na
+  kraju padne u bedž. Pokreće se iz layout effecta. Zatamnjenje ekrana više
+  ne nestaje u jednom frameu: `TrumpBackdropOut` (ista boja, blur i
+  z-index) montira se u commitu u kojem `TrumpFlash` nestaje i blijedi
+  200 ms ispod leta; kartica s tekstom ide odmah.
+- **Timer izvan Reacta** (`timerOffReact`): `GameRoomPage` koristi
+  `useTurnClock` — bez ticka, re-render samo na novi rok i jednom kad sat
+  postane urgentan (jedan `setTimeout`). Traka se prazni jednom WAAPI
+  `scaleX` animacijom po roku (od udjela koji je ostao do 0 u preostalom
+  vremenu, uvijek iz apsolutnog roka servera); `aria-valuenow` i natpis se
+  osvježavaju jednom u sekundi izravno na čvoru. Moj avatar (prsten) tika
+  u vlastitoj maloj komponenti (`MyClockAvatar`). Crveni blink je
+  nepromijenjen. Prsten sjedala (tuđih i mog) od 2026-10-14 je SVG krug
+  (`TurnRing` u `Seat.tsx`): jedna WAAPI `stroke-dashoffset` animacija po
+  roku, ista boja, debljina (3 px), smjer (od 12 h u smjeru kazaljke) i
+  crvena urgentna boja kao stari `conic-gradient`; `Table` i
+  `MyClockAvatar` više ne tikaju (`useTurnClock`). SVG, ne `@property`,
+  jer iOS Safari `@property` ima tek od 16.4. Zastavica isključena = stari
+  stepenasti conic s tickom.
+- **Keyframeovi overlaya na razini modula**: `BelaFlash`, `TrumpFlash`,
+  `DeclarationsReveal`, `BelaPrompt`, `DeclarePrompt` i `TrickHistory`
+  više nemaju ugniježđeni `"@keyframes"` u `css` propu nego Emotion
+  `keyframes()` u `components/overlayKeyframes.ts`, s istim trajanjima i
+  krivuljama. Smanjene animacije (sustav ILI „Smanji animacije”,
+  `useTableReducedMotion`) su fade od 120 ms. `BelotShowcase` netaknut.
+- **Prijava/blokiranje gledatelja**: redak „Gledatelji” u `RoomPanel`u
+  ima ⋮ (`PlayerModerationMenu`) uz svakog drugog čovjeka, kao i sjedala.
+- **Prekidivi štih** (`skipTrick`): kad ja izlazim, dodir legalne karte za
+  vrijeme dwella prethodnog štiha (800 ms beat četvrte karte + 1550 ms
+  TRICK_WON) više ne čeka: ruka nije zaključana, karta se odmah šalje
+  (pending u ruci), sweep kreće odmah ili ubrzava već pokrenuti
+  (`rushCollect`, ≤ 220 ms), red preskače ostatak dwella
+  (`useEventQueue().skip()`), pa moja karta leti. Redoslijed događaja se
+  ne mijenja; ostali igrači zadržavaju puni dwell (on je samo klijentski).
+- **Smanjene animacije = kratki cross-fade, nikad „ništa”**
+  (`REDUCED_FADE_MS` 120): karta u štih se pojavi fadeom na mjestu, sweep
+  je fade na mjestu (stranica čeka 120 ms prije čišćenja), dijeljenje,
+  talon i presortiranje u ruci su fade, sloj zvanja na filcu ulazi i
+  izlazi fadeom (stranica ga skida 120 ms kasnije), pritisak karte je
+  `opacity 0.8` umjesto skaliranja, a trešnja nelegalne karte kratki pad
+  neprozirnosti. Stranica dok je stol otvoren stavlja
+  `data-reduce-motion` na `<html>` (`useReduceMotionAttribute`) da globalni
+  CSS za Chakra dialoge/drawere može isto.

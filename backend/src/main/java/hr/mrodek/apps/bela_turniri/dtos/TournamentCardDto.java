@@ -20,6 +20,8 @@ public class TournamentCardDto {
     private Double longitude;
     private String bannerUrl;
     private OffsetDateTime startAt;
+    /** Real start instant (null until started / for older rows). Auto-mapped by name from Tournaments#startedAt. */
+    private OffsetDateTime startedAt;
     private Integer maxPairs;
     private BigDecimal entryPrice;
     private BigDecimal repassagePrice;

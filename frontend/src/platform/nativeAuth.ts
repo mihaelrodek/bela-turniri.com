@@ -1,3 +1,4 @@
+import { awaitablePlugin } from "./awaitablePlugin"
 /**
  * Lazy loader for `@capacitor-firebase/authentication`.
  *
@@ -17,5 +18,5 @@
  */
 
 export async function nativeAuth() {
-    return (await import("@capacitor-firebase/authentication")).FirebaseAuthentication
+    return awaitablePlugin((await import("@capacitor-firebase/authentication")).FirebaseAuthentication)
 }

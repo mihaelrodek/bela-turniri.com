@@ -2,13 +2,25 @@ import { useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { useColorMode } from "../color-mode-hooks"
 import { isNative, platform } from "./index"
-import { nativeApp, nativeMessaging, nativeSplashScreen, nativeStatusBar } from "./native"
+import { nativeApp, nativeHmsPush, nativeMessaging, nativeSplashScreen, nativeStatusBar } from "./native"
+import { pickPushTransport, probeMobileServices } from "./mobileServices"
 import { applyFoldState, Foldable } from "./foldable"
 import { hydrateGuestFromNative } from "../game/hooks/guestIdentity"
+import { statusBarForcedLight } from "./statusBarOverride"
 import { requestTableExit } from "../game/gameExitGuard"
 import { isFullSiteOnlyPath, isGamesHost, isGamesSite, mainSiteUrl, MAIN_ORIGIN, siteName } from "../site"
 import { t } from "../i18n"
 import { toaster } from "../toaster"
+
+/** Foreground push → the app's own toaster; shared by the FCM and HMS listeners. */
+function showPushToast(title: string | undefined, body: string | undefined) {
+    toaster.create({
+        type: "info",
+        title: title || t("common.push.fallbackTitle", { site: siteName }),
+        description: body,
+        duration: 6000,
+    })
+}
 
 /**
  * Any open Zag-based overlay's CONTENT part, topmost first (see below).
@@ -155,7 +167,10 @@ export default function NativeShell() {
 
     // Status bar icon colour follows the app's live colour mode, the same
     // value ThemeColorSync (color-mode.tsx) uses for the browser's own
-    // chrome. `overlaysWebView: false` in capacitor.config.ts asks the OS to
+    // chrome. Capacitor's names are about the BACKGROUND, not the text:
+    // `Style.Dark` = light text for a dark app, `Style.Light` = dark text
+    // (2026-10-28: this was inverted, so dark mode had a black clock).
+    // `overlaysWebView: false` in capacitor.config.ts asks the OS to
     // reserve native space for the bar instead of drawing it over the
     // WebView, but on Android 16 / targetSdk 36 that flag no longer has any
     // effect — the WebView draws edge-to-edge regardless, and content needs
@@ -163,10 +178,10 @@ export default function NativeShell() {
     // still only needs to track the icon STYLE, not an inset, on iOS and
     // older Android where the flag still applies.
     useEffect(() => {
-        if (!isNative) return
+        if (!isNative || statusBarForcedLight()) return
         nativeStatusBar()
             .then(({ StatusBar, Style }) =>
-                StatusBar.setStyle({ style: colorMode === "dark" ? Style.Light : Style.Dark }))
+                StatusBar.setStyle({ style: colorMode === "dark" ? Style.Dark : Style.Light }))
             .catch(() => {
                 /* cosmetic only — never worth surfacing a failure for */
             })
@@ -255,9 +270,10 @@ export default function NativeShell() {
     // is what "the app's root" means here.
     //
     // appStateChange -> "active" needs no handler here: game/gameConnection.ts
-    // already reconnects its socket on its own (ping-timeout -> onclose ->
-    // scheduleReconnect), which covers the OS suspending the connection while
-    // the app was backgrounded.
+    // listens to `visibilitychange` itself (WKWebView/WebView fire it on
+    // foregrounding) and probes the socket at once (`wake`, 2026-10-29) —
+    // a dead one is dropped and reconnected within ~2.5 s instead of
+    // waiting for the 20 s keepalive.
     useEffect(() => {
         if (!isNative) return
         let handle: { remove: () => void } | undefined
@@ -352,16 +368,38 @@ export default function NativeShell() {
         nativeMessaging().then(async ({ FirebaseMessaging }) => {
             const h = await FirebaseMessaging.addListener("notificationReceived", (event) => {
                 const { title, body } = event.notification
-                toaster.create({
-                    type: "info",
-                    title: title || t("common.push.fallbackTitle", { site: siteName }),
-                    description: body,
-                    duration: 6000,
-                })
+                showPushToast(title, body)
             })
             if (cancelled) h.remove()
             else handle = h
         })
+        return () => {
+            cancelled = true
+            handle?.remove()
+        }
+    }, [])
+
+    // Which push stack this Android device has (docs/HUAWEI.md D2). Probed
+    // once, before the HMS listener below and PushBootstrap need the answer;
+    // the HMS foreground toast only exists on devices with HMS and no GMS.
+    useEffect(() => {
+        if (!isNative) return
+        if (platform !== "android") return
+        let handle: { remove: () => void } | undefined
+        let cancelled = false
+        probeMobileServices()
+            .then(async (services) => {
+                if (pickPushTransport(services) !== "hms" || cancelled) return
+                const hmsPush = await nativeHmsPush()
+                const h = await hmsPush.addListener("notificationReceived", (event) => {
+                    showPushToast(event.title, event.body)
+                })
+                if (cancelled) h.remove()
+                else handle = h
+            })
+            .catch(() => {
+                /* best-effort — no HMS toast, the system notification still works */
+            })
         return () => {
             cancelled = true
             handle?.remove()

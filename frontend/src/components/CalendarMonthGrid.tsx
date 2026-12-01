@@ -52,14 +52,14 @@ function DayChip({ item, past }: { item: CalendarTournament; past: boolean }) {
             color={past ? "fg.muted" : "brand.fg"}
             borderLeftWidth="2px"
             borderLeftColor={past ? "border.strong" : "brand.solid"}
-            rounded="sm"
+            rounded="l1" /* was sm */
             px="1.5"
             py="1"
             textAlign="left"
             minW="0"
         >
             <Text
-                fontSize="2xs"
+                fontSize="11px" /* was 2xs */
                 fontWeight="bold"
                 fontFamily="mono"
                 fontVariantNumeric="tabular-nums"
@@ -67,11 +67,11 @@ function DayChip({ item, past }: { item: CalendarTournament; past: boolean }) {
             >
                 {formatTime(item.startAt, "")}
             </Text>
-            <Text fontSize="2xs" fontWeight="semibold" lineHeight="1.3" truncate>
+            <Text fontSize="11px" /* was 2xs */ fontWeight="semibold" lineHeight="1.3" truncate>
                 {item.name}
             </Text>
             {item.location && (
-                <Text fontSize="2xs" color="fg.muted" lineHeight="1.3" truncate>
+                <Text fontSize="11px" /* was 2xs */ color="fg.muted" lineHeight="1.3" truncate>
                     {item.location}
                 </Text>
             )}
@@ -124,7 +124,7 @@ export default function CalendarMonthGrid({
                 {WEEKDAY_KEYS.map((key, col) => (
                     <Text
                         key={key}
-                        fontSize="2xs"
+                        fontSize="11px" /* was 2xs */
                         fontWeight="bold"
                         letterSpacing="wider"
                         textAlign="center"
@@ -168,7 +168,7 @@ export default function CalendarMonthGrid({
                             // Phone held sideways (2026-10-12, owner): six
                             // desktop-height weeks were taller than the screen.
                             css={{ [SHORT_LANDSCAPE]: { minH: hasItems ? "56px" : "40px", p: "1" } }}
-                            rounded="md"
+                            rounded="l2" /* was md */
                             cursor="pointer"
                             borderWidth={isToday ? "2px" : "1px"}
                             borderColor={
@@ -219,7 +219,7 @@ export default function CalendarMonthGrid({
                                             <DayChip key={item.uuid} item={item} past={isPast} />
                                         ))}
                                         {items.length > MAX_CHIPS && (
-                                            <Text fontSize="2xs" color="fg.muted" fontWeight="medium">
+                                            <Text fontSize="11px" /* was 2xs */ color="fg.muted" fontWeight="medium">
                                                 {t("pages.calendar.moreCount", { n: items.length - MAX_CHIPS })}
                                             </Text>
                                         )}

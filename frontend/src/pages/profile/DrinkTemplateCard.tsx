@@ -53,11 +53,11 @@ export function DrinkTemplateCard() {
     }
 
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
             <Card.Body p={{ base: "4", md: "5" }}>
                 <VStack align="stretch" gap="3">
                     <Box>
-                        <Heading size="sm">{t("profile.templates.title")}</Heading>
+                        <Heading textStyle="heading" /* was size="sm" */>{t("profile.templates.title")}</Heading>
                         <Text fontSize="xs" color="fg.muted">
                             {t("profile.templates.description")}
                         </Text>

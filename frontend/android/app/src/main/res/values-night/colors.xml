@@ -12,5 +12,5 @@
     <!-- Dark twin of `app_window_bg` — the `bg.canvas` dark token
          (src/system.ts, and the same #161719 index.html paints on
          `html.dark`). See values/colors.xml and values/styles.xml. -->
-    <color name="app_window_bg">#161719</color>
+    <color name="app_window_bg">#1C1D20</color>
 </resources>

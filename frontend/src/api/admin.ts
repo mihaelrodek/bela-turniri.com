@@ -89,6 +89,8 @@ export type AdminGamePlayerDto = {
     name: string
     /** Guest rows are grouped BY NAME, so same-named guests merge into one. */
     kind: "PLAYER" | "GUEST"
+    /** Profile slug for an account with a profile (2026-10-13), else null. */
+    slug: string | null
     /** EVERY recorded game, including games played against bots or demo people. */
     games: number
     wins: number
@@ -113,7 +115,10 @@ export type AdminGamePlayerDto = {
  * instead of only appearing in the seat counters.
  */
 export type AdminGamePlayersDto = {
+    /** Distinct accounts in any recorded game, independent of the cap. */
     totalPlayers: number
+    /** Distinct guest names (2026-10-13); totalPlayers + totalGuests > shown = capped. */
+    totalGuests: number
     shown: number
     limit: number
     guestSeats: number
@@ -127,7 +132,11 @@ export type AdminGamePlayersDto = {
     players: AdminGamePlayerDto[]
 }
 
-export async function adminGetGamePlayers(limit = 200): Promise<AdminGamePlayersDto> {
+/** Backend ceiling (GameStatsService.MAX_ADMIN_PLAYERS) — the "Online
+ *  igrači" tab asks for everyone and filters/sorts client-side. */
+export const ADMIN_GAME_PLAYERS_MAX = 5000
+
+export async function adminGetGamePlayers(limit = ADMIN_GAME_PLAYERS_MAX): Promise<AdminGamePlayersDto> {
     const { data } = await http.get<AdminGamePlayersDto>("/admin/game-analytics/players", {
         params: { limit },
     })

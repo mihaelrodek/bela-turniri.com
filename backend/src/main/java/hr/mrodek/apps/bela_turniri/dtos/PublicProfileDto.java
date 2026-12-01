@@ -4,9 +4,9 @@ import java.util.List;
 
 /**
  * Everything a public profile page needs in one shot. Phone is nullable —
- * the user may not have set it, but when present it's deliberately exposed
- * (per product decision: profiles are publicly visible). Anonymous reads
- * receive null phone fields per {@code PublicProfileController#redactForAnonymous}.
+ * it is shown only when the owner opted in ({@code UserProfile.phonePublic},
+ * owner decision 2026-10-30; private by default), and even then anonymous
+ * reads receive null phone fields (see {@code PublicProfileService#getBySlug}).
  */
 public record PublicProfileDto(
         String slug,
@@ -15,7 +15,8 @@ public record PublicProfileDto(
         String phone,
 
         /**
-         * True when the user actually has a phone on file. Anonymous callers
+         * True when the user has a phone on file AND opted in to showing it
+         * publicly ({@code phonePublic}); false otherwise. Anonymous callers
          * see {@code phone = null} (redaction), so the SPA needs a separate
          * signal to know whether to show the "log in to see phone" prompt vs
          * just rendering nothing because the user never set one.

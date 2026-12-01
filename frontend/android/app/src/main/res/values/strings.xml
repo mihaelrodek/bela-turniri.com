@@ -15,7 +15,7 @@
          LiveGameNotification). "live_notif_title" and "live_notif_text_other_turn"
          take %1$d/%2$d int placeholders — see LiveGameNotification.kt. -->
     <string name="live_channel_name">Partija uživo</string>
-    <string name="live_notif_title">Mi %1$d : %2$d Vi</string>
+    <string name="live_notif_title">Mi %1$d : %2$d Oni</string>
     <string name="live_notif_text_your_turn">Tvoj red</string>
     <string name="live_notif_text_other_turn">Na potezu je igrač %1$d</string>
     <string name="live_notif_win">Pobjeda!</string>

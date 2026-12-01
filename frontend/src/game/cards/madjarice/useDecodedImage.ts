@@ -22,6 +22,15 @@ export type DecodedImage = {
     imgRef: React.RefObject<HTMLImageElement | null>
     /** Pass as `onLoad`. */
     settle: () => void
+    /** The `<img>`'s `decoding`: `sync` when these bytes were already
+     *  decoded when this card mounted (2026-10-13). A freshly inserted
+     *  `<img decoding="async">` may be presented one frame EMPTY even when
+     *  its bytes are in memory — WebKit on iOS does — and a card that has
+     *  just mounted already decoded has its SVG stand-in hidden, so that
+     *  frame showed nothing at all: the flying clone of a declared card,
+     *  the cards thrown onto the felt, a card landing in the trick. A
+     *  first-time image stays `async`: it has the stand-in under it. */
+    decoding: "sync" | "async"
 }
 
 export function useDecodedImage(src: string | undefined): DecodedImage {
@@ -31,6 +40,7 @@ export function useDecodedImage(src: string | undefined): DecodedImage {
        time reads as the card flickering, and an image served from memory has
        nothing to wait for. `preload.ts` owns the set; see its header. */
     const [ready, setReady] = useState(() => !!src && isFaceDecoded(src))
+    const [decodedAtMount] = useState(() => !!src && isFaceDecoded(src))
     const imgRef = useRef<HTMLImageElement | null>(null)
 
     const settle = (): void => {
@@ -57,5 +67,5 @@ export function useDecodedImage(src: string | undefined): DecodedImage {
         }
     }, [src])
 
-    return { ready: ready && !!src, imgRef, settle }
+    return { ready: ready && !!src, imgRef, settle, decoding: decodedAtMount ? "sync" : "async" }
 }

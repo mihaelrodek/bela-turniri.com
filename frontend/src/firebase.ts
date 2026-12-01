@@ -1,4 +1,5 @@
 import type { FirebaseOptions } from "firebase/app"
+import { isNative } from "./platform"
 
 /**
  * Firebase Web SDK config. These values are public by design — Firebase's
@@ -71,7 +72,7 @@ let modulePromise: Promise<FirebaseAuthModule> | null = null
 export function loadFirebaseAuth(): Promise<FirebaseAuthModule> {
     if (modulePromise) return modulePromise
     const pending = import("./firebaseAuthModule")
-        .then((m) => m.createFirebaseAuth(firebaseConfig))
+        .then((m) => m.createFirebaseAuth(firebaseConfig, { native: isNative }))
     modulePromise = pending
     pending.catch(() => {
         if (modulePromise === pending) modulePromise = null

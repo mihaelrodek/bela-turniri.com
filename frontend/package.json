@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "store:shots": "node scripts/store-shots/run.mjs",
+    "store:feature": "node scripts/store-shots/feature.mjs",
     "dev": "vite",
     "dev:games": "VITE_SITE=games vite",
     "build": "tsc -b && vite build",
@@ -17,9 +19,13 @@
     "cap:games:open:android": "CAP_APP=games cap open android",
     "native:games:create": "bash scripts/create-games-native.sh",
     "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@ark-ui/react": "5.39.0",
+    "@capacitor-community/in-app-review": "8.0.0",
     "@capacitor-community/keep-awake": "8.0.1",
     "@capacitor-firebase/authentication": "8.5.2",
     "@capacitor-firebase/messaging": "8.5.2",
@@ -72,6 +78,8 @@
   "devDependencies": {
     "@capacitor/cli": "8.5.2",
     "@eslint/js": "^10.0.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^24.6.0",
     "@types/react": "^19.1.16",
     "@types/react-dom": "^19.1.9",
@@ -80,14 +88,17 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
     "globals": "^17.12.0",
+    "jsdom": "^30.1.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.71.0",
-    "vite": "^8.3.1"
+    "vite": "^8.3.1",
+    "vitest": "^5.0.5"
   },
   "allowScripts": {
     "esbuild@0.25.11": true,
     "fsevents@2.3.3": true,
     "@firebase/util@1.15.3": true,
-    "protobufjs@7.6.6": true
+    "protobufjs@7.6.6": true,
+    "core-js@3.50.0": true
   }
 }

@@ -19,10 +19,10 @@ export default function TournamentDetailsSkeleton() {
     const { t } = useTranslation()
     return (
         <VStack align="stretch" gap="4" aria-busy="true" aria-label={t("tournament.loadingAria")}>
-            <Skeleton height="24px" width="60%" maxW="320px" rounded="md" />
+            <Skeleton height="24px" width="60%" maxW="320px" rounded="l2" /* was md */ />
             <HStack gap="2" aria-hidden="true">
                 {[0, 1, 2, 3].map((i) => (
-                    <Skeleton key={i} height="32px" width="88px" rounded="md" />
+                    <Skeleton key={i} height="32px" width="88px" rounded="l2" /* was md */ />
                 ))}
             </HStack>
             <Box
@@ -36,12 +36,12 @@ export default function TournamentDetailsSkeleton() {
                         key={i}
                         borderWidth="1px"
                         borderColor="border.emphasized"
-                        rounded="lg"
+                        rounded="l2" /* was lg */
                         px="3"
                         py="2.5"
                     >
-                        <Skeleton height="10px" width="45%" mb="2" rounded="sm" />
-                        <Skeleton height="18px" width="75%" rounded="sm" />
+                        <Skeleton height="10px" width="45%" mb="2" rounded="l1" /* was sm */ />
+                        <Skeleton height="18px" width="75%" rounded="l1" /* was sm */ />
                     </Box>
                 ))}
             </Box>
@@ -51,7 +51,7 @@ export default function TournamentDetailsSkeleton() {
                         key={i}
                         borderWidth="1px"
                         borderColor="border.emphasized"
-                        rounded="lg"
+                        rounded="l2" /* was lg */
                         p="3"
                     >
                         <SkeletonText noOfLines={2} gap="2" />

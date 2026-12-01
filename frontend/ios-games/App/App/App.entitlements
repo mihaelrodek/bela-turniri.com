@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Sign in with Apple. Mandatory under App Store Review guideline 4.8
+	     because the app also offers Google sign-in. "Default" is the plain
+	     first-party flow (no Apple-ID-sharing relay group); the App ID
+	     games.bela.app must have the capability enabled in the Apple
+	     Developer portal or signing fails. -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
+	<!-- APNs environment. Required for ANY remote push to register: without
+	     it `registerForRemoteNotifications` never yields a device token, so
+	     both FCM push (@capacitor-firebase/messaging) and the ActivityKit
+	     push tokens BelaLiveActivityPlugin reports stay dead.
+	     "development" is correct for local/TestFlight-from-Xcode builds;
+	     Xcode automatically rewrites it to "production" when the app is
+	     signed for App Store / TestFlight distribution, so this value never
+	     needs to be changed by hand. The App ID must ALSO have the Push
+	     Notifications capability enabled in the Apple Developer portal, or
+	     signing fails. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:bela.games</string>
+		<string>applinks:belot.games</string>
+		<string>webcredentials:bela.games</string>
+		<string>webcredentials:belot.games</string>
+	</array>
+</dict>
+</plist>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      push_devices.app_id — the package name of the shell that registered the
+      token ('games.bela.app' or 'com.belaturniri.app').
+
+      Why: Huawei Push Kit (docs/HUAWEI.md §5) needs a tap intent that names the
+      receiving package, and both apps share this one backend. FCM does not
+      need it, so the column is nullable and rows registered by older shells
+      simply stay NULL (the Huawei sender then falls back to "just open the app").
+
+      varchar(64) matches the @Size on RegisterPushDeviceRequest.appId.
+      columnExists / MARK_RAN so a hand-patched database is a no-op.
+    -->
+
+    <changeSet id="2026-10-29-push-devices-app-id" author="mrodek">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="push_devices" columnName="app_id"/>
+            </not>
+        </preConditions>
+
+        <addColumn tableName="push_devices">
+            <column name="app_id" type="varchar(64)"/>
+        </addColumn>
+
+        <rollback>
+            <dropColumn tableName="push_devices" columnName="app_id"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

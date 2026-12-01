@@ -109,6 +109,11 @@ export interface EventQueue {
      *  queued in an effect — so anything that must not get ahead of the queue
      *  (the trump mark) asks this instead. */
     settled: boolean
+    /** End the CURRENT event's dwell now and move on to the next one; the
+     *  order of events never changes (2026-10-14, motion review F5 —
+     *  `MOTION.skipTrick`: the leader's tap sweeps the previous trick away
+     *  instead of waiting out 800 + 1550 ms). A no-op while idle. */
+    skip: () => void
 }
 
 /**
@@ -176,6 +181,13 @@ export function useEventQueue(incoming: QueuedGameEvent[], reducedMotion = false
         }, dwell)
     }, [])
 
+    const skip = useCallback(() => {
+        if (timerRef.current === null) return
+        clearTimeout(timerRef.current)
+        timerRef.current = null
+        pump()
+    }, [pump])
+
     useEffect(() => {
         if (incoming.length === 0) {
             startedRef.current = true
@@ -219,5 +231,5 @@ export function useEventQueue(incoming: QueuedGameEvent[], reducedMotion = false
 
     const last = incoming.length > 0 ? incoming[incoming.length - 1].id : null
     const caughtUp = last === null || (startedRef.current && last <= cursorRef.current)
-    return { active, pending, companion, settled: active === null && pending === 0 && caughtUp }
+    return { active, pending, companion, settled: active === null && pending === 0 && caughtUp, skip }
 }

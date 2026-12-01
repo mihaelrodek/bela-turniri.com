@@ -5,7 +5,215 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="7483514e-fcbd-482d-8847-e29bb494cbf9" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.env.example" beforeDir="false" afterPath="$PROJECT_DIR$/.env.example" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/CLAUDE.md" beforeDir="false" afterPath="$PROJECT_DIR$/CLAUDE.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Caddyfile" beforeDir="false" afterPath="$PROJECT_DIR$/Caddyfile" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/DEPLOY.md" beforeDir="false" afterPath="$PROJECT_DIR$/DEPLOY.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/controller/PublicProfileController.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/controller/PublicProfileController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/controller/PushController.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/controller/PushController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/controller/UserMeController.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/controller/UserMeController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/dtos/MatchDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/dtos/MatchDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/dtos/PublicProfileDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/dtos/PublicProfileDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/dtos/RegisterPushDeviceRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/dtos/RegisterPushDeviceRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/dtos/TournamentCardDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/dtos/TournamentCardDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/dtos/UserProfileDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/dtos/UserProfileDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/model/PushDevice.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/model/PushDevice.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/model/Tournaments.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/model/Tournaments.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/model/UserProfile.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/model/UserProfile.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/repository/GameResultPlayerRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/repository/GameResultPlayerRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/repository/MatchDrinkRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/repository/MatchDrinkRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/repository/TournamentDrinkPriceRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/repository/TournamentDrinkPriceRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/AdminService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/AdminService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/FcmSender.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/FcmSender.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/GameStatsService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/GameStatsService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/GeocodeService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/GeocodeService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/LiveActivitySender.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/LiveActivitySender.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/MatchBillService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/MatchBillService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/PublicProfileService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/PublicProfileService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/PushDeviceService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/PushDeviceService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/PushService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/PushService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/RoundNotifier.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/RoundNotifier.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/RoundService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/RoundService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/TournamentLifecycleService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/TournamentLifecycleService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/WaiterBillService.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/java/hr/mrodek/apps/bela_turniri/services/WaiterBillService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/resources/application.properties" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/resources/application.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/resources/db/changelog/changelog-master.xml" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/resources/db/changelog/changelog-master.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/resources/i18n/messages_en.properties" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/resources/i18n/messages_en.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/resources/i18n/messages_hr.properties" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/resources/i18n/messages_hr.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/resources/i18n/messages_sl.properties" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/resources/i18n/messages_sl.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/main/resources/i18n/messages_sr.properties" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/main/resources/i18n/messages_sr.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/backend/src/test/java/hr/mrodek/apps/bela_turniri/controller/PushDeviceControllerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/backend/src/test/java/hr/mrodek/apps/bela_turniri/controller/PushDeviceControllerTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docker-compose.prod.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/docker-compose.prod.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/BELA-GAMES-NATIVE.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/BELA-GAMES-NATIVE.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/DESIGN-PRINCIPLES.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/DESIGN-PRINCIPLES.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/STORE-SUBMISSION.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/STORE-SUBMISSION.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/store/age-rating.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/store/age-rating.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/store/aso/app-store.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/store/aso/app-store.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/store/aso/google-play.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/store/aso/google-play.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/store/open-questions.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/store/open-questions.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/android/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/android/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/android/app/build.gradle" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/android/app/build.gradle" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/android/app/capacitor.build.gradle" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/android/app/capacitor.build.gradle" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/android/app/proguard-rules.pro" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/android/app/proguard-rules.pro" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/android/app/src/main/AndroidManifest.xml" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/android/app/src/main/AndroidManifest.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/android/app/src/main/java/com/belaturniri/app/BelaMessagingService.kt" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/android/app/src/main/java/com/belaturniri/app/BelaMessagingService.kt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/android/app/src/main/java/com/belaturniri/app/MainActivity.java" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/android/app/src/main/java/com/belaturniri/app/MainActivity.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/android/app/src/main/res/values-night/colors.xml" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/android/app/src/main/res/values-night/colors.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/android/app/src/main/res/values/colors.xml" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/android/app/src/main/res/values/colors.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/android/build.gradle" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/android/build.gradle" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/android/capacitor.settings.gradle" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/android/capacitor.settings.gradle" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/eslint.config.js" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/eslint.config.js" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/ios/App/CapApp-SPM/Package.swift" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/ios/App/CapApp-SPM/Package.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/scripts/create-games-native.sh" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/scripts/create-games-native.sh" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/App.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/App.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/api/push.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/api/push.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/api/userMe.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/api/userMe.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/auth/authErrors.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/auth/authErrors.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/blok/BLOK.md" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/blok/BLOK.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/blok/components/BlokLinkDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/blok/components/BlokLinkDialog.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/blok/components/BlokSummary.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/blok/components/BlokSummary.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/blok/components/RoundEntrySheet.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/blok/components/RoundEntrySheet.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/blok/components/useLiveTournament.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/blok/components/useLiveTournament.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/blok/pages/BlokPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/blok/pages/BlokPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/CjenikTab.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/CjenikTab.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/LanguagePicker.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/LanguagePicker.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/MatchBillButton.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/MatchBillButton.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/PushBootstrap.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/PushBootstrap.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/RacuniSection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/RacuniSection.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/ThemeChoice.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/ThemeChoice.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/auth/SocialAuthButtons.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/auth/SocialAuthButtons.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/sheet/AdaptiveSheet.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/sheet/AdaptiveSheet.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/designFlagsSite.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/designFlagsSite.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/firebase.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/firebase.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/firebaseAuthModule.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/firebaseAuthModule.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/cards/madjarice/VectorFace.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/cards/madjarice/VectorFace.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/cards/madjarice/figures.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/cards/madjarice/figures.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/CreateGameDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/CreateGameDialog.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/DealSummary.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/DealSummary.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/DeclarationsOnTable.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/DeclarationsOnTable.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/DeclarationsReveal.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/DeclarationsReveal.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/DeclarePrompt.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/DeclarePrompt.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/GameIdentityGate.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/GameIdentityGate.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/GameOverDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/GameOverDialog.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/GameSettingsSheet.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/GameSettingsSheet.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/InviteDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/InviteDialog.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/JoinByCodeDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/JoinByCodeDialog.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/LayoutToggleButton.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/LayoutToggleButton.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/MissedTurnDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/MissedTurnDialog.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/PlayingCard.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/PlayingCard.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/RoomPanel.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/RoomPanel.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/ScoreBoard.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/ScoreBoard.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/Seat.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/Seat.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/Table.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/Table.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/TrickArea.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/TrickArea.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/TrickHistory.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/TrickHistory.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/TrumpBadge.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/TrumpBadge.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/landscapeGeometry.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/landscapeGeometry.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/components/tableStyles.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/components/tableStyles.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/gameConnection.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/gameConnection.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/hooks/useGameEnabled.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/hooks/useGameEnabled.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/hooks/useLandscapeTable.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/hooks/useLandscapeTable.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/hooks/useTableScale.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/hooks/useTableScale.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/landscapeQuery.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/landscapeQuery.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/Examples.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/GameLearnPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/learn/GameLearnPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/LearnPromptDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/learn/LearnPromptDialog.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/LegalViews.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/learn/LegalViews.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/MiniTable.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/learn/MiniTable.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/PracticeGame.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/learn/PracticeGame.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/StrengthTasks.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/learn/StrengthTasks.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/Tasks.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/TrickViews.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/learn/TrickViews.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/learnStorage.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/learn/learnStorage.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/lessons/BiddingLesson.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/lessons/DeclarationsLesson.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/lessons/FollowLesson.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/lessons/PlainStrengthLesson.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/lessons/ScoringLesson.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/lessons/StrengthLesson.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/lessons/SuitsLesson.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/lessons/TrickLesson.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/lessons/TrumpStrengthLesson.tsx" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/learn/lessons/types.ts" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/pages/GameLobbyPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/pages/GameLobbyPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/pages/GameRoomLandscape.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/pages/GameRoomLandscape.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/pages/GameRoomPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/pages/GameRoomPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/util/appReview.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/util/appReview.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/game/util/spring.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/game/util/spring.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/hooks/useTournamentData.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/hooks/useTournamentData.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/en/common.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/en/common.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/en/forms.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/en/forms.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/en/game.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/en/game.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/en/legal.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/en/legal.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/en/profile.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/en/profile.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/en/tournament.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/en/tournament.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/hr/common.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/hr/common.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/hr/forms.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/hr/forms.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/hr/game.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/hr/game.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/hr/legal.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/hr/legal.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/hr/profile.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/hr/profile.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/hr/tournament.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/hr/tournament.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sl/common.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sl/common.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sl/forms.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sl/forms.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sl/game.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sl/game.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sl/legal.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sl/legal.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sl/profile.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sl/profile.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sl/tournament.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sl/tournament.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sr/common.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sr/common.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sr/forms.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sr/forms.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sr/game.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sr/game.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sr/legal.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sr/legal.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sr/profile.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sr/profile.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/i18n/sr/tournament.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/i18n/sr/tournament.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/main.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/main.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/CalendarPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/CalendarPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/ContactPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/ContactPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/CreateTournamentPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/CreateTournamentPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/FindPairPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/FindPairPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/LoginPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/LoginPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/NotFoundPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/NotFoundPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/PublicProfilePage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/PublicProfilePage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/RegisterPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/RegisterPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/RulesPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/RulesPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/SharedBlokPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/SharedBlokPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/TournamentsPage.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/TournamentsPage.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/profile/EditProfileDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/profile/EditProfileDialog.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/profile/GameStatsCard.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/profile/GameStatsCard.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/profile/MyDataCard.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/profile/MyDataCard.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/profile/sections.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/profile/sections.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/tournament/bracket/MatchRow.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/tournament/bracket/MatchRow.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/tournament/dialogs/PairInfoDialog.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/tournament/dialogs/PairInfoDialog.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/tournament/dialogs/TournamentPageDialogs.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/tournament/dialogs/TournamentPageDialogs.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/tournament/sections/BracketSection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/tournament/sections/BracketSection.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/tournament/sections/DetailsSection.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/tournament/sections/DetailsSection.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/pages/tournament/sections/PairsSectionContainer.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/pages/tournament/sections/PairsSectionContainer.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/platform/NativeShell.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/platform/NativeShell.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/platform/foldable.css" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/platform/foldable.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/platform/native.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/platform/native.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/platform/nativeAuth.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/platform/nativeAuth.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/platform/nativeIo.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/platform/nativeIo.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/platform/nativeKeychain.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/platform/nativeKeychain.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/queryClient.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/queryClient.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/site.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/site.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/types/round.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/types/round.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/types/tournaments.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/types/tournaments.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/whatsNew/WhatsNewFab.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/whatsNew/WhatsNewFab.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/vite.config.ts" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/vite.config.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/game/DEMO-LOBBY.md" beforeDir="false" afterPath="$PROJECT_DIR$/game/DEMO-LOBBY.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/game/DESIGN.md" beforeDir="false" afterPath="$PROJECT_DIR$/game/DESIGN.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/game/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/game/README.md" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/game/packages/bots/src/tutor.ts" beforeDir="false" afterPath="$PROJECT_DIR$/game/packages/bots/src/tutor.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/game/packages/engine/src/game.ts" beforeDir="false" afterPath="$PROJECT_DIR$/game/packages/engine/src/game.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/game/packages/engine/src/types.ts" beforeDir="false" afterPath="$PROJECT_DIR$/game/packages/engine/src/types.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/game/packages/engine/test/quickGame.test.ts" beforeDir="false" afterPath="$PROJECT_DIR$/game/packages/engine/test/quickGame.test.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/game/packages/server/src/gameRoom.ts" beforeDir="false" afterPath="$PROJECT_DIR$/game/packages/server/src/gameRoom.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ops/well-known-games/apple-app-site-association" beforeDir="false" afterPath="$PROJECT_DIR$/ops/well-known-games/apple-app-site-association" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ops/well-known-games/assetlinks.json" beforeDir="false" afterPath="$PROJECT_DIR$/ops/well-known-games/assetlinks.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ops/well-known/assetlinks.json" beforeDir="false" afterPath="$PROJECT_DIR$/ops/well-known/assetlinks.json" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -13,7 +221,8 @@
     <option name="LAST_RESOLUTION" value="IGNORE" />
   </component>
   <component name="EmbeddingIndexingInfo">
-    <option name="cachedIndexableFilesCount" value="3068" />
+    <option name="cachedIndexableFilesCount" value="5981" />
+    <option name="fileBasedEmbeddingIndicesEnabled" value="true" />
   </component>
   <component name="FileTemplateManagerImpl">
     <option name="RECENT_TEMPLATES">
@@ -37,23 +246,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.7081518480078173" />
-      <entry key="MS500" value="4.552248757135548" />
-      <entry key="S2" value="12.281425244657134" />
-      <entry key="S5" value="22.59464670388381" />
-      <entry key="S10" value="32.916721510899166" />
-      <entry key="S30" value="49.51835518935695" />
-      <entry key="S60" value="56.69720965939572" />
-      <entry key="M2" value="61.04048623309953" />
-      <entry key="M5" value="63.93594937273726" />
-      <entry key="M10" value="64.95416147577356" />
-      <entry key="M15" value="65.30270542460052" />
-      <entry key="M30" value="65.72763450068406" />
-      <entry key="H1" value="66.22229910241543" />
-      <entry key="H2" value="66.80461031851621" />
-      <entry key="H4" value="67.29216617863628" />
-      <entry key="D1" value="73.90861382172515" />
-      <entry key="W1" value="776.8954791108032" />
+      <entry key="MS100" value="1.0005726733150546" />
+      <entry key="MS500" value="1.2246887816527574" />
+      <entry key="S2" value="1.6884863706452893" />
+      <entry key="S5" value="1.8613073215069422" />
+      <entry key="S10" value="1.9280664423988956" />
+      <entry key="S30" value="1.9754230703595783" />
+      <entry key="S60" value="1.9876350896761306" />
+      <entry key="M2" value="1.9937983143858369" />
+      <entry key="M5" value="1.9975146951185514" />
+      <entry key="M10" value="1.998756574505796" />
+      <entry key="M15" value="1.9991708777858626" />
+      <entry key="M30" value="1.9995853529268337" />
+      <entry key="H1" value="1.9997926549674356" />
+      <entry key="H2" value="1.9998963221093198" />
+      <entry key="H4" value="1.9999526017334075" />
+      <entry key="D1" value="9.652291991296474" />
+      <entry key="W1" value="557.6949788854074" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -65,33 +274,33 @@
       <entry key="S60" value="0.0" />
       <entry key="M2" value="0.0" />
       <entry key="M5" value="0.0" />
-      <entry key="M10" value="1.5700694101160468E-171" />
-      <entry key="M15" value="1.5969275641800864E-114" />
-      <entry key="M30" value="1.722820072278388E-57" />
-      <entry key="H1" value="5.812768863931457E-29" />
-      <entry key="H2" value="1.0755361821626191E-14" />
-      <entry key="H4" value="1.4657366678512943E-7" />
-      <entry key="D1" value="0.1337526419498171" />
-      <entry key="W1" value="3.0310862922404564" />
+      <entry key="M10" value="7.433501785077951E-179" />
+      <entry key="M15" value="2.549603560618186E-119" />
+      <entry key="M30" value="8.745444104257133E-60" />
+      <entry key="H1" value="5.122096769528664E-30" />
+      <entry key="H2" value="3.919977461856826E-15" />
+      <entry key="H4" value="1.0844316774623699E-7" />
+      <entry key="D1" value="0.18011010207315506" />
+      <entry key="W1" value="4.00735162317673" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="1.600548047495605" />
-      <entry key="MS500" value="4.509187625293449" />
-      <entry key="S2" value="12.25820892395605" />
-      <entry key="S5" value="22.578325984159875" />
-      <entry key="S10" value="32.904842078946906" />
-      <entry key="S30" value="49.512260320813176" />
-      <entry key="S60" value="56.693682724856465" />
-      <entry key="M2" value="61.038575897200474" />
-      <entry key="M5" value="63.93514581473116" />
-      <entry key="M10" value="64.95375274272789" />
-      <entry key="M15" value="65.30243135393388" />
-      <entry key="M30" value="65.72749658217248" />
-      <entry key="H1" value="66.22222975861241" />
-      <entry key="H2" value="66.80457545363814" />
-      <entry key="H4" value="67.2921488161503" />
-      <entry key="D1" value="74.04236289644474" />
-      <entry key="W1" value="779.9265576919439" />
+      <entry key="MS100" value="0.6598312110379345" />
+      <entry key="MS500" value="1.070704823278802" />
+      <entry key="S2" value="1.6022890053716636" />
+      <entry key="S5" value="1.819198825488618" />
+      <entry key="S10" value="1.9055101813589421" />
+      <entry key="S30" value="1.967546223658566" />
+      <entry key="S60" value="1.9836503042524274" />
+      <entry key="M2" value="1.99179420796114" />
+      <entry key="M5" value="1.9967102253535016" />
+      <entry key="M10" value="1.9983538670930643" />
+      <entry key="M15" value="1.9989023010718656" />
+      <entry key="M30" value="1.999451011992362" />
+      <entry key="H1" value="1.9997254713511947" />
+      <entry key="H2" value="1.9998627270133724" />
+      <entry key="H4" value="1.9999359118021711" />
+      <entry key="D1" value="9.83239808098275" />
+      <entry key="W1" value="561.7023233207864" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -126,7 +335,7 @@
     &quot;codeWithMe.voiceChat.enabledByDefault&quot;: &quot;false&quot;,
     &quot;com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1&quot;: &quot;true&quot;,
     &quot;dart.analysis.tool.window.visible&quot;: &quot;false&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;design/apple-review&quot;,
     &quot;go.import.settings.migrated&quot;: &quot;true&quot;,
     &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
     &quot;ignore_missing_gitignore&quot;: &quot;true&quot;,

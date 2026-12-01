@@ -41,9 +41,12 @@ import { intlTag } from "../utils/format"
 import { useDocumentHead } from "../hooks/useDocumentHead"
 import { useSearchHotkey } from "../hooks/useSearchHotkey"
 import { SHORT_LANDSCAPE } from "../utils/shortLandscape"
+import { TABLET } from "../utils/tablet"
 import { showError } from "../toaster"
 import { useTranslation, usePlural } from "../i18n"
 import EmptyState from "../components/EmptyState"
+import { useHomeWallpaper } from "../components/wallpaper"
+import { SITE_DESIGN } from "../designFlagsSite"
 import ListingCard, { ListingCardSkeleton } from "../components/ListingCard"
 import ListingRow, { ListingRowSkeleton } from "../components/ListingRow"
 import {
@@ -251,10 +254,7 @@ const SORT_LABEL_KEY: Record<SortMode, string> = {
 function FilterLabel({ children }: { children: React.ReactNode }) {
     return (
         <Text
-            fontSize="2xs"
-            fontWeight="bold"
-            letterSpacing="0.1em"
-            textTransform="uppercase"
+            textStyle="caption" // was fontSize="11px" /* was 2xs */ fontWeight="bold" letterSpacing="0.1em" uppercase — 2026-10-14, art-director pass (11 px floor)
             color="fg.muted"
             mb="1.5"
         >
@@ -294,7 +294,7 @@ function ViewToggleButton({
             gap="1.5"
             px={{ base: "2.5", md: "3" }}
             py="1.5"
-            rounded="md"
+            rounded="l2" /* was md */
             fontSize="xs"
             fontWeight="bold"
             cursor="pointer"
@@ -304,7 +304,10 @@ function ViewToggleButton({
             _hover={active ? undefined : { color: "fg.ink" }}
         >
             {icon}
-            <Box as="span" display={{ base: "none", md: "inline" }} css={{ [SHORT_LANDSCAPE]: { display: "none" } }}>{label}</Box>
+            {/* lg+ only (2026-10-12, owner): at 768–1023 px the labelled
+                switcher plus a 230 px Sortiraj pushed the toolbar row past
+                the viewport on a tablet in portrait. */}
+            <Box as="span" display={{ base: "none", lg: "inline" }} css={{ [SHORT_LANDSCAPE]: { display: "none" } }}>{label}</Box>
         </chakra.button>
     )
 }
@@ -324,7 +327,7 @@ function ListEmptyState({
     cta?: React.ReactNode
 }) {
     return (
-        <Box borderWidth="1px" borderColor="border.emphasized" borderStyle="dashed" rounded="xl">
+        <Box borderWidth="1px" borderColor="border.emphasized" borderStyle="dashed" rounded="l3" /* was xl */>
             <EmptyState compact icon={FiCalendar} title={title} description={description} action={cta} />
         </Box>
     )
@@ -346,6 +349,10 @@ export default function TournamentsPage() {
         ogType: "website",
         canonical: "https://bela-turniri.com/",
     })
+
+    // The card-art wallpaper belongs to the home listing only (2026-10-14,
+    // art-director pass) — see components/wallpaper.ts.
+    useHomeWallpaper()
 
     const navigate = useNavigate()
     const queryClient = useQueryClient()
@@ -838,9 +845,13 @@ export default function TournamentsPage() {
     const sortLabel = tt(SORT_LABEL_KEY[sortMode])
 
     return (
-        <VStack align="stretch" gap="8">
+        // Tablet (2026-10-29, owner): use the width.
+        <VStack align="stretch" gap="8" css={{ [TABLET]: { maxW: "1100px" } }}>
             {/* ===================== Upcoming ===================== */}
             <Box>
+                {/* The page title ("Nadolazeći · N" eyebrow, suit marks,
+                    "Turniri bele") was removed 2026-11-03 (owner): the
+                    listing opens straight on the toolbar again. */}
                 {/* Toolbar — rendered as soon as the initial fetch settles,
                     regardless of list size. Gating it on `upcoming.length > 0`
                     used to hide it entirely on a deploy with no tournaments
@@ -898,7 +909,7 @@ export default function TournamentsPage() {
                                         pr="16"
                                         bg="bg.panel"
                                         borderColor="border.subtle"
-                                        rounded="lg"
+                                        rounded="l2" /* was lg */
                                         placeholder={tt("pages.tournaments.search.placeholder")}
                                         value={search}
                                         onChange={(e) => setSearch(e.target.value)}
@@ -969,7 +980,7 @@ export default function TournamentsPage() {
                                     w={{ base: "auto", md: "44px", lg: "auto" }}
                                     flexShrink="0"
                                     colorPalette="brand"
-                                    rounded="lg"
+                                    rounded="l2" /* was lg */
                                     fontWeight="semibold"
                                     aria-label={tt("common.nav.kreirajTurnir")}
                                     title={tt("common.nav.kreirajTurnir")}
@@ -1010,7 +1021,7 @@ export default function TournamentsPage() {
                                     variant={activeFilterCount > 0 ? "solid" : "outline"}
                                     colorPalette={activeFilterCount > 0 ? "brand" : "gray"}
                                     bg={activeFilterCount > 0 ? undefined : "bg.panel"}
-                                    rounded="lg"
+                                    rounded="l2" /* was lg */
                                     fontWeight="semibold"
                                     onClick={() => setFiltersOpen((v) => !v)}
                                     aria-expanded={filtersOpen}
@@ -1031,7 +1042,7 @@ export default function TournamentsPage() {
                                             px="1.5"
                                             rounded="full"
                                             bg="brand.contrast/25"
-                                            fontSize="2xs"
+                                            fontSize="11px" /* was 2xs */
                                             fontWeight="bold"
                                             fontFamily="mono"
                                             fontVariantNumeric="tabular-nums"
@@ -1056,13 +1067,16 @@ export default function TournamentsPage() {
                                             // sort never resizes the button and
                                             // shifts the switcher beside it. On
                                             // phones it shrinks freely instead.
-                                            minW={{ base: "0", md: "230px" }}
+                                            // lg+ only (2026-10-12): at 768–1023 px
+                                            // a fixed 230 px could not fit beside
+                                            // the 304 px search, so it shrinks.
+                                            minW={{ base: "0", lg: "230px" }}
                                             flexShrink="1"
                                             css={SL_TOOL_BUTTON}
                                             variant="outline"
                                             colorPalette="gray"
                                             bg="bg.panel"
-                                            rounded="lg"
+                                            rounded="l2" /* was lg */
                                             fontWeight="semibold"
                                             aria-label={tt("pages.tournaments.sort.label")}
                                         >
@@ -1074,7 +1088,7 @@ export default function TournamentsPage() {
                                                 current value ("Najraniji prvi") is
                                                 the whole story. */}
                                             <Box as="span" minW="0" truncate>
-                                                <Box as="span" display={{ base: "none", md: "inline" }}>
+                                                <Box as="span" display={{ base: "none", lg: "inline" }}>
                                                     {tt("pages.tournaments.sort.label")}{" "}
                                                 </Box>
                                                 <Box as="span" color="brand.fg" fontWeight="bold">
@@ -1128,7 +1142,7 @@ export default function TournamentsPage() {
                                     bg="bg.panel"
                                     borderWidth="1px"
                                     borderColor="border.subtle"
-                                    rounded="lg"
+                                    rounded="l2" /* was lg */
                                     flexShrink="0"
                                     ml="auto"
                                     role="group"
@@ -1159,7 +1173,7 @@ export default function TournamentsPage() {
                                 bg="bg.panel"
                                 borderWidth="1px"
                                 borderColor="border.subtle"
-                                rounded="xl"
+                                rounded="l3" /* was xl */
                                 shadow="card"
                             >
                                 <Grid
@@ -1272,7 +1286,7 @@ export default function TournamentsPage() {
                                                 bg="bg.subtle"
                                                 borderWidth="1px"
                                                 borderColor="border.subtle"
-                                                rounded="lg"
+                                                rounded="l2" /* was lg */
                                                 display="inline-flex"
                                                 role="group"
                                                 aria-label={tt("pages.tournaments.filters.declarationsLabel")}
@@ -1490,7 +1504,7 @@ export default function TournamentsPage() {
                 an empty search changes nothing about the page. */}
             {searchActive && (searchFinishedLoading || searchFinishedHasResults) && (
                 <Box data-tour="turniri-search-finished">
-                    <Heading size="md" mb="1">{tt("pages.tournaments.finishedHeading")}</Heading>
+                    <Heading as="h2" mb="1" {...(SITE_DESIGN.typeScale ? { textStyle: "heading", fontSize: "lg" } as const : { size: "md" } as const)}>{tt("pages.tournaments.finishedHeading")}</Heading>
                     {!searchFinishedLoading && (
                         <Text fontSize="sm" color="fg.muted" mb="4">
                             {plural("pages.tournaments.searchFinished.resultsCount", searchFinishedTotal)}
@@ -1545,7 +1559,10 @@ export default function TournamentsPage() {
 
             {/* ===================== Finished ===================== */}
             <Box data-tour="turniri-finished">
-                <Heading size="lg" mb="4">{tt("pages.tournaments.finishedHeading")}</Heading>
+                {/* A step below the page title (2026-10-14, art-director pass):
+                    the archive no longer outranks the upcoming list. Was
+                    `size="lg"`. */}
+                <Heading as="h2" mb="4" {...(SITE_DESIGN.typeScale ? { textStyle: "heading", fontSize: "lg" } as const : { size: "lg" } as const)}>{tt("pages.tournaments.finishedHeading")}</Heading>
 
                 {loadingFinished ? (
                     skeletons

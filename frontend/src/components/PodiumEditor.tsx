@@ -77,7 +77,7 @@ export default function PodiumEditor({
     }
 
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
             <Card.Body p={{ base: "3", md: "4" }}>
                 <Stack gap="3">
                     <Box>

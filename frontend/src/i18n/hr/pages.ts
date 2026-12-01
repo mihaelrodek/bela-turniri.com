@@ -143,6 +143,8 @@ export const pages = {
     "tournaments.missingLocation.other":
         "{n} turnira nema unesenu lokaciju pa nije prikazano u filtru udaljenosti.",
 
+    // Home h1 (2026-10-14, art-director pass): the listing had no title at all.
+    "tournaments.homeTitle": "Turniri bele",
     "tournaments.finishedHeading": "Završeni turniri",
     "tournaments.empty.finishedErrorTitle": "Nije moguće učitati završene turnire",
     "tournaments.empty.finishedEmptyTitle": "Još nema završenih turnira",

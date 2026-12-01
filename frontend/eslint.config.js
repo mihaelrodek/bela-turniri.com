@@ -10,7 +10,7 @@ export default defineConfig([
   // Xcode project trees (plus their own build output, e.g. Capacitor's
   // bridge JS copied into android/app/build/.../assets on every native
   // build) that this config was never meant to lint as app source.
-  globalIgnores(['dist', 'android', 'ios']),
+  globalIgnores(['dist', 'android', 'ios', 'android-games', 'ios-games']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

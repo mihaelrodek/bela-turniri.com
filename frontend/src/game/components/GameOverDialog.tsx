@@ -1,6 +1,8 @@
 import { Button, Dialog, HStack, Portal, Text, VStack } from "@chakra-ui/react"
 import type { Team } from "@bela/engine"
 import { useTranslation } from "../../i18n"
+import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
+import { TABLET } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    GameOverDialog — the ONE place a finished game is announced (README §1.7).
@@ -68,7 +70,9 @@ export default function GameOverDialog({
             <Portal>
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW={{ base: "92%", md: "xs" }}>
+                    <Dialog.Content maxW={{ base: "92%", sm: "xs" }}
+                        // Tablet (2026-10-29, owner): roomier centred card.
+                        css={{ ...DIALOG_SHORT_LANDSCAPE, [TABLET]: { maxW: "600px" } }}>
                         <Dialog.Header pb="1">
                             <Dialog.Title>{title}</Dialog.Title>
                         </Dialog.Header>
@@ -115,7 +119,7 @@ export default function GameOverDialog({
 function Side({ label, value, won }: { label: string; value: number; won: boolean }) {
     return (
         <VStack gap="0" minW="72px">
-            <Text fontSize="2xs" fontFamily="mono" color="fg.muted" textTransform="uppercase" letterSpacing="widest">
+            <Text fontSize="11px" /* was 2xs (10px) — 2026-10-14, HIG review */ fontFamily="mono" color="fg.muted" textTransform="uppercase" letterSpacing="widest">
                 {label}
             </Text>
             <Text

@@ -316,7 +316,7 @@ export default function AdminDashboardTab() {
                 waiting in it, and the one an admin opens the dashboard for. */}
             <AdminReportsSection />
 
-            <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+            <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                 <Card.Body p={{ base: "4", md: "6" }}>
                     <Stack gap="3">
                         <Box>
@@ -353,7 +353,7 @@ export default function AdminDashboardTab() {
                                     overflowY="auto"
                                     borderWidth="1px"
                                     borderColor="border.subtle"
-                                    rounded="md"
+                                    rounded="l2" /* was md */
                                 >
                                     {filteredTournaments.length === 0 ? (
                                         <Text p="3" fontSize="sm" color="fg.muted">
@@ -408,7 +408,7 @@ export default function AdminDashboardTab() {
             </Card.Root>
 
             {selectedTournament != null && (
-                <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+                <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                     <Card.Body p={{ base: "4", md: "6" }}>
                         <Stack gap="3">
                             <Box>
@@ -435,7 +435,7 @@ export default function AdminDashboardTab() {
                                             py="2"
                                             borderWidth="1px"
                                             borderColor="border.subtle"
-                                            rounded="md"
+                                            rounded="l2" /* was md */
                                             justify="space-between"
                                             gap="3"
                                         >
@@ -463,7 +463,7 @@ export default function AdminDashboardTab() {
             )}
 
             {selectedTournament != null && (
-                <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+                <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                     <Card.Body p={{ base: "4", md: "6" }}>
                         <Stack gap="3">
                             <Box>
@@ -478,7 +478,7 @@ export default function AdminDashboardTab() {
                             <Box
                                 p="3"
                                 bg="bg.muted"
-                                rounded="md"
+                                rounded="l2" /* was md */
                                 borderWidth="1px"
                                 borderColor="border.subtle"
                             >
@@ -512,7 +512,7 @@ export default function AdminDashboardTab() {
             )}
 
             {selectedTournament != null && (
-                <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+                <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                     <Card.Body p={{ base: "4", md: "6" }}>
                         <Stack gap="3">
                             <Box>
@@ -527,7 +527,7 @@ export default function AdminDashboardTab() {
                             <Box
                                 p="3"
                                 bg="bg.muted"
-                                rounded="md"
+                                rounded="l2" /* was md */
                                 borderWidth="1px"
                                 borderColor="border.subtle"
                             >
@@ -578,7 +578,7 @@ export default function AdminDashboardTab() {
                 && selectedTournament.status != null
                 && selectedTournament.status !== "DRAFT"
                 && (
-                <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+                <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                     <Card.Body p={{ base: "4", md: "6" }}>
                         <Stack gap="3">
                             <Box>
@@ -639,7 +639,7 @@ export default function AdminDashboardTab() {
                             <Box
                                 p="3"
                                 bg="bg.muted"
-                                rounded="md"
+                                rounded="l2" /* was md */
                                 borderWidth="1px"
                                 borderColor="border.subtle"
                             >
@@ -668,7 +668,7 @@ export default function AdminDashboardTab() {
                         <Box
                             p="3"
                             bg="red.subtle"
-                            rounded="md"
+                            rounded="l2" /* was md */
                             borderWidth="1px"
                             borderColor="red.muted"
                         >
@@ -683,7 +683,7 @@ export default function AdminDashboardTab() {
                         <Box
                             p="3"
                             bg="green.subtle"
-                            rounded="md"
+                            rounded="l2" /* was md */
                             borderWidth="1px"
                             borderColor="green.muted"
                         >
@@ -729,7 +729,7 @@ export default function AdminDashboardTab() {
                                 <Box
                                     p="3"
                                     bg="bg.muted"
-                                    rounded="md"
+                                    rounded="l2" /* was md */
                                     borderWidth="1px"
                                     borderColor="border.subtle"
                                 >
@@ -762,7 +762,7 @@ export default function AdminDashboardTab() {
                                     <Box
                                         p="3"
                                         bg="orange.subtle"
-                                        rounded="md"
+                                        rounded="l2" /* was md */
                                         borderWidth="1px"
                                         borderColor="orange.muted"
                                     >
@@ -779,7 +779,7 @@ export default function AdminDashboardTab() {
                                     <Box
                                         p="3"
                                         bg="blue.subtle"
-                                        rounded="md"
+                                        rounded="l2" /* was md */
                                         borderWidth="1px"
                                         borderColor="blue.muted"
                                     >
@@ -819,7 +819,7 @@ export default function AdminDashboardTab() {
                                         <Box
                                             p="3"
                                             bg="bg.muted"
-                                            rounded="md"
+                                            rounded="l2" /* was md */
                                             borderWidth="1px"
                                             borderColor="border.subtle"
                                         >
@@ -850,7 +850,7 @@ export default function AdminDashboardTab() {
                                         overflowY="auto"
                                         borderWidth="1px"
                                         borderColor="border.subtle"
-                                        rounded="md"
+                                        rounded="l2" /* was md */
                                     >
                                         {loadingUsers ? (
                                             <HStack py="4" justify="center"><Spinner size="sm" /></HStack>
@@ -927,7 +927,7 @@ export default function AdminDashboardTab() {
                                         <Box
                                             p="3"
                                             bg="bg.muted"
-                                            rounded="md"
+                                            rounded="l2" /* was md */
                                             borderWidth="1px"
                                             borderColor="border.subtle"
                                         >
@@ -966,7 +966,7 @@ export default function AdminDashboardTab() {
                                         overflowY="auto"
                                         borderWidth="1px"
                                         borderColor="border.subtle"
-                                        rounded="md"
+                                        rounded="l2" /* was md */
                                     >
                                         {loadingTransferUsers ? (
                                             <HStack py="4" justify="center"><Spinner size="sm" /></HStack>
@@ -1101,7 +1101,7 @@ function AdminReportsSection() {
     }
 
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
             <Card.Body p={{ base: "4", md: "6" }}>
                 <Stack gap="3">
                     <HStack justify="space-between" align="start" gap="3" wrap="wrap">
@@ -1124,7 +1124,7 @@ function AdminReportsSection() {
                         bg="bg.subtle"
                         borderWidth="1px"
                         borderColor="border.subtle"
-                        rounded="lg"
+                        rounded="l2" /* was lg */
                         role="group"
                         alignSelf="flex-start"
                     >
@@ -1195,13 +1195,15 @@ function AdminReportRow({
     const label = row.targetLabel?.trim() || row.targetId
     /* Only two of the three target kinds have a page. A tournament's
        `targetId` is its UUID, which `/turniri/{uuid}` resolves (the route
-       takes a UUID or a slug); a profile's is the slug `/profil/{slug}`
-       needs. A pair lives inside a tournament and has no URL of its own, so
-       it stays plain text rather than a link that would 404. */
+       takes a UUID or a slug). A profile's / game player's `targetId` is a
+       uid, so they link through `targetSlug` when the person has a profile
+       (a guest at the card table has none). A pair lives inside a tournament
+       and has no URL of its own, so it stays plain text rather than a link
+       that would 404. */
     const href = row.targetType === "TOURNAMENT"
         ? `/turniri/${row.targetId}`
-        : row.targetType === "PROFILE"
-            ? `/profil/${row.targetId}`
+        : (row.targetType === "PROFILE" || row.targetType === "GAME_PLAYER") && row.targetSlug
+            ? `/profil/${row.targetSlug}`
             : null
 
     return (
@@ -1209,7 +1211,7 @@ function AdminReportRow({
             p="3"
             borderWidth="1px"
             borderColor="border.subtle"
-            rounded="md"
+            rounded="l2" /* was md */
             bg={row.resolvedAt ? "bg.panel" : "bg.muted"}
         >
             <Stack gap="2">

@@ -59,7 +59,7 @@ export default function RulesEditPanel({
                 layerStyle="glass.panel"
                 borderWidth="1px"
                 borderColor="border.glass"
-                rounded="xl"
+                rounded="l3" /* was xl */
                 shadow="raised"
                 px={{ base: "3", md: "4" }}
                 py="2.5"

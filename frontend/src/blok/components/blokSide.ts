@@ -24,15 +24,26 @@
    ────────────────────────────────────────────────────────────────────── */
 
 import { useTranslation } from "../../i18n"
+import { DESIGN } from "../../designFlags"
 import type { BlokSide } from "../types"
 
+/* 2026-10-14, design review — owner's decision (README "Odluke za
+   vlasnika"): ONI wears TAN, as at the online table (`TEAM.them` in
+   tableStyles.ts), so a player who moves between the blok and the game the
+   same evening sees one pair of colours, and red goes back to meaning
+   "error / destructive" only (docs/DESIGN-PRINCIPLES.md §2). `purple` is
+   re-pointed at THEME tan in system.ts — the full palette (`fg`, `solid`,
+   `contrast`, `subtle`), so every palette-relative token below keeps
+   working. `DESIGN.oneColourOneMeaning` off → the 2026-09-21 green/red. */
+export type SidePalette = "green" | "red" | "purple"
+
 /** Chakra `colorPalette` name per side. */
-export const SIDE_PALETTE: Record<BlokSide, "green" | "red"> = {
+export const SIDE_PALETTE: Record<BlokSide, SidePalette> = {
     us: "green",
-    them: "red",
+    them: DESIGN.oneColourOneMeaning ? "purple" : "red",
 }
 
-export function sidePalette(side: BlokSide): "green" | "red" {
+export function sidePalette(side: BlokSide): SidePalette {
     return SIDE_PALETTE[side]
 }
 

@@ -95,15 +95,19 @@ function Feather({ d, spine }: { d: string; spine: string }) {
     )
 }
 
-/** Dolnji — the young foot soldier: a low soft cap over short hair. */
+/** Dolnji — the young foot soldier: a low soft cap over short hair. No
+ *  feather since 2026-11-03 (owner: "nejasne koja je koja") — with one, the
+ *  cap and the Gornji's brim were the same silhouette at hand size, and the
+ *  feather is now the Gornji's alone: cap / feathered brim / crown. A button
+ *  on the crown of the cap instead. */
 function Dolnji({ suit, robe, robeLine, alt }: { suit: Suit; robe: string; robeLine: string; alt: string }) {
     return (
         <>
-            <Feather d="M138 60c14-13 25-21 34-28-10 17-22 30-34 36Z" spine="M170 36 139 66" />
             <Bust suit={suit} robe={robe} robeLine={robeLine} />
             <Head />
             <path d="M66 82c0-26 68-26 68 0v5H66Z" fill={alt} stroke={FIG_LINE} strokeWidth={3} strokeLinejoin="round" />
             <rect x={58} y={83} width={84} height={14} rx={7} fill={alt} stroke={FIG_LINE} strokeWidth={3} />
+            <circle cx={CX} cy={62} r={5} fill={FIG_LINE} />
         </>
     )
 }

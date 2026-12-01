@@ -74,6 +74,7 @@ public class TournamentLifecycleService {
 
         if (t.getStatus() != TournamentStatus.STARTED) {
             t.setStatus(TournamentStatus.STARTED);
+            t.setStartedAt(OffsetDateTime.now());
             t.setUpdatedAt(OffsetDateTime.now());
             broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
         }
@@ -181,6 +182,7 @@ public class TournamentLifecycleService {
         }
 
         t.setStatus(TournamentStatus.DRAFT);
+        t.setStartedAt(null);
         t.setWinnerName(null);
         t.setUpdatedAt(OffsetDateTime.now());
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);

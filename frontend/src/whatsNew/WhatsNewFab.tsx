@@ -6,6 +6,7 @@ import { usePrefersReducedMotion } from "../game/hooks/usePrefersReducedMotion"
 import { WHATS_NEW_FAB, WHATS_NEW_FAB_RIGHT } from "../components/navChrome"
 import { open, useHasUnseenWhatsNew } from "./store"
 import { isGameRoute } from "../site"
+import { NATIVE_TAB_BAR } from "../components/nativeTabBarState"
 
 /* ──────────────────────────────────────────────────────────────────────────
    WhatsNewFab — the sticky "Novosti" button that opens `WhatsNewDialog`.
@@ -30,7 +31,9 @@ export default function WhatsNewFab() {
     const unseen = useHasUnseenWhatsNew()
     const reducedMotion = usePrefersReducedMotion()
 
-    const hidden = isGameRoute(pathname) || pathname.startsWith("/blok")
+    // Not in the games app's native shell at all (2026-10-28, owner): the
+    // floating button sat on the tab bar. "Što je novo" stays in Postavke.
+    const hidden = NATIVE_TAB_BAR || isGameRoute(pathname) || pathname.startsWith("/blok")
     if (hidden) return null
 
     const label = t("whatsNew.fab.ariaLabel")

@@ -5,6 +5,10 @@ import { useTranslation } from "../../i18n"
 import PlayingCard from "./PlayingCard"
 import { GLASS_STRONG, INK, INK_MUTED } from "./tableStyles"
 import { OVERLAY_SAFE_INSET } from "../../components/navChrome"
+import { useOverlayDialog } from "../hooks/useOverlayDialog"
+import { useTableReducedMotion } from "../hooks/usePrefersReducedMotion"
+import { overlayEnter } from "./overlayKeyframes"
+import { TABLET } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    TrickHistory — "gledanje štihova" (game/README.md §1.8).
@@ -41,6 +45,9 @@ export default function TrickHistory({
     onDismiss: () => void
 }) {
     const { t } = useTranslation()
+    const reducedMotion = useTableReducedMotion()
+    // role=dialog + aria-modal + Esc + focus trap/return (2026-10-14, HIG review C5).
+    const { titleId, dialogProps } = useOverlayDialog(onDismiss)
 
     const message =
         tricks === null
@@ -70,11 +77,12 @@ export default function TrickHistory({
                 userSelect: "none",
                 WebkitUserSelect: "none",
                 WebkitTouchCallout: "none",
-                animation: "trickHistoryIn 180ms ease-out",
-                "@keyframes trickHistoryIn": { from: { opacity: 0 }, to: { opacity: 1 } },
             }}
+            // Module-scope keyframes (2026-10-14, motion review).
+            animation={overlayEnter.backdrop(reducedMotion)}
         >
             <VStack
+                {...dialogProps}
                 gap="2"
                 align="stretch"
                 {...GLASS_STRONG}
@@ -83,6 +91,8 @@ export default function TrickHistory({
                 py="3"
                 w="100%"
                 maxW="460px"
+                // Tablet (2026-10-29, owner): roomier centred card.
+                css={{ ...GLASS_STRONG.css, [TABLET]: { maxW: "680px", p: "6" } }}
                 maxH="94%"
                 overflowY="auto"
                 position="relative"
@@ -109,7 +119,7 @@ export default function TrickHistory({
                     borderBottomWidth="1px"
                     borderColor="border.subtle"
                 >
-                    <Text fontSize="sm" fontFamily="heading" fontWeight="bold" textAlign="center" color={INK} letterSpacing="wide">
+                    <Text id={titleId} fontSize="sm" fontFamily="heading" fontWeight="bold" textAlign="center" color={INK} letterSpacing="wide">
                         {t("game.tricks.title")}
                     </Text>
                     <IconButton
@@ -157,7 +167,7 @@ export default function TrickHistory({
                                                 <PlayingCard card={play.card} size="sm" />
                                             </Box>
                                             <Text
-                                                fontSize="9px"
+                                                fontSize="11px" // was 9px — 2026-10-14, HIG review: ≥ 11 pt
                                                 lineClamp={1}
                                                 maxW="100%"
                                                 fontWeight={won ? "bold" : "normal"}

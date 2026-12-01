@@ -30,7 +30,7 @@ function StatChip({ record }: { record: GameStatRecord }) {
 export function SeatStatPill({ stats }: { stats: PlayerGameStats }) {
     return (
         <Box px="2" py="0.5" rounded="full" bg="bg.panel" color="fg.muted" borderWidth="1px" borderColor="border.emphasized"
-            fontSize="2xs" fontFamily="mono" lineHeight="shorter" fontVariantNumeric="tabular-nums" whiteSpace="nowrap" flexShrink={0}>
+            fontSize="11px" /* was 2xs (10px) — 2026-10-14, HIG review */ fontFamily="mono" lineHeight="shorter" fontVariantNumeric="tabular-nums" whiteSpace="nowrap" flexShrink={0}>
             <StatChip record={overallRecord(stats)} />
         </Box>
     )
@@ -76,7 +76,12 @@ export function SeatKarmaPill({ karma, reliability }: {
                 <chakra.button type="button" px="2" py="0.5" rounded="full" bg={tone.bg}
                     color={tone.fg} borderWidth="1px"
                     borderColor={tone.border}
-                    fontSize="2xs" fontFamily="mono" lineHeight="shorter" fontVariantNumeric="tabular-nums" whiteSpace="nowrap" flexShrink={0}
+                    // 2026-10-14, HIG review: the pill keeps its ~20 px look,
+                    // the tap area reaches 6 px above and below it (≈ 32 px,
+                    // was the bare pill).
+                    position="relative"
+                    _before={{ content: '""', position: "absolute", insetInline: "0", insetBlock: "-6px" }}
+                    fontSize="11px" /* was 2xs (10px) */ fontFamily="mono" lineHeight="shorter" fontVariantNumeric="tabular-nums" whiteSpace="nowrap" flexShrink={0}
                     cursor="pointer" aria-label={t("game.room.karma", { value, max: KARMA_MAX })}
                     onClick={(e: MouseEvent) => e.stopPropagation()}>
                     <HStack gap="1" align="center">

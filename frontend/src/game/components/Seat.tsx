@@ -1,6 +1,6 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react"
 import { keyframes } from "@emotion/react"
-import { Box, Flex, Text } from "@chakra-ui/react"
+import { Box, Flex, Text, chakra } from "@chakra-ui/react"
 import BelaAvatar from "../../components/avatars/BelaAvatar"
 import { isAvatarId } from "../../components/avatars/avatarArt"
 import type { SeatInfo, Suit } from "@bela/protocol"
@@ -10,8 +10,11 @@ import { suitKey } from "../util/cards"
 import { occupantName, type Occupant } from "../util/seats"
 import { botAvatarPreset } from "../util/botAvatar"
 import { REACTION_TEXT_KEYS } from "../util/reactions"
+import { MOTION } from "../util/spring"
 import { useGamePrefs } from "../hooks/useGamePrefs"
+import { getSnapshot, subscribe } from "../gameConnection"
 import AvatarPhoto from "./AvatarPhoto"
+import PlayerModerationMenu from "./PlayerModerationMenu"
 import {
     SEAT_AVATAR_CY,
     SEAT_FAN_BACK_H as FAN_BACK_H,
@@ -25,6 +28,7 @@ import { CardBack } from "./PlayingCard"
 import type { SeatBubble } from "./reactionBubbles"
 import SuitGlyph from "./SuitGlyph"
 import { INK, INK_MUTED, SHORT, TEAM, type TeamSide } from "./tableStyles"
+import { useTablet } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    Seat — one player around the table.
@@ -76,6 +80,16 @@ export type SeatBid = { kind: "pass" } | { kind: "suit"; suit: Suit }
 /** Permanent marks pinned around the avatar. The temporary reaction is a
  *  separate speech bubble because it now carries a short phrase. */
 const MARK = 18
+/** …and on a big avatar (the tablet's 72 px seat, 2026-10-29, owner): one
+ *  step up, so the dealer coin and the trump medallion keep their weight
+ *  against the photo. Picked by `size`, so phones (42) and my docked corner
+ *  avatar (44) keep 18. */
+const MARK_BIG = 22
+const BIG_AVATAR = 60
+/** On a tablet, any seat (2026-10-30, owner: "da se jasnije vidi adut i
+ *  D"): the called trump and the dealer coin are read from across a 13"
+ *  screen, so they get a real coin's size and a glyph that fills it. */
+const MARK_TABLET = 32
 
 /** The ring's own thickness, i.e. how far the avatar's outer edge sits from
  *  the photo. Shared by `pinAt` so a mark can be placed outside it. */
@@ -124,6 +138,93 @@ function pinAt(size: number, corner: "tl" | "tr" | "bl" | "br", mark: number): C
     const cx = radius + (corner === "tl" || corner === "bl" ? -step : step)
     const cy = radius + (corner === "tl" || corner === "tr" ? -step : step)
     return { left: `${cx - mark / 2}px`, top: `${cy - mark / 2}px` }
+}
+
+/**
+ * The turn ring as a DRAINING SVG STROKE (2026-10-14, motion review F6,
+ * `MOTION.timerOffReact`). It used to be a `conic-gradient` re-drawn from a
+ * 4 Hz React tick in `Table` — the whole table re-rendered for it and the arc
+ * moved in visible 250 ms steps. Now it is ONE WAAPI animation per deadline,
+ * like `TurnProgressBar`: `stroke-dashoffset` from the share left when it
+ * starts to empty in exactly the time left, always against the server's
+ * absolute deadline (a reconnect or a woken tab starts a fresh animation
+ * from wherever the clock really is). SVG rather than `@property
+ * --turn-angle`, which iOS Safari only has from 16.4.
+ *
+ * Same picture as the gradient: a RING-wide band just outside the photo,
+ * the lit arc running clockwise from 12 o'clock and shrinking back towards
+ * it, the spent part in the dim `border` colour. Urgency only swaps the
+ * stroke colour (a re-render, not a restart — the effect does not depend on
+ * `tint`). No blink here, as before: the red urgent blink is the bar's.
+ */
+function TurnRing({
+    frame,
+    deadline,
+    totalMs,
+    tint,
+}: {
+    frame: number
+    deadline: number
+    totalMs: number
+    tint: string
+}) {
+    const arcRef = useRef<SVGCircleElement | null>(null)
+    const radius = (frame - RING) / 2
+    const circumference = 2 * Math.PI * radius
+
+    useLayoutEffect(() => {
+        const arc = arcRef.current
+        if (!arc) return
+        const left = Math.max(0, deadline - Date.now())
+        const from = totalMs > 0 ? Math.max(0, Math.min(1, left / totalMs)) : 0
+        // Resting value = empty, so a dead animation never shows a full dial.
+        arc.style.strokeDashoffset = `${circumference}px`
+        if (left <= 0) return
+        if (typeof arc.animate !== "function") {
+            arc.style.strokeDashoffset = `${circumference * (1 - from)}px`
+            return
+        }
+        const animation = arc.animate(
+            [
+                { strokeDashoffset: `${circumference * (1 - from)}px` },
+                { strokeDashoffset: `${circumference}px` },
+            ],
+            { duration: left, easing: "linear", fill: "forwards" },
+        )
+        return () => animation.cancel()
+    }, [deadline, totalMs, circumference])
+
+    return (
+        <svg
+            width={frame}
+            height={frame}
+            viewBox={`0 0 ${frame} ${frame}`}
+            aria-hidden="true"
+            // Under the photo's frame (zIndex 1), which covers the centre.
+            style={{ position: "absolute", inset: 0, zIndex: 0, transform: "rotate(-90deg)", pointerEvents: "none" }}
+        >
+            <circle
+                cx={frame / 2}
+                cy={frame / 2}
+                r={radius}
+                fill="none"
+                strokeWidth={RING}
+                // CSS, not the presentation attribute: `var()` in an SVG
+                // attribute is not reliable across engines.
+                style={{ stroke: "var(--chakra-colors-border)" }}
+            />
+            <circle
+                ref={arcRef}
+                cx={frame / 2}
+                cy={frame / 2}
+                r={radius}
+                fill="none"
+                strokeWidth={RING}
+                style={{ stroke: tint }}
+                strokeDasharray={`${circumference} ${circumference}`}
+            />
+        </svg>
+    )
 }
 
 /**
@@ -187,14 +288,33 @@ export function SeatAvatar({
     // with. Outside a timed human turn the avatar stays unringed.
     const teamColor = TEAM[team]
     const liveTint = countdown?.urgent ? "var(--chakra-colors-danger)" : tokenColor(teamColor)
-    const ring = isTurn && countdown
+    // `MOTION.timerOffReact` (2026-10-14, motion review): the same dial as an
+    // SVG stroke that drains by itself (`TurnRing`), so neither this seat nor
+    // the table above it re-renders 4× a second for it.
+    const ringDeadline = MOTION.timerOffReact && isTurn && countdown ? countdown.deadline : null
+    const drawnRing = ringDeadline !== null
+    const ring = isTurn && countdown && !drawnRing
         ? `conic-gradient(from 0deg, ${liveTint} ${countdown.fraction * 360}deg, var(--chakra-colors-border) 0deg)`
         : "transparent"
 
     const frame = size + RING * 2
+    const big = size >= BIG_AVATAR
+    const tablet = useTablet()
+    // My own docked corner avatar (44 px) keeps the smaller coin: a 32 px
+    // one there covered the edge of the first card in hand.
+    const bigTablet = tablet && big
+    const mark = bigTablet ? MARK_TABLET : big || tablet ? MARK_BIG : MARK
 
     return (
         <Box position="relative" w={`${frame}px`} h={`${frame}px`} flexShrink={0}>
+            {ringDeadline !== null && countdown && (
+                <TurnRing
+                    frame={frame}
+                    deadline={ringDeadline}
+                    totalMs={countdown.totalMs}
+                    tint={liveTint}
+                />
+            )}
             <Box
                 position="absolute"
                 inset="0"
@@ -219,7 +339,7 @@ export function SeatAvatar({
                     borderColor="border"
                     color={INK}
                     fontWeight="semibold"
-                    fontSize={size >= 40 ? "sm" : "xs"}
+                    fontSize={big ? "lg" : size >= 40 ? "sm" : "xs"}
                     opacity={disconnected ? 0.5 : 1}
                 >
                     {isAvatarId(avatarPreset) ? (
@@ -236,12 +356,13 @@ export function SeatAvatar({
 
             {callerTrump && (
                 <Mark
-                    at={pinAt(size, "tl", MARK)}
+                    at={pinAt(size, "tl", mark)}
+                    size={mark}
                     bg="brand.50"
                     color="brand.950"
                     label={t("game.seat.calledTrump", { suit: t(suitKey(callerTrump)) })}
                 >
-                    <SuitGlyph suit={callerTrump} size={11} />
+                    <SuitGlyph suit={callerTrump} size={bigTablet ? 22 : big || tablet ? 14 : 11} />
                 </Mark>
             )}
 
@@ -252,13 +373,14 @@ export function SeatAvatar({
                 status chip. */}
             {isDealer && (
                 <Mark
-                    at={pinAt(size, "tr", MARK)}
+                    at={pinAt(size, "tr", mark)}
+                    size={mark}
                     bg="linear-gradient(160deg, color-mix(in srgb, var(--chakra-colors-gold) 55%, white) 0%, var(--chakra-colors-gold) 52%, color-mix(in srgb, var(--chakra-colors-gold) 70%, black) 100%)"
                     color="brand.950"
                     label={t("game.seat.dealer")}
                     edge="color-mix(in srgb, var(--chakra-colors-gold) 40%, white)"
                 >
-                    <Box as="span" fontSize="11px" fontWeight="bold" lineHeight="1">
+                    <Box as="span" fontSize={bigTablet ? "17px" : big || tablet ? "13px" : "11px"} fontWeight="bold" lineHeight="1">
                         {t("game.seat.dealerShort")}
                     </Box>
                 </Mark>
@@ -438,6 +560,7 @@ export function ReactionBubble({
  *  separates a mark from an avatar photo of any colour. */
 function Mark({
     at,
+    size = MARK,
     bg,
     color,
     label,
@@ -445,6 +568,8 @@ function Mark({
     children,
 }: {
     at: CSSProperties
+    /** The disc's edge, px (`MARK`, or `MARK_BIG` on a big avatar). */
+    size?: number
     /** A token, or any raw CSS background — the dealer's coin is a gradient. */
     bg: string
     color: string
@@ -458,8 +583,8 @@ function Mark({
         <Flex
             position="absolute"
             style={at}
-            w={`${MARK}px`}
-            h={`${MARK}px`}
+            w={`${size}px`}
+            h={`${size}px`}
             align="center"
             justify="center"
             rounded="full"
@@ -480,6 +605,8 @@ function Mark({
         </Flex>
     )
 }
+
+const selectMyUid = () => getSnapshot().me?.uid ?? null
 
 export default function Seat({
     info,
@@ -523,6 +650,39 @@ export default function Seat({
     const occupant = info.occupant
     const name = occupantName(occupant, t("game.seat.empty"))
     const disconnected = occupant?.kind === "PLAYER" && !occupant.connected
+    // "Prijavi / Blokiraj" from the table itself (2026-10-14, HIG review /
+    // App Review 1.2 — until now only the room lobby had it). Another HUMAN
+    // only: never a bot, never me (checked by seat AND by uid, so a second
+    // tab of mine across the table is not offered either).
+    const myUid = useSyncExternalStore(subscribe, selectMyUid, selectMyUid)
+    const moderated = occupant?.kind === "PLAYER" && !isMe && occupant.user.uid !== myUid
+        ? occupant.user
+        : null
+    // A tablet's seat (2026-10-28, owner: seats further apart, bigger): a 72
+    // px avatar and a 15 px name in a 156 × 138 block (2026-10-29, owner:
+    // "korisnički avatari bi mogli biti veći"; was 52 / 13) — `--seat-w` /
+    // `--seat-h` in tableStyles' TABLET block and `TABLET_SEAT_*` in
+    // landscapeGeometry grow with it. The corner marks are computed off
+    // `size` (`pinAt`, 22 px from 60 px up), and their overhang above the
+    // frame SHRINKS as the avatar grows (~8 px at 72 with the 22 px mark), so `pt="10px"`
+    // still holds.
+    const tablet = useTablet()
+
+    const avatar = (
+        <SeatAvatar
+            occupant={occupant}
+            name={name}
+            size={tablet ? 72 : 42}
+            isTurn={isTurn}
+            isDealer={isDealer}
+            callerTrump={callerTrump}
+            countdown={countdown}
+            reaction={reaction}
+            reactionAlign={reactionAlign}
+            reducedMotion={reducedMotion}
+            team={team}
+        />
+    )
 
     // At most one chip, in falling order of urgency, in a slot that keeps its
     // height when empty. Anything PERMANENT about the seat — dealer or called
@@ -578,19 +738,26 @@ export default function Seat({
                 transition="border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease"
                 aria-current={isTurn ? "true" : undefined}
             >
-                <SeatAvatar
-                    occupant={occupant}
-                    name={name}
-                    size={42}
-                    isTurn={isTurn}
-                    isDealer={isDealer}
-                    callerTrump={callerTrump}
-                    countdown={countdown}
-                    reaction={reaction}
-                    reactionAlign={reactionAlign}
-                    reducedMotion={reducedMotion}
-                    team={team}
-                />
+                {/* A tap on another human's avatar opens the same menu the
+                    lobby's ⋮ does — no visible chrome on the felt, the avatar
+                    (48 px frame) is the target. */}
+                {moderated ? (
+                    <PlayerModerationMenu uid={moderated.uid} name={moderated.name}>
+                        <chakra.button
+                            type="button"
+                            display="block"
+                            p="0"
+                            bg="transparent"
+                            rounded="full"
+                            cursor="pointer"
+                            aria-label={t("game.moderation.menuAria", { name: moderated.name })}
+                            title={t("game.moderation.menuAria", { name: moderated.name })}
+                            _focusVisible={{ outline: "2px solid", outlineColor: "brand.300", outlineOffset: "2px" }}
+                        >
+                            {avatar}
+                        </chakra.button>
+                    </PlayerModerationMenu>
+                ) : avatar}
 
                 <Box
                     mt="0.5"
@@ -601,7 +768,7 @@ export default function Seat({
                     textAlign="center"
                     bg="transparent"
                     color={INK}
-                    fontSize={{ base: "11px", md: "12px" }}
+                    fontSize={tablet ? "15px" : { base: "11px", md: "12px" }}
                     // Constant weight (2026-09-20, user report): this used to
                     // go bold on turn/me, which changes the text's metrics
                     // and reflows the pill (and everything below it) by a
@@ -639,7 +806,7 @@ export default function Seat({
                 was 76, +8 in step with `SEAT_BLOCK` growing for the badge-
                 clipping fix above); the two have to move together. */}
             <Flex
-                h="17px"
+                minH="17px" // was h 17px — 2026-10-14, HIG review: scaled text grows the slot instead of clipping
                 mt="0.5"
                 align="center"
                 justify="center"
@@ -692,6 +859,9 @@ function SeatCardFan({ count, placement }: { count: number; placement: FanPlacem
     return (
         <Box
             aria-hidden="true"
+            // `Table` measures this box: a thrown card starts its flight
+            // from the owner's backs (2026-10-29, owner).
+            data-seat-fan=""
             position="absolute"
             style={where}
             w={`${column ? FAN_BACK_H : length}px`}
@@ -740,14 +910,14 @@ function Chip({ children, tone }: { children: ReactNode; tone: "muted" | "accent
             gap="1"
             px="1.5"
             rounded="full"
-            h="100%"
+            alignSelf="stretch" // was h 100% (a % of a min-height parent does not resolve)
             maxW="100%"
             flexShrink={0}
             bg={palette.bg}
             color={palette.color}
             borderWidth="1px"
             borderColor={palette.border}
-            fontSize="9px"
+            fontSize="11px" // was 9px — 2026-10-14, HIG review: iOS minimum 11 pt
             fontWeight="bold"
             lineHeight="1"
             textTransform="uppercase"

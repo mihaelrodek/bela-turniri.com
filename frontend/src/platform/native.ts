@@ -1,3 +1,4 @@
+import { awaitablePlugin } from "./awaitablePlugin"
 /**
  * Lazy loaders for Capacitor plugins.
  *
@@ -14,7 +15,7 @@
  */
 
 export async function nativeApp() {
-    return (await import("@capacitor/app")).App
+    return awaitablePlugin((await import("@capacitor/app")).App)
 }
 
 /** Returns both the plugin and its Style enum — callers need Style.Dark /
@@ -25,13 +26,13 @@ export async function nativeStatusBar() {
 }
 
 export async function nativeSplashScreen() {
-    return (await import("@capacitor/splash-screen")).SplashScreen
+    return awaitablePlugin((await import("@capacitor/splash-screen")).SplashScreen)
 }
 
 /** Backs the guest-identity mirror in `game/hooks/guestIdentity.ts` — see that
  *  file's header for why this is only a mirror, not the durable store. */
 export async function nativePreferences() {
-    return (await import("@capacitor/preferences")).Preferences
+    return awaitablePlugin((await import("@capacitor/preferences")).Preferences)
 }
 
 /**
@@ -61,7 +62,17 @@ export async function nativeMessaging() {
  * chunk. See `game/hooks/useLiveActivity.ts` for when it is driven.
  */
 export async function nativeLiveActivity() {
-    return (await import("./liveActivityPlugin")).default
+    return awaitablePlugin((await import("./liveActivityPlugin")).default)
+}
+
+/**
+ * Huawei Push Kit (HMS) — Android only, for devices without Google Play
+ * services. Like `nativeLiveActivity` there is no npm package: the plugin is
+ * registered in `hmsPushPlugin.ts`, and this `import()` keeps that file a lazy
+ * chunk so the web bundle never carries it. See `mobileServices.ts`.
+ */
+export async function nativeHmsPush() {
+    return awaitablePlugin((await import("./hmsPushPlugin")).default)
 }
 
 /** Returns the plugin AND both enums (same pattern as `nativeStatusBar`):
@@ -80,5 +91,16 @@ export async function nativeHaptics() {
  * works. Separate npm scope again (`@capacitor-community/`).
  */
 export async function nativeKeepAwake() {
-    return (await import("@capacitor-community/keep-awake")).KeepAwake
+    return awaitablePlugin((await import("@capacitor-community/keep-awake")).KeepAwake)
+}
+
+/**
+ * The OS's own "rate this app" sheet (2026-10-12) — SKStoreReviewController
+ * on iOS, the Play In-App Review API on Android. Driven only by
+ * `game/util/appReview.ts`, which decides when asking is reasonable; the OS
+ * decides whether anything actually appears. Same `@capacitor-community/`
+ * scope as keep-awake above.
+ */
+export async function nativeInAppReview() {
+    return awaitablePlugin((await import("@capacitor-community/in-app-review")).InAppReview)
 }

@@ -15,9 +15,31 @@ import type { LiveActivityState } from "@bela/protocol"
  * Until the iOS widget target exists every call there rejects with
  * UNIMPLEMENTED; callers treat any rejection as "not available".
  */
+/**
+ * The widget's words, in the app's language (2026-10-14, HIG review: the iOS
+ * widget used to hard-code Croatian). Sent once with `start` and stored on the
+ * activity's static attributes, so pushes (which carry only the content
+ * state) keep them. `turnOf` keeps a literal `{seat}`, `target` a literal
+ * `{target}` — the widget fills them in. Android ignores the key (it has its
+ * own `strings.xml`).
+ */
+export interface LiveActivityLabels {
+    us: string
+    them: string
+    yourTurn: string
+    bidding: string
+    dealDone: string
+    victory: string
+    defeat: string
+    gameOver: string
+    waiting: string
+    turnOf: string
+    target: string
+}
+
 export interface BelaLiveActivityPlugin {
     isAvailable(): Promise<{ available: boolean }>
-    start(options: { state: LiveActivityState }): Promise<void>
+    start(options: { state: LiveActivityState; labels?: LiveActivityLabels }): Promise<void>
     update(options: { state: LiveActivityState }): Promise<void>
     /**
      * `{ state }` — the game ended: leave the final score on the lock screen.

@@ -191,6 +191,15 @@ public class Tournaments {
     private OffsetDateTime geocodedAt;
 
     /**
+     * Real start instant of play. Rule: stamped with now() on every transition INTO STARTED
+     * from a different status (organiser start from DRAFT; admin override from DRAFT or a
+     * FINISHED reopen); cleared on any move to DRAFT; untouched otherwise. Null if never
+     * started or started before 2026-11-11.
+     */
+    @Column(name = "started_at")
+    private OffsetDateTime startedAt;
+
+    /**
      * Soft-delete marker. Set by an admin via DELETE /tournaments/{uuid}.
      * Combined with the class-level {@code @SQLRestriction("is_deleted = false")},
      * once this flips to {@code true} the row disappears from every read.

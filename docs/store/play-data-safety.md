@@ -25,7 +25,7 @@ also an Apple 5.1.1(v) blocker, so it needs fixing regardless of platform.
 ## Location
 
 Applies to the **full app "Bela Turniri" (`com.belaturniri.app`) only**. The
-games app "Bela Online" (`games.bela.app`) declares no location permission at
+games app "Belot Games" (`games.bela.app`) declares no location permission at
 all — `create-games-native.sh` strips it and refuses to finish if it survives —
 so its form has no Location row.
 

@@ -80,8 +80,8 @@ export const CONTENT_TOP = {
  *  bare safe-area inset, so no extra calc is needed on top of it. */
 export const TOAST_TOP_OFFSET = `calc(${NAVBAR_H.md}px + var(--safe-top) + 8px)`
 
-/** Approximate rendered height of `MobileTabBar` (base breakpoint only — it's
- *  hidden md+): its own `pt="2"` + icon/label row + `py="2"` on each cell,
+/** Approximate rendered height of `MobileTabBar` (below 600 px only — it is
+ *  hidden from `NAV_TOP_QUERY` up): its own `pt="2"` + icon/label row + `py="2"` on each cell,
  *  NOT counting the `padding-bottom: var(--safe-bottom)` it adds on top for
  *  the home-indicator area. Anything else that must float clear of the bar
  *  on mobile (a bottom sheet, a floating action button) should add this
@@ -89,8 +89,27 @@ export const TOAST_TOP_OFFSET = `calc(${NAVBAR_H.md}px + var(--safe-top) + 8px)`
  *  than re-guess the bar's height independently. */
 export const MOBILE_TABBAR_H: number = isGamesSite ? 0 : 64
 
-/** `MOBILE_TABBAR_H` plus the safe-area inset the bar itself pads for. */
-export const MOBILE_TABBAR_CLEARANCE = `calc(${MOBILE_TABBAR_H}px + var(--safe-bottom))`
+/* 2026-10-12, owner: the header's pill navigation takes over from the bottom
+   tab bar at 600 px (37.5rem), not at Chakra's `md` (768 px). Between the two
+   sit a Galaxy Fold opened in portrait (~690–744 px), a small tablet and a
+   phone-sized browser window: wide enough that a phone tab bar looked lost,
+   and in the owner's report on the Fold there was no navigation in sight.
+   From here up the header row renders (icons-only pills below `md`, labels
+   below `lg`, both from `lg`), the tab bar steps aside and `--tabbar-h`
+   (src/index.css) drops to 0, so every clearance below follows on its own.
+   `NAV_TOP_QUERY` is repeated in index.css (plain CSS cannot import it) —
+   change both together. A phone held sideways (`SHORT_LANDSCAPE`) gets the
+   header row too, at any width. */
+export const NAV_TOP_QUERY = "(min-width: 37.5rem)"
+/** `NAV_TOP_QUERY` as a `css` block key. */
+export const NAV_TOP = `@media screen and ${NAV_TOP_QUERY}`
+
+/** `MOBILE_TABBAR_H` plus the safe-area inset the bar itself pads for. Reads
+ *  `--tabbar-h` (src/index.css): 64 px while the tab bar is drawn, 0 where the
+ *  header carries the navigation instead (≥ 600 px, a phone held sideways). */
+export const MOBILE_TABBAR_CLEARANCE = isGamesSite
+    ? "calc(0px + var(--safe-bottom))"
+    : "calc(var(--tabbar-h, 64px) + var(--safe-bottom))"
 
 /** Padding for a full-screen `position: fixed; inset: 0` overlay — the belot
  *  stage, the declarations reveal, the trick history, the trump flash.
@@ -114,6 +133,14 @@ export const OVERLAY_SAFE_INSET = {
     paddingInlineStart: "max(var(--chakra-spacing-3), var(--safe-left))",
     paddingInlineEnd: "max(var(--chakra-spacing-3), var(--safe-right))",
 } as const
+
+/** The site footer's height (SiteFooter.tsx), px, where it is PINNED to the
+ *  viewport bottom — `lg`+ (2026-10-12, owner; it was `md`+). A pane that is
+ *  itself pinned and sized to the viewport (the tournament / profile sidebar,
+ *  the map, the pairs panes) must stop above it, or its last rows sit behind
+ *  the footer for good. One row: 12 px padding twice + a 32 px link row + the
+ *  1 px hairline, rounded up. */
+export const SITE_FOOTER_H = 58
 
 /** Where the "Novosti" FAB (`whatsNew/WhatsNewFab.tsx`) sits, so that the
  *  active-room pill (`game/components/ActiveRoomWidget.tsx`) can dock right

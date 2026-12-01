@@ -25,7 +25,7 @@ import {
     FiX,
 } from "react-icons/fi"
 import DatePicker, { registerLocale } from "react-datepicker"
-import { hr, sl, enGB } from "date-fns/locale"
+import { hr, sl, enGB, srLatn } from "date-fns/locale"
 import "react-datepicker/dist/react-datepicker.css"
 import "../datepicker.css"
 
@@ -42,6 +42,7 @@ import WizardStepper from "../components/WizardStepper"
 import { useMyProfile } from "../hooks/useMyProfile"
 import { useAuth } from "../auth/authContextValue"
 import { showError, showSuccess } from "../toaster"
+import { SITE_DESIGN } from "../designFlagsSite"
 import { useTranslation, usePlural } from "../i18n"
 import {
     formatDateTime,
@@ -63,6 +64,7 @@ import {
     tournamentFormToPayload,
 } from "../utils/tournamentForm"
 import { countCustomisations } from "../utils/tournamentRules"
+import { TABLET } from "../utils/tablet"
 import { invalidateTournamentLists } from "./tournament/cache"
 import type { RewardType, TournamentDetails } from "../types/tournaments"
 
@@ -79,6 +81,7 @@ import type { RewardType, TournamentDetails } from "../types/tournaments"
 registerLocale("hr", hr)
 registerLocale("sl", sl)
 registerLocale("en", enGB)
+registerLocale("sr", srLatn)
 
 /**
  * The wizard replaced the single long scroll this page used to be. Four
@@ -133,7 +136,7 @@ const radioValue = (v: string | { value: string | null } | null): string =>
  */
 function FormCard({ children }: { children: React.ReactNode }) {
     return (
-        <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm" bg="bg.panel">
+        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm" bg="bg.panel">
             <Card.Body px={{ base: "3.5", md: "4" }} py={{ base: "3.5", md: "4" }}>
                 {children}
             </Card.Body>
@@ -145,12 +148,14 @@ function FormCard({ children }: { children: React.ReactNode }) {
  * Small icon + text label that opens a group of fields INSIDE a card —
  * the weight a card header used to carry, at a fraction of its height.
  */
-function GroupHeading({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+function GroupHeading({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) {
     return (
-        <HStack gap="2" fontSize="sm" fontWeight="medium" color="fg">
-            <Box color="brand.fg" display="flex" alignItems="center">
-                {icon}
-            </Box>
+        <HStack gap="2" fontSize="sm" fontWeight={SITE_DESIGN.typeScale ? "semibold" : "medium"} color="fg">
+            {icon && (
+                <Box color="brand.fg" display="flex" alignItems="center">
+                    {icon}
+                </Box>
+            )}
             <Text>{children}</Text>
         </HStack>
     )
@@ -513,6 +518,13 @@ export default function CreateTournamentPage() {
     return (
         <chakra.form
             onSubmit={handleSubmit}
+            /* 2026-10-29, owner: on a tablet the wizard is a centred 960 px
+               column. Steps 1 and 3 already pair their fields in grids from
+               `md` up; the cjenik/rules editors and the review card keep
+               their own full-width layouts. */
+            maxW="100%"
+            mx="auto"
+            css={{ [TABLET]: { maxWidth: "960px" } }}
             /* A column at least as tall as the visible page area. That is what
                lets the action bar below sit at the bottom of the SCREEN even on
                a short step (position:sticky alone only pins while the content
@@ -861,7 +873,7 @@ export default function CreateTournamentPage() {
                                             <Box
                                                 position="relative"
                                                 borderWidth="1px"
-                                                rounded="md"
+                                                rounded="l2" /* was md */
                                                 overflow="hidden"
                                                 w="88px"
                                                 h="88px"
@@ -896,7 +908,7 @@ export default function CreateTournamentPage() {
                                                 borderWidth="1px"
                                                 borderStyle="dashed"
                                                 borderColor="border.subtle"
-                                                rounded="md"
+                                                rounded="l2" /* was md */
                                                 display="flex"
                                                 alignItems="center"
                                                 justifyContent="center"
@@ -973,7 +985,7 @@ export default function CreateTournamentPage() {
                 <FormCard>
                     <VStack align="stretch" gap="3">
                         {/* ── Group A: kotizacija + repasaž ── */}
-                        <GroupHeading icon={<FiDollarSign />}>
+                        <GroupHeading icon={SITE_DESIGN.typeScale ? undefined : <FiDollarSign />} /* was icon={<FiDollarSign />} — 2026-10-14, art-director pass: no dollar sign next to euros */>
                             {t("forms.createTournament.section.pricing")}
                         </GroupHeading>
 
@@ -1349,7 +1361,7 @@ export default function CreateTournamentPage() {
                         color="colorPalette.fg"
                         borderWidth="1px"
                         borderColor="colorPalette.muted"
-                        rounded="md"
+                        rounded="l2" /* was md */
                         px="3"
                         py="2"
                         mb="2"

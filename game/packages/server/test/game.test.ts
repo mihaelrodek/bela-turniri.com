@@ -176,7 +176,9 @@ describe("a full game", () => {
     )
 
     it("blocks humans and bots until declarations have been shown, with a fresh turn timer afterwards", async () => {
-        server = await startTestServer({ timings: { declaringMs: 100, declarationsMs: 100, botThinkMinMs: 100_000, botThinkMaxMs: 100_000 } })
+        server = await startTestServer({ timings: { declaringMs: 100, declarationsMs: 100, declarationsNoneMs: 100, botThinkMinMs: 100_000, botThinkMaxMs: 100_000 } })
+        // declarationsNoneMs too: the deal is random and the test helpers default
+        // it to 0, so a deal with no declarations skipped the display pause (flaky).
         const host = await connect("Zvanja")
         const roomId = await startSoloRoom(host, 501)
         await host.nextOfType("game.state")

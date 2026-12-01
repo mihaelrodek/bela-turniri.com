@@ -25,7 +25,7 @@ public record CreateReportRequest(
         ReportTargetType targetType,
 
         @NotBlank(message = "validation.report.targetId.required")
-        @Size(max = 64, message = "validation.report.targetId.max")
+        @Size(max = 128, message = "validation.report.targetId.max")
         String targetId,
 
         @NotNull(message = "validation.report.reason.required")

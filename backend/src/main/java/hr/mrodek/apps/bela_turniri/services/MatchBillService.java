@@ -126,6 +126,17 @@ public class MatchBillService {
      */
     @Transactional
     public boolean isParticipant(Matches m, String uid) {
+        return isParticipantOf(m, uid);
+    }
+
+    /**
+     * The single participant rule: {@code uid} is the submitter or claimed
+     * co-owner of either pair. Static so {@code RoundService} stamps
+     * {@code hasDrinks} with exactly what the bill endpoints authorise. No
+     * soft-delete check: pairs are only soft-deleted in DRAFT, before any
+     * match exists, so a match never points at a deleted pair.
+     */
+    public static boolean isParticipantOf(Matches m, String uid) {
         if (uid == null || uid.isBlank()) return false;
         return participantOnPair(m.getPair1(), uid) || participantOnPair(m.getPair2(), uid);
     }

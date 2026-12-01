@@ -1,4 +1,4 @@
-# Bela online — igranje bele u pregledniku
+# Belot Games — igranje bele u pregledniku
 
 Samostalan podsustav za **igranje** bele (4 igrača, 2 para, do 1001), odvojen od
 organizacijskog dijela aplikacije (turniri, parovi, cjenik). Sve što je logika
@@ -921,6 +921,54 @@ sam iz socketa; server pokriva ostalo, preko backenda
 - Testovi: `packages/server/test/liveActivity.test.ts`,
   `LiveActivityInternalControllerTest`, `LiveActivitySenderTest`.
 
+### 3.5 Prijava i blokiranje — NORMATIVNO (2026-10-12, App Store 1.2)
+
+Jedini korisnički sadržaj za stolom je ime za igru i učitana fotografija
+drugog igrača, pa se oboje može prijaviti i blokirati — gost jednako kao
+prijavljeni igrač. Zato ide preko ovog socketa, a ne REST-a: gost nema
+Firebase token, a server ionako jamči za njegov `guest:<64 hex>` uid.
+
+| Klijent → server | Odgovor | Pravilo |
+|---|---|---|
+| `player.report { uid, reason, message? }` | `player.reported { uid }` | `uid` mora biti u tvojoj trenutnoj sobi (sjedalo ili gledatelj); `reason` ∈ `REPORT_REASONS` (`SPAM`, `OFFENSIVE`, `PERSONAL_DATA`, `OTHER`); `message` ≤ `LIMITS.reportMessageMax` |
+| `player.block { uid }` | `player.blocks { blocked }` | `uid` mora biti u tvojoj sobi; idempotentno |
+| `player.unblock { uid }` | `player.blocks { blocked }` | bilo koji uid s tvog popisa (lista u postavkama igre) |
+
+Odbijanje je `error` s `ref` = tip poruke: `ALREADY_REPORTED` (već imaš
+otvorenu prijavu na tog igrača), `RATE_LIMITED` (10 prijava na sat),
+`BAD_REQUEST` (sebe, igrač nije u sobi, backend nedostupan).
+
+Server prijave i blokade samo prosljeđuje backendu
+(`/api/internal/game-moderation/*`, isti `X-Internal-Token` kao profili i
+rezultati — `moderation.ts`); pohrana je ista tablica `user_blocks` koju piše
+web profil, pa blokada vrijedi na oba mjesta. Nakon svakog `hello` server
+pročita blokade igrača u oba smjera (`GET …/blocks/{uid}`, nikad ne koči
+prijavu — do odgovora igrač nema poznatih blokada), složi ih u `BlockGraph`
+i pošalje `player.blocks`.
+
+Što blokada radi, uvijek **u oba smjera**:
+
+- **reakcije** (`chat.reaction`) se ne isporučuju između njih dvojice;
+- **lobby** (`lobby.rooms`) ne prikazuje stol za kojim sjedi ili gleda netko
+  s kim si u blokadi (osim stola na kojem već imaš sjedalo);
+- **ulazak** (`room.join` / `room.joinByCode`) za novopridošlog je `error
+  BLOCKED` („Ne možeš ući u ovu sobu.") ako je za stolom netko s kim je u
+  blokadi — namjerno ne kaže tko, i vrijedi za javne i privatne sobe. Igrač
+  koji se vraća na **svoje** sjedalo prolazi: blokada ne izbacuje nikoga iz
+  partije koja je već u tijeku.
+- **klijent** briše `avatarUrl` blokiranog igrača iz svakog `room.state`
+  (`gameConnection.ts#scrubBlocked`), pa sjedalo pokazuje nacrtano lice ili
+  inicijale. Ime ostaje — stol mora ostati igriv.
+
+Nema „brzog spajanja" (matchmakinga) koji bi morao preskakati blokirane:
+stol se uvijek bira iz lobbyja ili kodom, a oba su puta gore pokrivena.
+
+UI: `frontend/src/game/components/PlayerModerationMenu.tsx` (⋮ uz svakog
+drugog čovjeka u retku sjedala u `RoomPanel`; prijava je app-ov
+`ReportDialog` sa `submit` preko socketa) i `BlockedPlayersList` u
+postavkama igre. Admin vidi prijave tipa `GAME_PLAYER` u istom redu
+„Prijave" kao i ostale.
+
 ## 4. Server (`@bela/server`)
 - `ws` biblioteka, jedan proces, sve u memoriji (v1: bez baze). Namjerno
   napuštena prazna soba nestaje odmah; nakon puknute veze vrijedi reconnect
@@ -1190,6 +1238,17 @@ demo lutka (`kind: "DEMO"`) i bot nisu. Partija 1 čovjek + 3 bota je i dalje
 `eligible: false` i ne ulazi ni u čiji omjer ni u karmu — od 2026-09-22 se
 samo **zabilježi** (§8.7) umjesto da nestane.
 
+**Partije protiv botova se ne broje (2026-10-12, vlasnik potvrdio):** stol s
+manje od dva čovjeka (1 čovjek + 3 bota) nikad ne ulazi u statistiku, omjer
+pobjeda ni karmu. To već slijedi iz pravila gore — s jednim čovjekom jedan tim
+je uvijek sav od botova — pa nije trebalo novo pravilo; s dva ili više ljudi
+vrijedi isto pravilo "oba tima imaju čovjeka" (dva čovjeka u istom paru protiv
+dva bota se također NE broje). Napuštanje partije skida karmu samo kad je za
+stolom ostao još neki pravi čovjek (`Room.reportConfirmedAbandonment`). Lokalni
+brojač partija za upit za ocjenu u trgovini (`frontend/src/game/util/appReview.ts`)
+namjerno broji i partije s botovima — on mjeri koliko netko igra, nije
+statistika.
+
 ### 8.2 Kategorije
 Kategorija = `targetScore` partije: `163 | 501 | 701 | 1001`. Globalna
 statistika = zbroj preko svih kategorija. „Brza 163" (§1.7) ima **svoju**
@@ -1290,6 +1349,24 @@ nije kritičan, partija za igrače nije pogođena.
 ```
 Prikaz: nova kartica na profilu (`frontend/src/pages/profile/`), uz postojeće
 `TournamentsCard`/`MyPairsCard` uzorak. hr + sl i18n, obavezno.
+
+**Detaljna statistika (2026-10-28, vlasnik, po uzoru na bela.fun).**
+`GET /user/me/game-stats/details` (`GameStatsDetailsDto`), uz — ne umjesto —
+gornjeg odgovora, jer `GameStatsDto` game server prosljeđuje i na stol.
+Dvije populacije se ne miješaju (vlasnik, 2026-10-28):
+- **Normalna partija** = svaki tim ima čovjeka (račun ili gost) ILI **demo
+  lutku**. Demo lutka je lažna OSOBA, pa se za igrača koji je igrao protiv
+  nje partija računa baš kao normalna, iako je Node javlja s
+  `eligible: false` (`GameResultPlayerRepository.NORMAL_GAME`). Normalne
+  partije čine omjer pobjeda (`GET /user/me/game-stats` i `vsHumans`),
+  nizove, formu zadnjih 10, najveću pobjedu, broj dijeljenja i aktivnost.
+- **Protiv botova** (`vsBots`) su partije u kojima jedan tim nema ni čovjeka
+  ni demo lutku — vježba; vode se kao zasebna statistika i ne ulaze ni u što
+  drugo.
+- **Karma se ne mijenja:** i dalje broji samo `eligible` partije (§8.6).
+Jedan ograničen upit (najnovijih 10 000 partija), presavijen u memoriji;
+pokrivaju ga `GameStatsDetailsTest` (čisti) i `GameStatsNormalGamesTest` (na bazi: ljudi, demo, botovi). Prikaz: `pages/profile/GameStatsDetails.tsx`
+unutar `GameStatsCard`.
 
 ### 8.6 Karma (pouzdanost) — NORMATIVNO (2026-09-21 redizajn)
 Karma je **mali cijeli broj 0..10** i prikazuje se uvijek kao `x/10`. Formula

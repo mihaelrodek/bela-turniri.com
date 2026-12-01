@@ -72,3 +72,20 @@ export function socialAuthErrorMessage(err: unknown): string | null {
             return null
     }
 }
+
+/** E-mail sign-up errors, shared by RegisterPage and the game's first-run
+ *  flow. "" means a cancelled social sign-in: handled, stay silent. */
+export function signUpErrorMessage(err: unknown): string {
+    const social = socialAuthErrorMessage(err)
+    if (social !== null) return social
+    switch (firebaseErrorCode(err)) {
+        case "auth/email-already-in-use":
+            return t("forms.register.error.emailInUse")
+        case "auth/invalid-email":
+            return t("forms.auth.invalidEmail")
+        case "auth/weak-password":
+            return t("forms.register.error.weakPassword")
+        default:
+            return err instanceof Error ? err.message : t("forms.register.error.generic")
+    }
+}

@@ -72,7 +72,7 @@ export function PairStatusPill({ matched }: { matched: boolean }) {
                 bg={matched ? "fg.subtle" : "green.solid"}
                 flexShrink="0"
             />
-            <Text fontSize="2xs" fontWeight="bold" letterSpacing="0.04em" whiteSpace="nowrap">
+            <Text fontSize="11px" /* was 2xs */ fontWeight="bold" letterSpacing="0.04em" whiteSpace="nowrap">
                 {matched
                     ? t("pages.findPair.badge.matched")
                     : t("pages.findPair.badge.searching")}

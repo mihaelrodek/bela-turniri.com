@@ -17,6 +17,8 @@ import { WebSocketServer } from "ws"
 import { LIMITS } from "@bela/protocol"
 import { createAuthenticator } from "./auth.js"
 import { createProfileLookup } from "./profiles.js"
+import { createModerationClient } from "./moderation.js"
+import type { ModerationClient } from "./moderation.js"
 import type { ProfileLookup } from "./profiles.js"
 import type { Authenticator } from "./auth.js"
 import { loadConfig, resolveTimings } from "./config.js"
@@ -51,6 +53,8 @@ export interface ServerOptions {
     profiles?: ProfileLookup
     /** Injectable for tests; defaults to `POST /internal/live-activity` on the backend. */
     liveActivity?: LiveActivityNotifier
+    /** Injectable for tests; defaults to `/internal/game-moderation/*` on the backend. */
+    moderation?: ModerationClient
 }
 
 export interface GameServer {
@@ -157,7 +161,8 @@ export async function createServer(options: ServerOptions = {}): Promise<GameSer
     // write invalidates the very cache the next read consults.
     const profiles = options.profiles ?? createProfileLookup(cfg)
     const auth = options.authenticator ?? createAuthenticator(cfg, profiles)
-    const hub = new Hub({ cfg, timings, rates, auth, lobby, profiles, liveActivity })
+    const moderation = options.moderation ?? createModerationClient(cfg)
+    const hub = new Hub({ cfg, timings, rates, auth, lobby, profiles, liveActivity, moderation })
 
     const httpServer = createHttpServer((req: IncomingMessage, res: ServerResponse) => {
         const path = pathnameOf(req.url)

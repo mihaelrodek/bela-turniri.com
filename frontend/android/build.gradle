@@ -5,10 +5,16 @@ buildscript {
     repositories {
         google()
         mavenCentral()
+        // Huawei AGC plugin + HMS SDKs (docs/HUAWEI.md §3). Huawei asks for
+        // its repo LAST, so Google/Maven Central artifacts never resolve here.
+        maven { url 'https://developer.huawei.com/repo/' }
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:8.13.0'
         classpath 'com.google.gms:google-services:4.4.4'
+        // Huawei AppGallery Connect plugin — reads agconnect-services.json;
+        // soft-applied in app/build.gradle exactly like google-services.
+        classpath 'com.huawei.agconnect:agcp:1.9.6.300'
         // Kotlin support for app/ (N4.4: BelaLiveActivityPlugin / LiveGameNotification /
         // BelaMessagingService). Version matches what Capacitor 8's own CLI
         // (`@capacitor/cli` migrate/update tasks, 8.5.1) pins for new projects.
@@ -25,6 +31,7 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        maven { url 'https://developer.huawei.com/repo/' }
     }
 }
 

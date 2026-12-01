@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react"
+import { useLayoutEffect, useRef } from "react"
 import { Box, useBreakpointValue } from "@chakra-ui/react"
 import type { Card as CardId, Seat } from "@bela/protocol"
 import type { TrickCard } from "@bela/engine"
-import { cardScatter, positionOf, positionVector } from "../util/seats"
+import { cardScatter, positionOf, positionVector, type TablePosition } from "../util/seats"
+import { MOTION, REDUCED_FADE_MS, mix, sampleAt, samplesDuration, springForDuration } from "../util/spring"
+import { RUSH_COLLECT_MS, collectRushed, playOrigin, trackCollect } from "../util/trickMotion"
 import PlayingCard from "./PlayingCard"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -14,10 +16,12 @@ import PlayingCard from "./PlayingCard"
    assigns one fixed angle and offset to each table position, so every trick
    forms the same pile.
 
-   The flight is 320 ms from the owner's edge at 45 % opacity, then the trick
-   holds (the page's TRICK_HOLD_MS) and slides to the winner. `prefers-
-   reduced-motion` — or the manual "Smanji animacije" — drops every
-   transition and the cards simply appear.
+   The flight is 320 ms from the owner's edge at 45 % opacity — MY card from
+   its real hand slot (2026-10-14) — then the trick holds (the page's
+   TRICK_HOLD_MS) and slides to the winner. Both moves are WAAPI springs
+   started from layout effects since 2026-10-14 (motion review; see the
+   effects in `ThrownCard`). `prefers-reduced-motion` — or the manual
+   "Smanji animacije" — makes both a 120 ms fade in place, never nothing.
 
    This component is PURE: what it is given is what is on the felt. It used to
    keep a sticky copy of the last non-empty trick, because the server clears
@@ -66,9 +70,78 @@ const FLY_IN: Record<PileSize, number> = { sm: 130, md: 170, ml: 200 }
 /** Where the trick slides to when collected. */
 const COLLECT: Record<PileSize, number> = { sm: 260, md: 340, ml: 400 }
 /** DESIGN §2.5: 320 ms in, 500 ms out. `COLLECT_MS` is exported because the
- *  page has to know when the sweep is finished before it clears the felt. */
+ *  page has to know when the sweep is finished before it clears the felt
+ *  (and `REDUCED_COLLECT_MS` for the reduced-motion fade, 2026-10-14). */
 const FLY_MS = 320
+/** A card leaving a seat's row of backs (landscape): the longer way gets
+ *  420 ms, and it starts at about a back's size against a trick card. */
+const FLY_FAR_MS = 420
+const FLY_FAR_SCALE = 0.7
 export const COLLECT_MS = 500
+export const REDUCED_COLLECT_MS = REDUCED_FADE_MS
+
+/** One card's place on the felt, in the pile's own (unscaled) pixels. */
+interface Pose {
+    x: number
+    y: number
+    rot: number
+    scale: number
+    opacity: number
+}
+
+const poseTransform = (pose: Pose) =>
+    `translate(-50%, -50%) translate(${pose.x}px, ${pose.y}px) rotate(${pose.rot}deg) scale(${pose.scale})`
+
+const mixPose = (from: Pose, to: Pose, p: number): Pose => ({
+    x: mix(from.x, to.x, p),
+    y: mix(from.y, to.y, p),
+    rot: mix(from.rot, to.rot, p),
+    scale: mix(from.scale, to.scale, p),
+    opacity: mix(from.opacity, to.opacity, Math.min(1, Math.max(0, p))),
+})
+
+/** The old curve, for `MOTION.springs` off. */
+const LEGACY_EASING = "cubic-bezier(0.22, 0.61, 0.36, 1)"
+
+/** A running move: what it is and its samples, so a later move can pick it
+ *  up from the presentation value (skill §3). */
+interface Move {
+    animation: Animation
+    from: Pose
+    to: Pose
+    samples: number[] | null
+    duration: number
+}
+
+/** Move `node` from one pose to another; the node's own style already holds
+ *  `to`, so the animation needs no fill and its end is the resting frame. */
+function animatePose(node: HTMLElement, from: Pose, to: Pose, durationMs: number): Move {
+    if (MOTION.springs) {
+        const samples = springForDuration(durationMs)
+        const frames = samples.map((p) => {
+            const pose = mixPose(from, to, p)
+            return { transform: poseTransform(pose), opacity: pose.opacity }
+        })
+        const duration = samplesDuration(samples)
+        return { animation: node.animate(frames, { duration, easing: "linear" }), from, to, samples, duration }
+    }
+    const animation = node.animate(
+        [
+            { transform: poseTransform(from), opacity: from.opacity },
+            { transform: poseTransform(to), opacity: to.opacity },
+        ],
+        { duration: durationMs, easing: LEGACY_EASING },
+    )
+    return { animation, from, to, samples: null, duration: durationMs }
+}
+
+/** Where a move is right now — its presentation value. */
+function presentPose(move: Move): Pose {
+    const elapsed = Number(move.animation.currentTime ?? 0)
+    if (move.samples) return mixPose(move.from, move.to, sampleAt(move.samples, elapsed).progress)
+    // The legacy curve: close enough to read it as linear for a hand-off.
+    return mixPose(move.from, move.to, Math.min(1, elapsed / move.duration))
+}
 
 function ThrownCard({
     entry,
@@ -79,6 +152,7 @@ function ThrownCard({
     animateIn,
     collectTo,
     reducedMotion,
+    flyFrom,
 }: {
     entry: TrickCard
     /** Play order within the trick — later cards lie on top. */
@@ -92,54 +166,133 @@ function ThrownCard({
     animateIn: boolean
     collectTo: Seat | null
     reducedMotion: boolean
+    /** Where another seat's card REALLY comes from — its row of backs, in
+     *  the pile's own (unscaled) px from the centre — when the table shows
+     *  backs (landscape). Null: the fixed `FLY_IN` distance. */
+    flyFrom?: (position: TablePosition) => { x: number; y: number } | null
 }) {
-    const [landed, setLanded] = useState(reducedMotion || !animateIn)
-
-    useEffect(() => {
-        if (reducedMotion || !animateIn) {
-            setLanded(true)
-            return
-        }
-        // One frame at the start position, then the transition runs.
-        const id = requestAnimationFrame(() => setLanded(true))
-        return () => cancelAnimationFrame(id)
-    }, [reducedMotion, animateIn])
+    const nodeRef = useRef<HTMLDivElement | null>(null)
+    const moveRef = useRef<Move | null>(null)
 
     const position = positionOf(entry.seat, mySeat)
     const vector = positionVector(position)
     const { tilt, dx, dy } = cardScatter(entry.seat, mySeat)
 
-    let transform: string
-    let opacity = 1
-    if (collectTo !== null) {
-        const away = positionVector(positionOf(collectTo, mySeat))
-        transform = `translate(-50%, -50%) translate(${away.x * COLLECT[size]}px, ${away.y * COLLECT[size]}px) rotate(${tilt}deg) scale(0.7)`
-        opacity = 0
-    } else if (!landed) {
-        transform = `translate(-50%, -50%) translate(${vector.x * FLY_IN[size]}px, ${vector.y * FLY_IN[size]}px) rotate(${tilt * 1.6}deg) scale(0.88)`
-        opacity = 0.45
-    } else {
-        // The top seat's transient status chip sits immediately above the
-        // trick. Pull only that card a little toward the centre so the chip
-        // reads above it instead of touching its top edge.
-        const baseY = flat ? FLAT_REST_Y : REST_Y[size]
-        const restX = flat ? FLAT_REST_X : REST_X[size]
-        const restY = position === "top" ? baseY - 8 : baseY
-        transform = `translate(-50%, -50%) translate(${vector.x * restX + dx}px, ${vector.y * restY + dy}px) rotate(${tilt}deg)`
-    }
+    // The top seat's transient status chip sits immediately above the
+    // trick. Pull only that card a little toward the centre so the chip
+    // reads above it instead of touching its top edge.
+    const baseY = flat ? FLAT_REST_Y : REST_Y[size]
+    const restX = flat ? FLAT_REST_X : REST_X[size]
+    const restY = position === "top" ? baseY - 8 : baseY
+    const rest: Pose = { x: vector.x * restX + dx, y: vector.y * restY + dy, rot: tilt, scale: 1, opacity: 1 }
+    const away = collectTo !== null ? positionVector(positionOf(collectTo, mySeat)) : null
+    const collected: Pose | null = away
+        ? { x: away.x * COLLECT[size], y: away.y * COLLECT[size], rot: tilt, scale: 0.7, opacity: 0 }
+        : null
+    const resting = collected ?? rest
+    // Read by the layout effects below, which run once per edge and must
+    // not restart when a re-render hands them a new object.
+    const poses = useRef({ rest, collected })
+    poses.current = { rest, collected }
+
+    /* THE FLY-IN (2026-10-14, motion review F2/F9). WAAPI from a LAYOUT
+       effect — the old `requestAnimationFrame` + `setState` start relied on
+       React painting before the passive effect, the same fragile shape that
+       made the declarations flicker (DESIGN "Bez treptanja"); now the first
+       painted frame is the first keyframe. A critically damped spring
+       (`MOTION.springs`) at the old 320 ms.
+
+       MY card (`MOTION.flightFromSlot`) starts where it really was: the
+       hand slot `Hand` measured at the tap (`playOrigin`), at that
+       slot's size and upright, fully opaque — it is the same card carrying
+       on, not one conjured at a point 170 px below the centre. Everybody
+       else's still comes in from their seat's direction at 45 % opacity.
+       Reduced motion: a 120 ms fade in place. */
+    useLayoutEffect(() => {
+        const node = nodeRef.current
+        if (!node || !animateIn || typeof node.animate !== "function") return
+        if (reducedMotion) {
+            node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: REDUCED_FADE_MS, easing: "ease-out" })
+            return
+        }
+        const to = poses.current.rest
+        let from: Pose = {
+            x: vector.x * FLY_IN[size],
+            y: vector.y * FLY_IN[size],
+            rot: tilt * 1.6,
+            scale: 0.88,
+            opacity: 0.45,
+        }
+        let duration = FLY_MS
+        // From the owner's backs when the table draws them (landscape,
+        // 2026-10-29, owner: "nije prirodno kako karte lete iz ruke"): the
+        // card leaves the fan at a back's size, fully opaque, and takes a
+        // little longer for the longer way.
+        const far = mySeat !== null && entry.seat === mySeat ? null : flyFrom?.(position) ?? null
+        if (far) {
+            from = { x: far.x, y: far.y, rot: tilt * 1.6, scale: FLY_FAR_SCALE, opacity: 1 }
+            duration = FLY_FAR_MS
+        }
+        const origin = MOTION.flightFromSlot && mySeat !== null && entry.seat === mySeat ? playOrigin(entry.card) : null
+        if (origin) {
+            // The node is at rest (its style) inside the pile's
+            // `scale(--pile-k)`. Its bounding box is the tilted card's,
+            // centred on the card; the on-screen width of the UNtilted card
+            // follows from the box and the tilt, and with it the pile's
+            // scale — whatever zoom or scale sits above.
+            const box = node.getBoundingClientRect()
+            const w = node.offsetWidth
+            const h = node.offsetHeight
+            const rad = Math.abs(to.rot * Math.PI / 180)
+            const screenW = box.width / (Math.cos(rad) + (h / Math.max(1, w)) * Math.sin(rad))
+            const k = w > 0 && screenW > 0 ? screenW / w : 1
+            const shiftX = (origin.left + origin.width / 2 - (box.left + box.width / 2)) / k
+            const shiftY = (origin.top + origin.height / 2 - (box.top + box.height / 2)) / k
+            if (Number.isFinite(shiftX) && Number.isFinite(shiftY) && w > 0) {
+                from = { x: to.x + shiftX, y: to.y + shiftY, rot: 0, scale: origin.width / (w * k), opacity: 1 }
+            }
+        }
+        const move = animatePose(node, from, to, duration)
+        moveRef.current = move
+        return () => move.animation.cancel()
+        // Mount-only by design: a card flies in once.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    /* THE SWEEP. From wherever the card is NOW — mid-flight if its fly-in
+       is still running (a rushed trick, skill §3: never from the target) —
+       to the winner, fading out. 500 ms, or `RUSH_COLLECT_MS` when the
+       leader tapped through the dwell (`MOTION.skipTrick`); a sweep already
+       running is hurried by `rushCollect` itself. Reduced motion: a 120 ms
+       fade where the card lies. */
+    useLayoutEffect(() => {
+        const node = nodeRef.current
+        const target = poses.current.collected
+        if (!node || target === null || typeof node.animate !== "function") return
+        const running = moveRef.current
+        const from = running && running.animation.playState === "running" ? presentPose(running) : poses.current.rest
+        running?.animation.cancel()
+        if (reducedMotion) {
+            node.animate([{ opacity: from.opacity }, { opacity: 0 }], { duration: REDUCED_FADE_MS, easing: "ease-in" })
+            return
+        }
+        const move = animatePose(node, from, target, collectRushed() ? RUSH_COLLECT_MS : COLLECT_MS)
+        moveRef.current = move
+        const untrack = trackCollect(move.animation)
+        return () => {
+            untrack()
+            move.animation.cancel()
+        }
+    }, [collectTo, reducedMotion])
 
     return (
         <Box
+            ref={nodeRef}
             position="absolute"
             left="0"
             top="0"
             zIndex={order + 1}
-            style={{ transform, opacity }}
-            transition={
-                reducedMotion
-                    ? "none"
-                    : `transform ${collectTo !== null ? COLLECT_MS : FLY_MS}ms cubic-bezier(0.22, 0.61, 0.36, 1), opacity ${collectTo !== null ? COLLECT_MS : FLY_MS}ms ease-out`
-            }
+            style={{ transform: poseTransform(resting), opacity: resting.opacity }}
         >
             <PlayingCard card={entry.card} size={size} />
         </Box>
@@ -154,6 +307,7 @@ export default function TrickArea({
     reducedMotion = false,
     size: sizeOverride,
     flat = false,
+    flyFrom,
 }: {
     /** Cards on the table — `view.trick.cards`, or the resolved trick while
      *  a TRICK_WON event is being shown. */
@@ -166,6 +320,8 @@ export default function TrickArea({
     size?: PileSize
     /** The landscape table's flatter, wider cross (2026-10-12). */
     flat?: boolean
+    /** See `ThrownCard`. */
+    flyFrom?: (position: TablePosition) => { x: number; y: number } | null
     /** Kept in the component contract for game-state callers. The current
      * design deliberately does not mark the card that is holding the trick. */
     holdingSeat?: Seat | null
@@ -211,6 +367,9 @@ export default function TrickArea({
             // factor worked out from the real screen, instead of the three
             // media-query steps this used to carry. The seat clearances in
             // tableStyles.ts are multiplied by the same variable.
+            // `Table` measures this zero-size anchor (the pile's centre on
+            // screen) for a thrown card's flight from a seat's backs.
+            data-trick-anchor=""
             css={{ transform: "scale(var(--pile-k, 1))" }}
         >
             {cards.map((entry, index) => (
@@ -221,6 +380,7 @@ export default function TrickArea({
                     mySeat={mySeat}
                     size={size}
                     flat={flat}
+                    flyFrom={flyFrom}
                     animateIn={entry.card === flyIn}
                     collectTo={collectTo}
                     reducedMotion={reducedMotion}

@@ -12,6 +12,7 @@ import {
     Stack,
     Text,
     VStack,
+    type SystemStyleObject,
 } from "@chakra-ui/react"
 import { FiEye, FiEyeOff } from "react-icons/fi"
 import { loadFirebaseAuth } from "../firebase"
@@ -22,6 +23,7 @@ import { ConsentNotice } from "../components/auth/ConsentGate"
 import { SocialAuthButtons } from "../components/auth/SocialAuthButtons"
 import { nextFromState, pickSafeNext } from "../utils/safeNextPath"
 import { t, useTranslation } from "../i18n"
+import { TABLET } from "../utils/tablet"
 import { homePath, siteName } from "../site"
 import BrandMark from "../components/BrandMark"
 
@@ -47,6 +49,14 @@ function authErrorMessage(err: unknown): string {
             return err instanceof Error ? err.message : t("forms.login.error.generic")
     }
 }
+
+/* Desktop card in a short window (2026-10-30, owner: "Već imam račun" from
+   the game's welcome card landed on a page that scrolled): the site header
+   already shows the mark, so it goes, and the gaps tighten. Never on a
+   tablet (its own layout) or a phone (no card there). */
+const shortDesktop = (styles: SystemStyleObject): SystemStyleObject => ({
+    "@media (min-width: 48em) and (max-height: 900px)": { "html:not([data-tablet]) &": styles },
+})
 
 export default function LoginPage() {
     const navigate = useNavigate()
@@ -141,19 +151,24 @@ export default function LoginPage() {
     }
 
     return (
-        <Box maxW="440px" mx="auto" px={{ base: "4", md: "0" }} py={{ base: "6", md: "10" }}>
+        // Tablet (2026-10-29, owner): use the width.
+        // Phone: no card around the form (2026-10-28, owner: "kompaktnije
+        // za mob") — the screen is the card, so the frame, its padding and
+        // the outer gutter only pushed the fields down. md+ keeps the card.
+        <Box maxW="440px" mx="auto" px={{ base: "4", md: "0" }} py={{ base: "4", md: "10" }} css={{ [TABLET]: { maxW: "520px", p: "8" }, ...shortDesktop({ py: "2" }) }}>
             <VStack
                 align="stretch"
-                gap="5"
-                p={{ base: "5", md: "6" }}
+                gap={{ base: "4", md: "5" }}
+                p={{ base: "0", md: "6" }}
                 rounded="2xl"
-                bg="bg.panel"
-                borderWidth="1px"
+                bg={{ base: "transparent", md: "bg.panel" }}
+                borderWidth={{ base: "0", md: "1px" }}
                 borderColor="border.subtle"
-                shadow="card"
+                shadow={{ base: "none", md: "card" }}
+                css={shortDesktop({ gap: "3", px: "6", py: "5" })}
             >
-                <VStack gap="2" textAlign="center">
-                    <BrandMark alt={siteName} boxSize="44px" mx="auto" />
+                <VStack gap="2" textAlign="center" css={shortDesktop({ gap: "1" })}>
+                    <BrandMark alt={siteName} boxSize="44px" mx="auto" css={shortDesktop({ display: "none" })} />
                     <Heading size="xl">{t("forms.login.heading")}</Heading>
                     <Text color="fg.muted" fontSize="sm">{t("forms.login.subtitle")}</Text>
                 </VStack>
@@ -178,7 +193,7 @@ export default function LoginPage() {
                 </HStack>
 
                 <form onSubmit={onSubmit} noValidate>
-                    <VStack align="stretch" gap="4">
+                    <VStack align="stretch" gap="4" css={shortDesktop({ gap: "3" })}>
                         <Field.Root required invalid={touched && !emailResult.ok}>
                             <Field.Label>{t("forms.auth.email")}</Field.Label>
                             <Input

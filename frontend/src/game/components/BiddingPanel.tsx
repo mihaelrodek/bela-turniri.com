@@ -89,7 +89,7 @@ export default function BiddingPanel({
                 >
                     <Flex direction="column" align="center" gap="0.5">
                         <SuitGlyph suit={suit} size={24} />
-                        <Text fontSize="9px" fontWeight="semibold" textTransform="capitalize" lineHeight="1">
+                        <Text fontSize="11px" /* was 9px — 2026-10-14, HIG review */ fontWeight="semibold" textTransform="capitalize" lineHeight="1">
                             {t(suitKey(suit))}
                         </Text>
                     </Flex>
@@ -130,7 +130,7 @@ export default function BiddingPanel({
                     borderStyle="dashed"
                     borderColor="live"
                 >
-                    <Text fontSize="10px" fontWeight="bold" color="live" textAlign="center" maxW="64px" lineHeight="1.2">
+                    <Text fontSize="11px" /* was 10px — 2026-10-14, HIG review */ fontWeight="bold" color="live" textAlign="center" maxW="64px" lineHeight="1.2">
                         {t("game.bidding.mustCall")}
                     </Text>
                 </Flex>

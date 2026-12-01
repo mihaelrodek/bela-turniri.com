@@ -109,6 +109,8 @@ export const pages: PagesDict = {
     "tournaments.missingLocation.other":
         "{n} turnirjev nima vnesene lokacije, zato niso prikazani v filtru razdalje.",
 
+    // Home h1 (2026-10-14, art-director pass): the listing had no title at all.
+    "tournaments.homeTitle": "Turnirji v beli",
     "tournaments.finishedHeading": "Zaključeni turnirji",
     "tournaments.empty.finishedErrorTitle": "Zaključenih turnirjev ni mogoče naložiti",
     "tournaments.empty.finishedEmptyTitle": "Še ni zaključenih turnirjev",

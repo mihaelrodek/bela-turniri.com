@@ -218,20 +218,47 @@ class ContentReportAndBlockTest {
 
     @Test
     @TestSecurity(user = "reporter")
-    void theEleventhReportInAnHourIsRateLimited() {
-        for (int i = 0; i < ContentReportService.MAX_PER_WINDOW; i++) {
-            given().contentType(ContentType.JSON)
-                    .body(reportBody("TOURNAMENT", theirTournamentUuid, "SPAM", "br " + i))
-                    .when().post("/reports")
-                    .then().statusCode(201);
-        }
+    void aSecondOpenReportOnTheSameTargetIsAConflict() {
         given().contentType(ContentType.JSON)
-                .body(reportBody("TOURNAMENT", theirTournamentUuid, "SPAM", "jedanaesti"))
+                .body(reportBody("TOURNAMENT", theirTournamentUuid, "SPAM", "prvi"))
+                .when().post("/reports").then().statusCode(201);
+        given().contentType(ContentType.JSON)
+                .body(reportBody("TOURNAMENT", theirTournamentUuid, "SPAM", "drugi"))
                 .when().post("/reports")
-                .then().statusCode(429).body(containsString("RATE_LIMITED"));
+                .then().statusCode(409).body(containsString("ALREADY_REPORTED"));
 
-        assertEquals(ContentReportService.MAX_PER_WINDOW,
-                (int) scalar("select count(*) from content_reports where reporter_uid = '" + reporterUid + "'"));
+        assertEquals(1L, scalar("select count(*) from content_reports where reporter_uid = '" + reporterUid + "'"));
+    }
+
+    @Test
+    @TestSecurity(user = "reporter")
+    void theEleventhReportInAnHourIsRateLimited() {
+        // One open report per reporter/target (2026-10-12), so each report
+        // needs its own target.
+        int max = ContentReportService.MAX_PER_WINDOW;
+        List<String> targets = distinctTournamentUuids(max + 1);
+        try {
+            for (int i = 0; i < max; i++) {
+                given().contentType(ContentType.JSON)
+                        .body(reportBody("TOURNAMENT", targets.get(i), "SPAM", "br " + i))
+                        .when().post("/reports")
+                        .then().statusCode(201);
+            }
+            given().contentType(ContentType.JSON)
+                    .body(reportBody("TOURNAMENT", targets.get(max), "SPAM", "jedanaesti"))
+                    .when().post("/reports")
+                    .then().statusCode(429).body(containsString("RATE_LIMITED"));
+
+            assertEquals(max,
+                    (int) scalar("select count(*) from content_reports where reporter_uid = '" + reporterUid + "'"));
+        } finally {
+            QuarkusTransaction.requiringNew().run(() -> {
+                em.createNativeQuery("delete from content_reports where reporter_uid = :u")
+                        .setParameter("u", reporterUid).executeUpdate();
+                em.createNativeQuery("delete from tournaments where uuid in (:ids)")
+                        .setParameter("ids", targets.stream().map(UUID::fromString).toList()).executeUpdate();
+            });
+        }
     }
 
     @Test
@@ -358,6 +385,24 @@ class ContentReportAndBlockTest {
     }
 
     /* ---------- helpers ---------- */
+
+    /** Persist {@code n} extra tournaments owned by somebody else; returns their uuids. */
+    private List<String> distinctTournamentUuids(int n) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            List<String> out = new java.util.ArrayList<>();
+            for (int i = 0; i < n; i++) {
+                Tournaments t = new Tournaments();
+                t.setName("Report test RATE " + UUID.randomUUID());
+                t.setStatus(TournamentStatus.DRAFT);
+                t.setCreatedByUid(ownerUid);
+                t.setCreatedAt(OffsetDateTime.now());
+                em.persist(t);
+                em.flush();
+                out.add(t.getUuid().toString());
+            }
+            return out;
+        });
+    }
 
     private void asUser(String uid) {
         me.uid = uid;

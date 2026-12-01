@@ -12,34 +12,18 @@ import {
     Text,
     VStack,
 } from "@chakra-ui/react"
-import { FiEye, FiEyeOff } from "react-icons/fi"
+import { FiChevronLeft, FiEye, FiEyeOff, FiMail } from "react-icons/fi"
 import { useAuth } from "../auth/authContextValue"
-import { firebaseErrorCode, socialAuthErrorMessage } from "../auth/authErrors"
+import { signUpErrorMessage as authErrorMessage } from "../auth/authErrors"
 import { NAME_MAX, normalizeEmail, normalizeName, validateEmail, validateName, validatePassword } from "../auth/validation"
 import { ConsentCheckbox } from "../components/auth/ConsentGate"
 import { SocialAuthButtons } from "../components/auth/SocialAuthButtons"
 import { nextFromState, pickSafeNext } from "../utils/safeNextPath"
-import { t, useTranslation } from "../i18n"
+import { readPendingOnboarding } from "../game/hooks/onboardingPending"
+import { useTranslation } from "../i18n"
+import { TABLET } from "../utils/tablet"
 import { homePath, siteName } from "../site"
 import BrandMark from "../components/BrandMark"
-
-function authErrorMessage(err: unknown): string {
-    // Shared with LoginPage — cancellations and the social-provider codes are
-    // identical on both screens; "" means "handled, stay silent".
-    const social = socialAuthErrorMessage(err)
-    if (social !== null) return social
-    const code = firebaseErrorCode(err)
-    switch (code) {
-        case "auth/email-already-in-use":
-            return t("forms.register.error.emailInUse")
-        case "auth/invalid-email":
-            return t("forms.auth.invalidEmail")
-        case "auth/weak-password":
-            return t("forms.register.error.weakPassword")
-        default:
-            return err instanceof Error ? err.message : t("forms.register.error.generic")
-    }
-}
 
 export default function RegisterPage() {
     const navigate = useNavigate()
@@ -48,7 +32,8 @@ export default function RegisterPage() {
     const { signUp, signInWithGoogle, signInWithApple, user, loading: authLoading } = useAuth()
     const { t } = useTranslation()
 
-    const [name, setName] = useState("")
+    // Coming from the game's first-run flow: the name typed there.
+    const [name, setName] = useState(() => readPendingOnboarding()?.name ?? "")
     const [email, setEmail] = useState("")
     const [password, setPassword] = useState("")
     const [confirm, setConfirm] = useState("")
@@ -60,6 +45,11 @@ export default function RegisterPage() {
     // account — email/password AND the two social buttons — so all three are
     // gated on the same checkbox rather than only the form's submit.
     const [consent, setConsent] = useState(false)
+    // Two views (2026-10-28, owner): first the ways in — Apple, Google and
+    // "no account, sign me up by e-mail" — and only that last one opens the
+    // form. Arriving with the onboarding name in hand still starts on the
+    // choices; the name is waiting in the form if they pick e-mail.
+    const [showForm, setShowForm] = useState(false)
     // Set once the user has tried to submit; from then on every field shows
     // its own inline error instead of one combined banner — same pattern as
     // ContactPage.tsx / LoginPage.tsx.
@@ -131,16 +121,20 @@ export default function RegisterPage() {
     }
 
     return (
-        <Box maxW="440px" mx="auto" px={{ base: "4", md: "0" }} py={{ base: "6", md: "10" }}>
+        // Tablet (2026-10-29, owner): use the width.
+        // Phone: no card around the form (2026-10-28, owner: "kompaktnije
+        // za mob") — the screen is the card, so the frame, its padding and
+        // the outer gutter only pushed the fields down. md+ keeps the card.
+        <Box maxW="440px" mx="auto" px={{ base: "4", md: "0" }} py={{ base: "4", md: "10" }} css={{ [TABLET]: { maxW: "520px", p: "8" } }}>
             <VStack
                 align="stretch"
-                gap="5"
-                p={{ base: "5", md: "6" }}
+                gap={{ base: "4", md: "5" }}
+                p={{ base: "0", md: "6" }}
                 rounded="2xl"
-                bg="bg.panel"
-                borderWidth="1px"
+                bg={{ base: "transparent", md: "bg.panel" }}
+                borderWidth={{ base: "0", md: "1px" }}
                 borderColor="border.subtle"
-                shadow="card"
+                shadow={{ base: "none", md: "card" }}
             >
                 <VStack gap="2" textAlign="center">
                     <BrandMark alt={siteName} boxSize="44px" mx="auto" />
@@ -148,24 +142,38 @@ export default function RegisterPage() {
                     <Text color="fg.muted" fontSize="sm">{t("forms.register.subtitle")}</Text>
                 </VStack>
 
-                <ConsentCheckbox checked={consent} onChange={setConsent} />
+                {!showForm && (
+                    <>
+                        <ConsentCheckbox checked={consent} onChange={setConsent} />
+                        <SocialAuthButtons
+                            googleLabel={t("forms.register.googleButton")}
+                            appleLabel={t("forms.register.appleButton")}
+                            onGoogle={() => onSocial(signInWithGoogle)}
+                            onApple={() => onSocial(signInWithApple)}
+                            disabled={submitting || !consent}
+                        />
+                        <HStack gap="3" color="fg.subtle" fontSize="xs">
+                            <Box flex="1" h="1px" bg="border.subtle" />
+                            <Text>{t("forms.auth.orDivider")}</Text>
+                            <Box flex="1" h="1px" bg="border.subtle" />
+                        </HStack>
+                        <Button variant="outline" size="lg" onClick={() => { setError(null); setShowForm(true) }}>
+                            <FiMail /> {t("forms.register.emailChoice")}
+                        </Button>
+                        {error && (
+                            <Box borderWidth="1px" borderColor="red.muted" bg="red.subtle" rounded="md" p="2">
+                                <Text fontSize="sm" color="red.fg">{error}</Text>
+                            </Box>
+                        )}
+                    </>
+                )}
 
-                <SocialAuthButtons
-                    googleLabel={t("forms.register.googleButton")}
-                    appleLabel={t("forms.register.appleButton")}
-                    onGoogle={() => onSocial(signInWithGoogle)}
-                    onApple={() => onSocial(signInWithApple)}
-                    disabled={submitting || !consent}
-                />
-
-                <HStack gap="3" color="fg.subtle" fontSize="xs">
-                    <Box flex="1" h="1px" bg="border.subtle" />
-                    <Text>{t("forms.auth.orDivider")}</Text>
-                    <Box flex="1" h="1px" bg="border.subtle" />
-                </HStack>
-
+                {showForm && (
                 <form onSubmit={onSubmit} noValidate>
                     <VStack align="stretch" gap="4">
+                        <Button type="button" variant="ghost" size="sm" alignSelf="flex-start" ms="-2" color="fg.muted" onClick={() => { setError(null); setShowForm(false) }}>
+                            <FiChevronLeft /> {t("forms.register.backToOptions")}
+                        </Button>
                         <Field.Root invalid={touched && !nameResult.ok}>
                             <Field.Label>{t("forms.register.nameLabel")} <Box as="span" color="fg.muted" fontSize="xs">{t("forms.register.nameOptional")}</Box></Field.Label>
                             <Input
@@ -257,6 +265,8 @@ export default function RegisterPage() {
                             )}
                         </Field.Root>
 
+                        <ConsentCheckbox checked={consent} onChange={setConsent} />
+
                         {error && (
                             <Box borderWidth="1px" borderColor="red.muted" bg="red.subtle" rounded="md" p="2">
                                 <Text fontSize="sm" color="red.fg">{error}</Text>
@@ -275,6 +285,7 @@ export default function RegisterPage() {
                         </Button>
                     </VStack>
                 </form>
+                )}
 
                 <Text fontSize="sm" color="fg.muted" textAlign="center">
                     {t("forms.register.hasAccount")}{" "}

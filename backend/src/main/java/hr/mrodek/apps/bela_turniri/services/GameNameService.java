@@ -73,7 +73,7 @@ public class GameNameService {
      * characters. Nothing else is allowed anywhere near the key of a row we
      * store on someone's behalf.
      */
-    private static final Pattern GUEST_UID = Pattern.compile("guest:[0-9a-fA-F]{64}");
+    public static final Pattern GUEST_UID = Pattern.compile("guest:[0-9a-fA-F]{64}");
     private static final Pattern ACCOUNT_UID = Pattern.compile("[A-Za-z0-9_-]{1,128}");
 
     @Inject GameNameRepository gameNames;
@@ -153,7 +153,8 @@ public class GameNameService {
     }
 
     /** True for a Firebase UID or a well-formed {@code guest:<64 hex>} id. */
-    private static boolean isValidUid(String uid) {
+    /** True for a uid shape the game server can present (Firebase uid or {@code guest:} + 64 hex). */
+    public static boolean isValidUid(String uid) {
         if (uid == null || uid.isBlank() || uid.length() > MAX_UID_LENGTH) return false;
         return GUEST_UID.matcher(uid).matches() || ACCOUNT_UID.matcher(uid).matches();
     }

@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { Badge, Box, Button, Flex, HStack, Heading, IconButton, Input, InputGroup, SimpleGrid, Skeleton, SkeletonCircle, Text, VStack, VisuallyHidden, chakra } from "@chakra-ui/react"
-import { FiClock, FiLogIn, FiLogOut, FiPlus, FiSearch, FiSettings, FiUsers } from "react-icons/fi"
+import { Badge, Box, Button, Flex, HStack, Heading, IconButton, Input, InputGroup, Portal, SimpleGrid, Skeleton, SkeletonCircle, Text, VStack, VisuallyHidden, chakra } from "@chakra-ui/react"
+import { FiBookOpen, FiClock, FiLogIn, FiLogOut, FiPlus, FiSearch, FiSettings, FiUsers, FiWifiOff } from "react-icons/fi"
 import type { RoomStatus, RoomSummary, TargetScore } from "@bela/protocol"
 import type { CreateGameOptions } from "../components/CreateGameDialog"
 import EmptyState from "../../components/EmptyState"
 import { MOBILE_TABBAR_CLEARANCE, NAVBAR_TOP } from "../../components/navChrome"
 import { SHORT_LANDSCAPE } from "../../utils/shortLandscape"
+import { TABLET } from "../../utils/tablet"
+import { FOLD_WIDE } from "../../utils/formFactor"
+import { NATIVE_TAB_BAR_H, useNativeTabBarVisible } from "../../components/nativeTabBarState"
 import { useDocumentHead } from "../../hooks/useDocumentHead"
 import { useTranslation } from "../../i18n"
 import { showError } from "../../toaster"
@@ -20,15 +23,18 @@ import GameSettingsSheet from "../components/GameSettingsSheet"
 import RoomListItem from "../components/RoomListItem"
 import { preloadDeck } from "../cards/madjarice/preload"
 import { useGamePrefs } from "../hooks/useGamePrefs"
-import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion"
+import { usePrefersReducedMotion, useReduceMotionAttribute } from "../hooks/usePrefersReducedMotion"
+import { DESIGN } from "../../designFlags"
 import { formatCountdown, useHoldCountdown } from "../hooks/useHoldCountdown"
 import { useGameSocket } from "../hooks/useGameSocket"
+import { useSlowConnection } from "../hooks/useSlowConnection"
 import { RoomCardSkeletons } from "../components/GameLobbySkeleton"
 import { useAuth } from "../../auth/authContextValue"
 import { gameLearnPath } from "../../site"
 import { readStickyRoomId } from "../activeRoomKey"
 import LearnPromptDialog from "../learn/LearnPromptDialog"
 import { learnIdentity, readLearnEntry, saveLearnAnswer } from "../learn/learnStorage"
+import { readPendingOnboarding } from "../hooks/onboardingPending"
 
 /* ──────────────────────────────────────────────────────────────────────────
    GameLobbyPage (/igra) — one header row (player, stats, create, settings),
@@ -82,7 +88,14 @@ function ActiveGameCard({
                 whole thing reads as one line: [badge] name … [resume]. */}
             <Flex align="center" justify="space-between" gap="2" wrap={{ base: "wrap", md: "nowrap" }}>
                 <HStack gap="2" minW="0" flex="1">
-                    <Badge size="sm" variant="subtle" colorPalette={status === "PLAYING" ? "green" : "gray"} flexShrink={0}>
+                    <Badge size="sm" variant="subtle"
+                        /* "Igra u tijeku" is `live` (orange → live in system.ts),
+                           like the card's own border — the badge was `green`
+                           (= teal "plaćeno / uspjeh"), two colours for one
+                           state in one card (2026-10-14, design review,
+                           art-director-critique C1). */
+                        colorPalette={status === "PLAYING" ? (DESIGN.oneColourOneMeaning ? "orange" : "green") : "gray"}
+                        flexShrink={0}>
                         {t(`game.active.status.${status}`)}
                     </Badge>
                     <Text fontFamily="heading" fontWeight="semibold" minW="0" truncate>{roomName}</Text>
@@ -299,6 +312,9 @@ export default function GameLobbyPage() {
 
     const systemReducedMotion = usePrefersReducedMotion()
     const reducedMotion = systemReducedMotion || gamePrefs.reduceMotion
+    // The lobby's dialogs and sheets fade instead of sliding when reduced
+    // (2026-10-14, design review; the global rule lives in index.css).
+    useReduceMotionAttribute(reducedMotion)
 
     /* Text and chips combine (AND). "Ima mjesta" is `seatsTaken` against the
        four seats the summary always carries, narrowed to LOBBY — a PLAYING
@@ -319,6 +335,18 @@ export default function GameLobbyPage() {
     }, [socket.rooms, search, statusFilter, publicOnly, targetFilter])
 
     const connected = socket.status === "open"
+    /* The game server not answering for a while (2026-10-12): the grey cards
+       alone looked like a slow page forever. After 8 s they say so, and
+       point at the one part of the game that needs no server — the lessons
+       and their practice game. */
+    const serverSlow = useSlowConnection(socket.status, 8000)
+    const filtersOn = search.trim() !== "" || statusFilter !== null || publicOnly || targetFilter !== null
+    const clearFilters = () => {
+        setSearch("")
+        setStatusFilter(null)
+        setPublicOnly(false)
+        setTargetFilter(null)
+    }
 
     const create = (options: CreateGameOptions) => {
         wantsRoomRef.current = true
@@ -366,6 +394,7 @@ export default function GameLobbyPage() {
        leave it). The client is not the boundary: the server refuses the same
        thing whatever this page does. */
     const active = socket.activeSeat
+    const tabBarVisible = useNativeTabBarVisible()
     const blocked = active !== null
 
     /* "ZNAŠ LI KARTATI BELU?" (2026-09-29, owner request) — asked once per
@@ -383,8 +412,13 @@ export default function GameLobbyPage() {
     const { user } = useAuth()
     const learnWho = learnIdentity(user?.uid)
     const [learnAnswered, setLearnAnswered] = useState<string | null>(null)
+    // A signed-in player who answered during onboarding has the answer
+    // parked (`onboardingPending`) until GameIdentityGate's effect moves it
+    // into learnStorage — after this first render. Count the parked answer
+    // as an answer so they are never asked twice (2026-11-09, review).
     const learnUnasked = useMemo(
-        () => learnAnswered !== learnWho && readLearnEntry(learnWho) === null,
+        () => learnAnswered !== learnWho && readLearnEntry(learnWho) === null
+            && (learnWho === learnIdentity(null) || readPendingOnboarding()?.learn == null),
         [learnWho, learnAnswered],
     )
     const [learnReady, setLearnReady] = useState(false)
@@ -407,7 +441,14 @@ export default function GameLobbyPage() {
         <Box maxW="1040px" mx="auto" pb={{ base: `calc(${MOBILE_TABBAR_CLEARANCE} + 96px)`, md: "8" }}
             // Phone held sideways (2026-10-12, owner): no tab bar to clear,
             // only the (shorter) "Nova igra" dock below.
-            css={{ [SHORT_LANDSCAPE]: { pb: "calc(72px + var(--safe-bottom))" } }}>
+            // Tablet (2026-10-28, owner): the dock is back at the bottom
+            // (see it below), so the page keeps the phone's clearance under
+            // the last row of rooms.
+            css={{
+                [SHORT_LANDSCAPE]: { pb: "calc(72px + var(--safe-bottom))" },
+                [TABLET]: { pb: `calc(${MOBILE_TABBAR_CLEARANCE} + 96px)` },
+                [FOLD_WIDE]: { pb: `calc(${MOBILE_TABBAR_CLEARANCE} + 96px)` }, // 2026-10-29, owner
+            }}>
             <VStack gap="6" align="stretch">
                 {/* Points bela-turniri.com visitors at bela.games — the
                     dedicated site for THIS SAME lobby (2026-09-23, owner
@@ -435,7 +476,10 @@ export default function GameLobbyPage() {
                     (`mx`/`px`) so cards scrolling under it are fully hidden. */}
                 <Flex
                     align="center"
-                    gap="3"
+                    // Tighter on a phone (2026-10-12, owner): on a 344 px fold
+                    // cover the avatar, karma, stats tile and gear left the
+                    // name ~30 px before it truncated to "…".
+                    gap={{ base: "2", sm: "3" }}
                     position="sticky"
                     top={NAVBAR_TOP}
                     zIndex={5}
@@ -445,9 +489,11 @@ export default function GameLobbyPage() {
                     py="2"
                     // On a phone held sideways a 72 px row pinned over ~350 px
                     // of room list costs more than it gives: it scrolls away.
-                    css={{ [SHORT_LANDSCAPE]: { position: "static" } }}
+                    // A tablet has the height for a little more air
+                    // (2026-10-28, owner).
+                    css={{ [SHORT_LANDSCAPE]: { position: "static" }, [TABLET]: { py: "3" }, [FOLD_WIDE]: { py: "3" } }}
                 >
-                    <HStack gap="3" minW="0" flex="1">
+                    <HStack gap={{ base: "2", sm: "3" }} minW="0" flex="1">
                         {/* Until the server's `hello` names us, the same
                             skeleton the loading screen showed — not a "?"
                             face and a "…" name (2026-09-29). */}
@@ -479,6 +525,10 @@ export default function GameLobbyPage() {
                     </Box>
                     <Button
                         display={{ base: "none", md: "inline-flex" }}
+                        // On a tablet "Nova igra" lives in the bottom dock,
+                        // under the thumb, not up here (2026-10-28, owner:
+                        // "da je dolje negdje, intuitivniji").
+                        css={{ [TABLET]: { display: "none" }, [FOLD_WIDE]: { display: "none" } }}
                         flexShrink={0}
                         size="lg"
                         colorPalette="brand"
@@ -598,14 +648,42 @@ export default function GameLobbyPage() {
                 {!connected && rooms.length === 0 ? (
                     // Grey room cards where the real ones will land, not a
                     // spinner of its own under the filters (2026-09-29).
-                    <RoomCardSkeletons
-                        label={t("game.connection.connecting")}
+                    serverSlow ? (
+                        <EmptyState
+                            icon={FiWifiOff}
+                            title={t("game.lobby.serverDown.title")}
+                            description={t("game.lobby.serverDown.description")}
+                            action={
+                                <Button asChild size="sm" variant="outline">
+                                    <Link to={gameLearnPath}><FiBookOpen /> {t("game.lobby.learn")}</Link>
+                                </Button>
+                            }
+                        />
+                    ) : (
+                        <RoomCardSkeletons
+                            label={t("game.connection.connecting")}
+                        />
+                    )
+                ) : rooms.length === 0 && filtersOn && socket.rooms.length > 0 ? (
+                    /* Rooms exist, the filters hid them all: saying "no open
+                       rooms" here sent people off to create one next to a
+                       table they would have joined. */
+                    <EmptyState
+                        icon={FiSearch}
+                        title={t("game.lobby.empty.filteredTitle")}
+                        description={t("game.lobby.empty.filteredDescription")}
+                        action={<Button size="sm" variant="outline" onClick={clearFilters}>{t("game.lobby.empty.clearFilters")}</Button>}
                     />
                 ) : rooms.length === 0 ? (
                     <EmptyState
                         icon={FiUsers}
                         title={t("game.lobby.empty.title")}
                         description={t("game.lobby.empty.description")}
+                        action={
+                            <Button size="sm" colorPalette="brand" onClick={() => setCreateOpen(true)} disabled={!connected || blocked}>
+                                <FiPlus /> {t("game.lobby.newGame")}
+                            </Button>
+                        }
                     />
                 ) : (
                     <SimpleGrid className="responsive-room-grid" gap="4">
@@ -643,6 +721,14 @@ export default function GameLobbyPage() {
                 foldable, and there is no centred element here any more. The
                 page's own `pb` reserves this bar's height plus the tab-bar
                 clearance, so the last card clears it. */}
+            {/* Portalled to <body> (2026-10-29, owner: "na Android tabletu se ne
+                vidi gumb"): `.app-page-container` is a size container, and a
+                WebView before ~128 still treats that as layout containment —
+                a `position: fixed` descendant is then placed at the bottom of
+                the PAGE, off-screen on a long lobby. Outside the page box the
+                `--safe-bottom` that App.tsx widens for the native tab bar does
+                not reach it, so the bar's height is added here by hand. */}
+            <Portal>
             <Box
                 display={{ base: "block", md: "none" }}
                 position="fixed"
@@ -652,14 +738,28 @@ export default function GameLobbyPage() {
                 zIndex="910"
                 px="4"
                 pt="8"
-                pb={`calc(${MOBILE_TABBAR_CLEARANCE} + 12px)`}
+                pb={`calc(${MOBILE_TABBAR_CLEARANCE} + ${tabBarVisible ? NATIVE_TAB_BAR_H : 0}px + 12px)`}
                 // Sideways there is no tab bar under it (2026-10-12, owner).
-                css={{ [SHORT_LANDSCAPE]: { pt: "4", pb: "calc(8px + var(--safe-bottom))" } }}
+                // A tablet gets this same dock, centred at 420 px, instead
+                // of the header button (2026-10-28, owner); the clearance
+                // already includes the native tab bar on the games site.
+                css={{
+                    [SHORT_LANDSCAPE]: { pt: "4", pb: "calc(8px + var(--safe-bottom))" },
+                    [TABLET]: { display: "block" },
+                    [FOLD_WIDE]: { display: "block" },
+                }}
                 pointerEvents="none"
                 backgroundImage="linear-gradient(to bottom, transparent, var(--chakra-colors-bg-canvas) 45%)"
             >
                 <Button
+                    // A thumb bar on a phone; from `sm` up — an opened
+                    // foldable, a portrait iPad mini, a phone on its side —
+                    // a centred 420 px button, not a 700 px slab (2026-10-12,
+                    // owner).
+                    display="flex"
                     w="full"
+                    maxW={{ base: "full", sm: "420px" }}
+                    mx="auto"
                     size="xl"
                     rounded="l3"
                     colorPalette="brand"
@@ -672,6 +772,7 @@ export default function GameLobbyPage() {
                     {t("game.lobby.newGame")}<FiPlus />
                 </Button>
             </Box>
+            </Portal>
 
             {createOpen && <CreateGameDialog
                 open={createOpen}

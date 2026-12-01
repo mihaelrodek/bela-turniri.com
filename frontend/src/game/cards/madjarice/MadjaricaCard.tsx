@@ -6,6 +6,8 @@ import SuitGlyph from "./SuitGlyph"
 import VectorFace from "./VectorFace"
 import { cardImage } from "./imageAssets"
 import { useDecodedImage } from "./useDecodedImage"
+import { useWinterMode } from "../../../winter/winterMode"
+import WinterCardLayer from "../../../winter/cards"
 
 /* ──────────────────────────────────────────────────────────────────────────
    MadjaricaCard — one Hungarian (Tell) card, in one of the THREE mađarice
@@ -70,7 +72,8 @@ export default function MadjaricaCard({
        change may remount a card, but `ready` flipping must never change the
        shape of this component (2026-09-20 flicker fix). */
     const image = deckHasImages(deck) ? cardImage(deck, rank, suit) : undefined
-    const { ready, imgRef, settle } = useDecodedImage(image)
+    const { ready, imgRef, settle, decoding } = useDecodedImage(image)
+    const winter = useWinterMode().on
     return (
         <>
             {/* On an image deck this may be this browser's first request for
@@ -104,7 +107,7 @@ export default function MadjaricaCard({
                     alt=""
                     aria-hidden="true"
                     draggable={false}
-                    decoding="async"
+                    decoding={decoding}
                     onLoad={settle}
                     style={{
                         ...ART_STYLE,
@@ -120,6 +123,19 @@ export default function MadjaricaCard({
                     }}
                 />
             )}
+
+            {/* Winter mode (2026-11-26): one static SVG layer above whichever
+                paint is showing — measured to the artwork on a decoded image
+                deck, drawn to `VectorFace` while the vector face shows. It is
+                the LAST child and only ever appended, so toggling it never
+                changes the shape of the two layers above (flicker fix). With
+                the mode off nothing is rendered: the card is unchanged. */}
+            {winter &&
+                (image && ready && (deck === "klasicne" || deck === "moderne") ? (
+                    <WinterCardLayer kind="raster" deck={deck} rank={rank} suit={suit} />
+                ) : (
+                    <WinterCardLayer kind="vector" rank={rank} suit={suit} />
+                ))}
         </>
     )
 }

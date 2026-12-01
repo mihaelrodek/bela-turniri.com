@@ -19,10 +19,37 @@ import { FiEye, FiEyeOff, FiUserPlus } from "react-icons/fi"
 import { showError } from "../../../toaster"
 import { errorMessage } from "../../../utils/apiError"
 import { useNetworkStatus } from "../../../platform/useNetworkStatus"
+import { TABLET } from "../../../utils/tablet"
+import { TABLET_DIALOG, TABLET_DIALOG_PART } from "../tabletCss"
 
 /* The podium selectors only exist for the organiser, only after a tournament
    finishes — a few hundred bytes nobody else ever needs. */
 const PodiumEditor = lazyWithReload(() => import("../../../components/PodiumEditor"))
+
+/* 2026-10-29, owner: tablet roster. From lg up PairsSection is already two
+   columns (list | open pair's panel). Below lg (an 834px iPad in portrait) it
+   is the single list with the panel inline under its row, so there the row
+   groups and the "Obrisani parovi" rows go two abreast. Selectors because
+   the list markup lives in components/PairsSection. */
+const PAIR_ROW_GROUP = ".fold-master-detail-single .chakra-stack:has(> [data-pair-row], > div > [data-pair-row])"
+const DELETED_ROWS = ".fold-master-detail-single [data-deleted-pairs] > :nth-child(2)"
+const PAIRS_TABLET_CSS = {
+    [TABLET]: {
+        [`& ${PAIR_ROW_GROUP}`]: {
+            display: "grid",
+            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+            alignItems: "start",
+        },
+        [`& ${PAIR_ROW_GROUP} > *`]: { minWidth: "0" },
+        [`& ${DELETED_ROWS}`]: {
+            display: "grid",
+            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+            columnGap: "4",
+        },
+        [`& ${DELETED_ROWS} > *`]: { minWidth: "0" },
+        [`& ${DELETED_ROWS} > [role=alert]`]: { gridColumn: "1 / -1" },
+    },
+}
 
 /** What the page's `pairsView` memo hands down — see TournamentDetailsPage. */
 export type PairsView = {
@@ -215,7 +242,7 @@ export default function PairsSectionContainer({
     return (
         <>
             {canEditTournament && (
-                <HStack mb="4" p="3" rounded="xl" bg="bg.panel" borderWidth="1px" borderColor="border.subtle" justify="space-between" flexWrap="wrap" gap="3">
+                <HStack mb="4" p="3" rounded="l3" /* was xl */ bg="bg.panel" borderWidth="1px" borderColor="border.subtle" justify="space-between" flexWrap="wrap" gap="3">
                     <HStack gap="2" color="fg.muted">
                         {t.pairsPublic === false ? <FiEyeOff /> : <FiEye />}
                         <Text fontSize="sm">{tr(t.pairsPublic === false ? "tournament.pairs.visibilityHidden" : "tournament.pairs.visibilityPublic")}</Text>
@@ -226,7 +253,7 @@ export default function PairsSectionContainer({
                 </HStack>
             )}
             {pairsHidden ? (
-                <Box bg="bg.panel" borderWidth="1px" borderColor="border.subtle" rounded="xl">
+                <Box bg="bg.panel" borderWidth="1px" borderColor="border.subtle" rounded="l3" /* was xl */>
                     <EmptyState
                         icon={FiEyeOff}
                         title={tr("tournament.pairs.hiddenTitle")}
@@ -238,7 +265,7 @@ export default function PairsSectionContainer({
                         ) : undefined}
                     />
                 </Box>
-            ) : <PairsSection
+            ) : <Box css={PAIRS_TABLET_CSS}><PairsSection
                 status={t.status}
                 winnerName={t.winnerName}
                 secondName={pairsView.secondName}
@@ -296,7 +323,7 @@ export default function PairsSectionContainer({
                         </Suspense>
                     ) : undefined
                 }
-            />}
+            /></Box>}
 
             {/* ===== Self-register pair dialog ===== */}
             <Dialog.Root
@@ -311,11 +338,11 @@ export default function PairsSectionContainer({
             >
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW="md">
-                        <Dialog.Header py="3" px="4" borderBottomWidth="1px" borderColor="border.emphasized">
-                            <Heading size="sm">{tr("tournament.pairs.registerPair")}</Heading>
+                    <Dialog.Content maxW="md" css={TABLET_DIALOG}>
+                        <Dialog.Header py="3" px="4" borderBottomWidth="1px" borderColor="border.emphasized" css={TABLET_DIALOG_PART}>
+                            <Heading textStyle="heading" /* was size="sm" */>{tr("tournament.pairs.registerPair")}</Heading>
                         </Dialog.Header>
-                        <Dialog.Body py="4" px="4">
+                        <Dialog.Body py="4" px="4" css={TABLET_DIALOG_PART}>
                             <VStack align="stretch" gap="3">
                                 {/* Presets are per-account; an anonymous
                                     visitor has none to offer. */}
@@ -403,13 +430,13 @@ export default function PairsSectionContainer({
                                 </Text>
 
                                 {selfRegError && (
-                                    <Box borderWidth="1px" borderColor="red.muted" bg="red.subtle" rounded="md" p="2">
+                                    <Box borderWidth="1px" borderColor="red.muted" bg="red.subtle" rounded="l2" /* was md */ p="2">
                                         <Text fontSize="sm" color="red.fg">{selfRegError}</Text>
                                     </Box>
                                 )}
                             </VStack>
                         </Dialog.Body>
-                        <Dialog.Footer py="3" px="4" borderTopWidth="1px" borderColor="border.emphasized">
+                        <Dialog.Footer py="3" px="4" borderTopWidth="1px" borderColor="border.emphasized" css={TABLET_DIALOG_PART}>
                             <HStack justify="flex-end" gap="2">
                                 <Button
                                     variant="ghost"
@@ -465,7 +492,7 @@ export default function PairsSectionContainer({
                 <Portal>
                     <Dialog.Backdrop />
                     <Dialog.Positioner>
-                        <Dialog.Content maxW={{ base: "92%", md: "md" }}>
+                        <Dialog.Content maxW={{ base: "92%", md: "md" }} css={TABLET_DIALOG}>
                             <Dialog.Header>
                                 <Dialog.Title>{tr("tournament.selfReg.claim.title")}</Dialog.Title>
                             </Dialog.Header>
@@ -484,7 +511,7 @@ export default function PairsSectionContainer({
                                             borderWidth="1px"
                                             borderColor="border.subtle"
                                             bg="bg.subtle"
-                                            rounded="md"
+                                            rounded="l2" /* was md */
                                             p="2"
                                         >
                                             <Text fontSize="xs" wordBreak="break-all" fontFamily="mono">

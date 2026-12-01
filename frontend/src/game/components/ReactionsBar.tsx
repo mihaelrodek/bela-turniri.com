@@ -108,6 +108,14 @@ export default function ReactionsBar({
        the seven buttons share the width (`flex: 1 1 0`, capped at 56 px) and
        become pills instead of a small cluster in the middle. From `sm` up
        they are the fixed 44 px circles they always were. */
+    /* 2026-10-14, HIG review: the phone row stays 34 px to the eye, but each
+       button's tap area reaches 5 px above and below (44 px, Apple's default
+       target). Horizontal slop stays 0 so neighbours never overlap. Was: no
+       slop (hit = 34 px). */
+    const PHONE_HIT_SLOP = {
+        position: "relative",
+        _before: { content: '""', position: "absolute", insetInline: "0", insetBlock: { base: "-5px", sm: "0" } },
+    } as const
     const circle = vertical
         ? { w: "40px", h: "40px", flex: "none", minW: "40px", maxW: "40px", fontSize: "18px" }
         : {
@@ -117,6 +125,7 @@ export default function ReactionsBar({
             maxW: { base: "56px", sm: "44px" },
             h: { base: "34px", sm: "44px" },
             fontSize: { base: "16px", sm: "18px" },
+            ...PHONE_HIT_SLOP,
         }
 
     return (
@@ -139,6 +148,7 @@ export default function ReactionsBar({
                     minW="34px"
                     maxW={{ base: "56px", sm: "44px" }}
                     h={{ base: "34px", sm: "44px" }}
+                    {...PHONE_HIT_SLOP}
                     rounded="full"
                     display="flex"
                     alignItems="center"

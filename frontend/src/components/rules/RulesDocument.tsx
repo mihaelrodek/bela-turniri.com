@@ -291,8 +291,8 @@ export default function RulesDocument({ rules = null, game = GLOBAL_GAME_PARAMS,
             >
                 <SimpleGrid className="rules-glance" data-n={glanceKeys.length} columns={{ base: 2, md: Math.ceil(glanceKeys.length / 2) }} gap="2" flex="1" minW="0">
                     {glanceKeys.map((key) => (
-                        <Box key={key} borderWidth="1px" borderColor="border.subtle" bg="bg.panel" rounded="lg" px="3" py="1.5" minW="0">
-                            <Text fontSize="2xs" color="fg.muted" textTransform="uppercase" letterSpacing="0.04em" truncate>
+                        <Box key={key} borderWidth="1px" borderColor="border.subtle" bg="bg.panel" rounded="l2" /* was lg */ px="3" py="1.5" minW="0">
+                            <Text fontSize="11px" /* was 2xs */ color="fg.muted" textTransform="uppercase" letterSpacing="0.04em" truncate>
                                 {t(`legal.rules.glance.${key}`)}
                             </Text>
                             <Text fontSize="md" fontWeight="bold" fontFamily="heading" lineHeight="1.2" truncate>
@@ -309,7 +309,7 @@ export default function RulesDocument({ rules = null, game = GLOBAL_GAME_PARAMS,
                         gridColumn={{ base: glanceKeys.length % 2 === 0 ? "1 / -1" : "auto", md: "auto" }}
                         h="auto"
                         minH="44px"
-                        rounded="lg"
+                        rounded="l2" /* was lg */
                         variant="outline"
                         borderColor="border.subtle"
                         bg="bg.panel"
@@ -325,7 +325,7 @@ export default function RulesDocument({ rules = null, game = GLOBAL_GAME_PARAMS,
                             gridColumn={{ base: (glanceKeys.length + 1) % 2 === 0 ? "1 / -1" : "auto", md: "auto" }}
                             h="auto"
                             minH="44px"
-                            rounded="lg"
+                            rounded="l2" /* was lg */
                             variant="outline"
                             borderColor="border.subtle"
                             bg="bg.panel"
@@ -451,7 +451,7 @@ export default function RulesDocument({ rules = null, game = GLOBAL_GAME_PARAMS,
                                 <Box
                                     px="2.5"
                                     py="1"
-                                    rounded="xl"
+                                    rounded="l3" /* was xl */
                                     fontSize="xs"
                                     fontWeight="semibold"
                                     lineHeight="1.25"

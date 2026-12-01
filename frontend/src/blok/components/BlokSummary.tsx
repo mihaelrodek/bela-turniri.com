@@ -4,6 +4,7 @@ import { FiArrowDown, FiArrowUp, FiAward } from "react-icons/fi"
 import type { IconType } from "react-icons"
 
 import { useTranslation } from "../../i18n"
+import { TABLET } from "../../utils/tablet"
 import { BLOK_SIDES, type BlokSide } from "../types"
 import { sidePalette, sideWinnerKey } from "./blokSide"
 
@@ -109,6 +110,7 @@ function Hint({
     mt,
     mb,
     pt,
+    css,
 }: {
     icon: IconType
     label: string
@@ -119,10 +121,12 @@ function Hint({
     mt?: StackProps["mt"]
     mb?: StackProps["mb"]
     pt?: StackProps["pt"]
+    /** …and whether it shows at all on a given screen shape (2026-10-28). */
+    css?: StackProps["css"]
 }) {
     const arrow = <Icon as={icon} boxSize="4" color="fg.muted" aria-hidden="true" />
     return (
-        <VStack gap="0" w="full" mt={mt} mb={mb} pt={pt}>
+        <VStack gap="0" w="full" mt={mt} mb={mb} pt={pt} css={css}>
             {above ? arrow : null}
             {/* Bigger and bold (2026-09-09, user request): these two lines are
                 the only instructions on the card, and at `xs` in `fg.subtle`
@@ -329,6 +333,11 @@ export default function BlokSummary({
                     )}
                     mt="auto"
                     pt={compact ? "1.5" : "3"}
+                    /* Not on a tablet (2026-10-28, owner): there the two
+                       buttons sit at the top of the right-hand column, where
+                       the deal pad was, and an arrow pointing down at the
+                       floor of this card would point at nothing. */
+                    css={{ [TABLET]: { display: "none" } }}
                 />
             </Card.Body>
         </Card.Root>

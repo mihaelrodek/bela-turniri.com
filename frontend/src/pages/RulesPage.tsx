@@ -1,7 +1,9 @@
+import { Box } from "@chakra-ui/react"
 import { useDocumentHead } from "../hooks/useDocumentHead"
 import { useTranslation } from "../i18n"
 import { publicOrigin } from "../site"
 import RulesDocument from "../components/rules/RulesDocument"
+import { TABLET } from "../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    RulesPage — "Pravila bele" (/pravila), 2026-09-29, owner request.
@@ -31,5 +33,10 @@ export default function RulesPage() {
         canonical: `${publicOrigin}/pravila`,
     })
 
-    return <RulesDocument />
+    return (
+        // Tablet (2026-10-29, owner): use the width.
+        <Box css={{ [TABLET]: { maxW: "900px", mx: "auto" } }}>
+            <RulesDocument />
+        </Box>
+    )
 }

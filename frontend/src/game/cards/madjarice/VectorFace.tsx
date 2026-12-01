@@ -66,6 +66,28 @@ const RANK_MARK: Record<Rank, string> = {
     A: "A",
 }
 
+/**
+ * The card's NAME, printed small along the edge the way the raster decks
+ * carry "Dečko Herc" (2026-11-03, owner: "dodaj i tekstove na karte").
+ * Fixed Croatian like the printed packs — ink on a card does not follow the
+ * interface language (see `RANK_MARK`) — and "Baba", not the dictionary's
+ * "dama", because that is what is printed on a mađarica.
+ */
+const RANK_NAME: Record<Rank, string> = {
+    "7": "Sedmica",
+    "8": "Osmica",
+    "9": "Devetka",
+    "10": "Desetka",
+    J: "Dečko",
+    Q: "Baba",
+    K: "Kralj",
+    A: "As",
+}
+/** Where the name runs: up the right edge, centred on y = 108 — clear of
+ *  the top-left index above it and, once rotated 180° with the second
+ *  index, of the left edge's free strip (x ≤ 20 on every face). */
+const NAME = { x: 188, y: 108, size: 21 }
+
 /* The big centred numeral. `textLength` pins the drawn width whatever font
    actually resolves — Georgia on every target platform, but a fallback must
    not be allowed to push a VIII past the card's edge, and a numeral that
@@ -74,12 +96,28 @@ const RANK_MARK: Record<Rank, string> = {
    allows it, and only VIII (five glyphs wide) steps down. */
 const BIG: Record<"7" | "8" | "9" | "10", { size: number; width: number }> = {
     "7": { size: 98, width: 148 },
-    "8": { size: 82, width: 156 },
+    "8": { size: 82, width: 150 },
     "9": { size: 102, width: 114 },
     "10": { size: 104, width: 76 },
 }
 /** Georgia's cap height is ≈ 0.69 em; half of it centres the numeral on 150. */
 const CAP = 0.345
+
+/* INLINE `style`, not the `fontSize` / `fontFamily` attributes (2026-11-03,
+   owner: "nejasne koja je koja"). Chakra v3's preflight (`@layer base`,
+   `* { margin: 0; padding: 0; font: inherit; … }`) beats SVG presentation
+   attributes, so every `<text>` on this deck was drawn at the
+   page's 16 px body font: the corner index at half its size, and the big
+   numeral at 16 units stretched by `textLength` to 150 wide — the flat
+   black squiggle the cards had instead of VII / VIII / IX / X. An inline
+   style outranks any stylesheet rule, so the numerals are what was drawn. */
+function numeralStyle(size: number): { fontSize: number; fontFamily: string; fontWeight: number } {
+    return { fontSize: size, fontFamily: NUMERAL_FONT, fontWeight: 700 }
+}
+/* Upright and bold (owner: "veći i jasniji" — the first cut was a 15-unit
+   italic, a smudge at hand size). 21 units: a cap height of ~15 in the
+   16-unit edge strip, which is why VIII's drawn width gives up 6 units. */
+const NAME_STYLE = { fontSize: NAME.size, fontFamily: NUMERAL_FONT, fontWeight: 700 } as const
 
 /* Corner index. This is the deck's guarantee: in a trick pile the cards
    overlap from the left, so the top-left corner is the ONE region that is
@@ -94,18 +132,28 @@ function isNumeral(rank: Rank): rank is "7" | "8" | "9" | "10" {
     return rank === "7" || rank === "8" || rank === "9" || rank === "10"
 }
 
-/** One corner's rank mark + suit mark. The card draws it twice, the second
- *  time rotated 180° about the centre. */
-function CornerIndex({ suit, mark }: { suit: Suit; mark: string }) {
+/** One corner's rank mark + suit mark, and the name up the opposite edge.
+ *  The card draws it twice, the second time rotated 180° about the centre. */
+function CornerIndex({ suit, mark, name }: { suit: Suit; mark: string; name: string }) {
     return (
         <>
+            <text
+                x={NAME.x}
+                y={NAME.y}
+                transform={`rotate(-90 ${NAME.x} ${NAME.y})`}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                fill={INK}
+                style={NAME_STYLE}
+                letterSpacing={0.8}
+            >
+                {name}
+            </text>
             <text
                 x={INDEX.x}
                 y={INDEX.baseline}
                 fill={INK}
-                fontFamily={NUMERAL_FONT}
-                fontSize={INDEX.size}
-                fontWeight={700}
+                style={numeralStyle(INDEX.size)}
                 letterSpacing={-0.5}
             >
                 {mark}
@@ -129,9 +177,7 @@ function NumeralFace({ rank, suit }: { rank: "7" | "8" | "9" | "10"; suit: Suit 
                 textLength={width}
                 lengthAdjust="spacingAndGlyphs"
                 fill={INK}
-                fontFamily={NUMERAL_FONT}
-                fontSize={size}
-                fontWeight={700}
+                style={numeralStyle(size)}
             >
                 {RANK_MARK[rank]}
             </text>
@@ -177,9 +223,9 @@ export default function VectorFace({ rank, suit }: { rank: Rank; suit: Suit }) {
             ) : (
                 <CourtFigure suit={suit} court={rank} />
             )}
-            <CornerIndex suit={suit} mark={RANK_MARK[rank]} />
+            <CornerIndex suit={suit} mark={RANK_MARK[rank]} name={RANK_NAME[rank]} />
             <g transform="rotate(180 100 150)">
-                <CornerIndex suit={suit} mark={RANK_MARK[rank]} />
+                <CornerIndex suit={suit} mark={RANK_MARK[rank]} name={RANK_NAME[rank]} />
             </g>
         </>
     )

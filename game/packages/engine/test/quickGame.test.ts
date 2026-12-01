@@ -49,10 +49,11 @@ function dealDone(opts: {
     targetScore?: 163 | 501 | 701 | 1001
     passed?: boolean
     callerTeam?: Team
+    playAllDeals?: boolean
 }): GameState {
     const dealScore = settled(opts.dealNo, opts.passed ?? true, opts.callerTeam ?? "A")
     return makeState({
-        config: { targetScore: opts.targetScore ?? QUICK_TARGET, seed: "brza", gameEndRule: "prolaz" },
+        config: { targetScore: opts.targetScore ?? QUICK_TARGET, seed: "brza", gameEndRule: "prolaz", playAllDeals: opts.playAllDeals },
         phase: "DEAL_DONE",
         dealNo: opts.dealNo,
         score: opts.score,
@@ -105,6 +106,32 @@ describe("Brza 163 — the target falls", () => {
         expect(result.state.winner).toBeNull()
         expect(result.state.dealNo).toBe(2)
         expect(result.state.score).toEqual({ A: 120, B: 42 })
+    })
+})
+
+describe("Brza 163 — playAllDeals (the practice game)", () => {
+    it("plays on past 163 after the first deal", () => {
+        const result = reduce(dealDone({ dealNo: 1, score: { A: 322, B: 0 }, playAllDeals: true }), { type: "NEXT_DEAL" })
+        expect(result.state.phase).toBe("BIDDING")
+        expect(result.state.winner).toBeNull()
+        expect(result.state.dealNo).toBe(2)
+    })
+
+    it("plays on past 163 after the second deal", () => {
+        const result = reduce(dealDone({ dealNo: 2, score: { A: 90, B: 240 }, playAllDeals: true }), { type: "NEXT_DEAL" })
+        expect(result.state.phase).toBe("BIDDING")
+    })
+
+    it("ends after the third deal on the higher total", () => {
+        const result = reduce(dealDone({ dealNo: 3, score: { A: 400, B: 120 }, playAllDeals: true }), { type: "NEXT_DEAL" })
+        expect(result.state.phase).toBe("GAME_OVER")
+        expect(result.state.winner).toBe("A")
+    })
+
+    it("a tie after the third deal still buys a fourth", () => {
+        const result = reduce(dealDone({ dealNo: 3, score: { A: 200, B: 200 }, playAllDeals: true }), { type: "NEXT_DEAL" })
+        expect(result.state.phase).toBe("BIDDING")
+        expect(result.state.dealNo).toBe(4)
     })
 })
 

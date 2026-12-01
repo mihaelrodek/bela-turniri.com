@@ -285,8 +285,12 @@ public class FcmSender {
         return b.build();
     }
 
-    /** The web payload's fields, flattened to the strings FCM data allows. */
-    private static Map<String, String> dataOf(PushService.PushPayload payload) {
+    /**
+     * The web payload's fields, flattened to the strings FCM data allows.
+     * Package-private because {@link HmsSender} sends the very same map
+     * (as a JSON string) to Huawei phones, so all three clients read one shape.
+     */
+    static Map<String, String> dataOf(PushService.PushPayload payload) {
         Map<String, String> data = new LinkedHashMap<>();
         put(data, "title", payload.title());
         put(data, "body", payload.body());

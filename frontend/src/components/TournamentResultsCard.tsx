@@ -44,12 +44,12 @@ export default function TournamentResultsCard({
             bg="yellow.subtle"
             borderWidth="1px"
             borderColor="yellow.muted"
-            rounded="xl"
+            rounded="l3" /* was xl */
             shadow="card"
             p="3"
         >
             <Text
-                fontSize="2xs"
+                fontSize="11px" /* was 2xs */
                 fontWeight="semibold"
                 color="fg.muted"
                 letterSpacing="wider"
@@ -67,7 +67,7 @@ export default function TournamentResultsCard({
                             gap="2.5"
                             px="2.5"
                             py="2"
-                            rounded="lg"
+                            rounded="l2" /* was lg */
                             bg="bg.panel"
                             borderWidth="1px"
                             borderColor="border.subtle"
@@ -77,7 +77,7 @@ export default function TournamentResultsCard({
                             </Box>
                             <Box minW="0">
                                 <Text
-                                    fontSize="2xs"
+                                    fontSize="11px" /* was 2xs */
                                     fontFamily="mono"
                                     fontWeight="semibold"
                                     fontVariantNumeric="tabular-nums"

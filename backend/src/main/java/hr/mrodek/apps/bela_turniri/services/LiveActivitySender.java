@@ -33,7 +33,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * the app's own messaging service renders the ongoing Live Update and a
  * system-drawn banner every second would be exactly wrong. Priority HIGH so
  * Doze does not batch it past the turn it describes. Sent to every
- * {@code platform = android} row of the uid in {@code push_devices}.
+ * {@code platform = android} row of the uid in {@code push_devices}. A
+ * {@code platform = huawei} row gets the same data map through
+ * {@link HmsSender#sendData} (Huawei Push Kit, best-effort while the app is killed).
  *
  * <h2>iOS</h2>
  * FCM HTTP v1 relays Live Activity pushes when the APNs block carries
@@ -49,8 +51,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <h2>Threading</h2>
  * Device rows are read on the request thread (the sender pool has no
  * persistence context); every FCM round-trip runs on a small daemon pool, so
- * {@link #dispatch} returns in milliseconds and never throws. FCM disabled →
- * nothing is read or queued at all.
+ * {@link #dispatch} returns in milliseconds and never throws. FCM and HMS both
+ * disabled → nothing is read or queued at all.
  */
 @ApplicationScoped
 public class LiveActivitySender {
@@ -70,6 +72,7 @@ public class LiveActivitySender {
 
     @Inject PushDeviceRepository deviceRepo;
     @Inject FcmSender fcm;
+    @Inject HmsSender hms;
     @Inject PushDeviceCleaner deviceCleaner;
     @Inject ObjectMapper objectMapper;
 
@@ -77,7 +80,8 @@ public class LiveActivitySender {
     private final AtomicBoolean warnedNoPushToStart = new AtomicBoolean();
     private ExecutorService senders;
 
-    record DeviceTarget(Long id, String token, String platform) {}
+    /** {@code appId} picks the Huawei credential set (HmsSender); FCM ignores it. */
+    record DeviceTarget(Long id, String token, String platform, String appId) {}
 
     @PostConstruct
     void initExecutor() {
@@ -96,10 +100,12 @@ public class LiveActivitySender {
 
     /** Queue delivery and return. Never throws. */
     public void dispatch(LiveActivityRequest req) {
-        if (req == null || !fcm.isEnabled()) return;
+        // Either transport is reason enough: a deployment with only Huawei
+        // Push Kit configured still has huawei rows to serve.
+        if (req == null || !(fcm.isEnabled() || hms.isEnabled())) return;
         try {
             List<DeviceTarget> devices = deviceRepo.findByUserUid(req.uid()).stream()
-                    .map(d -> new DeviceTarget(d.getId(), d.getToken(), d.getPlatform()))
+                    .map(d -> new DeviceTarget(d.getId(), d.getToken(), d.getPlatform(), d.getAppId()))
                     .toList();
             if (devices.isEmpty()) return;
 
@@ -116,6 +122,10 @@ public class LiveActivitySender {
         for (DeviceTarget d : devices) {
             if (PushDevice.PLATFORM_ANDROID.equals(d.platform())) {
                 sendAndClean(req.uid(), d, androidMessage(d.token(), req.event(), stateJson));
+            } else if (PushDevice.PLATFORM_HUAWEI.equals(d.platform())) {
+                // Same data map, Huawei transport. Best-effort: without AGC's
+                // "high priority" approval EMUI may hold it while the app is killed.
+                sendHmsAndClean(req.uid(), d, androidData(req.event(), stateJson));
             }
         }
 
@@ -151,6 +161,19 @@ public class LiveActivitySender {
     private void sendAndClean(String uid, DeviceTarget device, Message message) {
         try {
             FcmSender.Result result = fcm.sendMessage(device.token(), device.platform(), message);
+            if (result == FcmSender.Result.DEAD_TOKEN) {
+                LOG.infof("LiveActivity: dropping dead device %d (platform %s)", device.id(), device.platform());
+                deviceCleaner.deleteById(device.id());
+            }
+        } catch (Exception e) {
+            LOG.warnf(e, "LiveActivity: send failed for uid %s (device %d)", uid, device.id());
+        }
+    }
+
+    /** {@link #sendAndClean}'s Huawei twin: same dead-token rule, no lastSeenAt write. */
+    private void sendHmsAndClean(String uid, DeviceTarget device, Map<String, String> data) {
+        try {
+            FcmSender.Result result = hms.sendData(device.token(), device.appId(), data);
             if (result == FcmSender.Result.DEAD_TOKEN) {
                 LOG.infof("LiveActivity: dropping dead device %d (platform %s)", device.id(), device.platform());
                 deviceCleaner.deleteById(device.id());

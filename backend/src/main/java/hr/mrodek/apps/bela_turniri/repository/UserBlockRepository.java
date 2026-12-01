@@ -39,6 +39,16 @@ public class UserBlockRepository implements AppRepository<UserBlock, UserBlock.K
         return list("blockerUid", Sort.by("createdAt").descending(), blockerUid);
     }
 
+    /**
+     * Uids that have blocked this user — the reverse half the game server
+     * needs so a blocked player is kept off the blocker's table too.
+     * Rides {@code idx_user_blocks_blocked_uid}.
+     */
+    public List<UserBlock> findByBlocked(String blockedUid) {
+        if (isBlank(blockedUid)) return List.of();
+        return list("blockedUid", blockedUid);
+    }
+
     /** @return number of rows removed — 0 when the block was not there. */
     public long remove(String blockerUid, String blockedUid) {
         if (isBlank(blockerUid) || isBlank(blockedUid)) return 0;

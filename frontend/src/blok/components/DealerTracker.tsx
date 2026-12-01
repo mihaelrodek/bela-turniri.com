@@ -3,6 +3,7 @@ import { Button, Dialog, Grid, Icon, Portal, Text } from "@chakra-ui/react"
 import { FiRotateCcw, FiRotateCw, FiUser } from "react-icons/fi"
 
 import { useTranslation } from "../../i18n"
+import { SHORT_LANDSCAPE } from "../../utils/shortLandscape"
 import { dealerAt, firstDealerFor } from "../dealer"
 import type { BlokDealDirection, BlokDealerSeat, BlokDealerSetup } from "../types"
 
@@ -120,6 +121,20 @@ export default function DealerTracker({
                                 <Grid
                                     templateColumns="minmax(0, 1fr) 6.5rem minmax(0, 1fr)"
                                     templateRows="auto 6.5rem auto"
+                                    /* A phone on its side (2026-10-12, owner):
+                                       the full-size table is ~430 px of dialog
+                                       on a ~375 px screen, so the seats and the
+                                       centre step down to fit without a scroll. */
+                                    css={{
+                                        [SHORT_LANDSCAPE]: {
+                                            gridTemplateColumns: "minmax(0, 1fr) 4.5rem minmax(0, 1fr)",
+                                            gridTemplateRows: "auto 4.5rem auto",
+                                            p: "2",
+                                            gap: "1.5",
+                                            "& > button": { h: "3.25rem" },
+                                            "& > button[data-centre]": { w: "4.5rem", h: "4.5rem" },
+                                        },
+                                    }}
                                     alignItems="center"
                                     gap={{ base: "2", md: "3" }}
                                     p={{ base: "3", md: "4" }}
@@ -163,6 +178,7 @@ export default function DealerTracker({
                                     })}
 
                                     <Button
+                                        data-centre=""
                                         gridColumn="2"
                                         gridRow="2"
                                         w="6.5rem"

@@ -137,6 +137,8 @@ export const pages: PagesDict = {
     "tournaments.missingLocation.other":
         "{n} tournaments have no location set, so they aren't shown in the distance filter.",
 
+    // Home h1 (2026-10-14, art-director pass): the listing had no title at all.
+    "tournaments.homeTitle": "Bela tournaments",
     "tournaments.finishedHeading": "Finished tournaments",
     "tournaments.empty.finishedErrorTitle": "Couldn't load finished tournaments",
     "tournaments.empty.finishedEmptyTitle": "No finished tournaments yet",

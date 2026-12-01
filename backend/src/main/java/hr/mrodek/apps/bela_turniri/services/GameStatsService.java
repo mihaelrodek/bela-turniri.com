@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import hr.mrodek.apps.bela_turniri.dtos.AdminGamePlayersDto;
 import hr.mrodek.apps.bela_turniri.dtos.GameReliabilityDto;
 import hr.mrodek.apps.bela_turniri.dtos.GameResultReportRequest;
+import hr.mrodek.apps.bela_turniri.dtos.GameStatsDetailsDto;
 import hr.mrodek.apps.bela_turniri.dtos.GameStatsDto;
 import hr.mrodek.apps.bela_turniri.model.GameReplay;
 import hr.mrodek.apps.bela_turniri.model.GameResult;
@@ -63,6 +64,9 @@ public class GameStatsService {
      * {@code TargetScore} union already use.
      */
     private static final int[] CATEGORIES = {163, 501, 701, 1001};
+
+    /** Upper bound on {@link #adminPlayers}'s rows (accounts + guests). */
+    public static final int MAX_ADMIN_PLAYERS = 5000;
 
     /**
      * Backstop on a stored replay, in bytes. The game server already refuses
@@ -203,10 +207,12 @@ public class GameStatsService {
      * per-category tallies rather than a second unfiltered query, so the parts
      * always add up to the whole even if a game lands between them.
      *
-     * <p>ELIGIBLE GAMES ONLY (§8.1), enforced in the query. This is the
-     * competitive record shown on the profile, and it means exactly what it
-     * meant before 2026-09-22 — a game against three bots is recorded for the
-     * admin analytics and appears nowhere here.
+     * <p>NORMAL GAMES ONLY, enforced in the query: §8.1's eligible games plus
+     * games against demo people, who count as humans here (owner, 2026-10-28;
+     * {@code GameResultPlayerRepository.NORMAL_GAME}). A game against real
+     * bots is recorded for the analytics and the "Protiv botova" practice
+     * record, and appears nowhere here. Karma is unaffected: it keeps the
+     * plain eligible rule.
      */
     public GameStatsDto statsFor(String uid) {
         var tallies = playerRepo.tallyByTargetScore(uid);
@@ -230,6 +236,45 @@ public class GameStatsService {
         }
 
         return new GameStatsDto(GameStatsDto.Bucket.of(totalGames, totalWins), buckets);
+    }
+
+    private static final int RECENT_FORM_SIZE = 10;
+
+    /**
+     * The profile's detailed statistics (2026-10-28) — see
+     * {@link GameStatsDetailsDto} for which number counts which games.
+     *
+     * <p>Aggregated in the database in one statement
+     * ({@code GameResultPlayerRepository.detailsSummary}, 2026-11-10): totals,
+     * streaks, the per-day activity, the last {@value #RECENT_FORM_SIZE}
+     * results and the biggest win come back already folded, so the cost no
+     * longer grows with rows shipped to the JVM. Unlike the old in-memory fold
+     * there is no 10,000-game cap, so {@code vsHumans} now always agrees with
+     * {@link #statsFor}.
+     */
+    public GameStatsDetailsDto detailsFor(String uid) {
+        var s = playerRepo.detailsSummary(uid, RECENT_FORM_SIZE);
+
+        List<GameStatsDetailsDto.FormEntry> form = new ArrayList<>(s.recentForm().size());
+        for (var g : s.recentForm()) {
+            form.add(new GameStatsDetailsDto.FormEntry(g.won(), g.targetScore(), g.playedAt()));
+        }
+
+        List<GameStatsDetailsDto.ActivityDay> activity = new ArrayList<>(s.activity().size());
+        for (var day : s.activity()) {
+            activity.add(new GameStatsDetailsDto.ActivityDay(day.date(), day.games()));
+        }
+
+        var biggest = s.biggestWin();
+        GameStatsDetailsDto.BiggestWin biggestWin = biggest == null ? null
+                : new GameStatsDetailsDto.BiggestWin(biggest.ourScore(), biggest.theirScore(),
+                        biggest.targetScore(), biggest.playedAt());
+
+        return new GameStatsDetailsDto(
+                GameStatsDto.Bucket.of(s.normalGames(), s.normalWins()),
+                GameStatsDto.Bucket.of(s.botGames(), s.botWins()),
+                s.currentStreak(), s.bestStreak(), form, biggestWin, s.dealsPlayed(),
+                activity);
     }
 
     /**
@@ -256,7 +301,10 @@ public class GameStatsService {
      *              distinct count, not the capped one
      */
     public AdminGamePlayersDto adminPlayers(int limit) {
-        int cap = limit <= 0 ? 200 : Math.min(limit, 1000);
+        // 2026-10-13 (owner): the admin "Online igrači" tab filters and sorts
+        // client-side, so it asks for everyone; MAX_ADMIN_PLAYERS is the sane
+        // ceiling for that (two grouped queries + one batch per source).
+        int cap = limit <= 0 ? 200 : Math.min(limit, MAX_ADMIN_PLAYERS);
 
         // Accounts and named guests are two different groupings (uid vs. the
         // name played under) and therefore two queries; each is capped on its
@@ -278,6 +326,7 @@ public class GameStatsService {
                     resolveName(tally.uid(), gameNameByUid.get(tally.uid()),
                             profile == null ? null : profile.getDisplayName()),
                     "PLAYER",
+                    profile == null ? null : profile.getSlug(),
                     rel == null ? 0L : rel.abandons(),
                     rel == null ? GameReliabilityService.MAX_KARMA : rel.karma()));
         }
@@ -286,7 +335,7 @@ public class GameStatsService {
             // zero abandons and a full karma bar both mean "not tracked", and
             // the UI hides them on a guest row rather than showing a 10/10
             // nobody earned.
-            rows.add(row(tally, tally.name(), "GUEST", 0L, GameReliabilityService.MAX_KARMA));
+            rows.add(row(tally, tally.name(), "GUEST", null, 0L, GameReliabilityService.MAX_KARMA));
         }
 
         // One merged order, so an admin reads a single leaderboard rather than
@@ -297,7 +346,7 @@ public class GameStatsService {
         long[] anonymous = playerRepo.anonymousSeatTally();
         long[] company = resultRepo.companyGameTally();
         return new AdminGamePlayersDto(
-                playerRepo.countDistinctPlayers(), rows.size(), cap,
+                playerRepo.countDistinctPlayers(), playerRepo.countDistinctGuests(), rows.size(), cap,
                 anonymous[0], anonymous[1], anonymous[2], anonymous[3],
                 company[0], company[1], rows);
     }
@@ -311,10 +360,10 @@ public class GameStatsService {
                             Comparator.nullsLast(Comparator.reverseOrder()));
 
     private static AdminGamePlayersDto.Player row(GameResultPlayerRepository.PlayerTally t,
-                                                  String name, String kind,
+                                                  String name, String kind, String slug,
                                                   long abandons, int karma) {
         return new AdminGamePlayersDto.Player(
-                t.uid(), name, kind,
+                t.uid(), name, kind, slug,
                 t.games(), t.wins(), t.games() - t.wins(),
                 t.rankedGames(), t.rankedWins(), t.rankedGames() - t.rankedWins(),
                 t.lastPlayedAt(), abandons, karma, GameReliabilityService.MAX_KARMA);

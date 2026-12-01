@@ -60,7 +60,7 @@ export default function DetailTile({
                 borderColor="border.subtle"
                 bg={emphasis ? "bg.panel" : "bg.subtle"}
                 shadow={emphasis ? "card" : undefined}
-                rounded="md"
+                rounded="l2" /* was md */
                 px="3"
                 py="2.5"
                 minW="0"
@@ -73,7 +73,7 @@ export default function DetailTile({
                 )}
                 <Box minW="0">
                     <Text
-                        fontSize="2xs"
+                        fontSize="11px" /* was 2xs */
                         color="fg.muted"
                         textTransform="uppercase"
                         letterSpacing="wider"
@@ -95,7 +95,7 @@ export default function DetailTile({
             overflow="hidden"
             borderWidth="1px"
             borderColor={emphasis ? "border.subtle" : "transparent"}
-            rounded="lg"
+            rounded="l2" /* was lg */
             shadow={emphasis ? "card" : undefined}
             pl={accent ? "3.5" : "3"}
             pr="3"
@@ -122,7 +122,7 @@ export default function DetailTile({
                     </Box>
                 )}
                 <Text
-                    fontSize="2xs"
+                    fontSize="11px" /* was 2xs */
                     fontWeight="semibold"
                     color="fg.muted"
                     letterSpacing="wider"

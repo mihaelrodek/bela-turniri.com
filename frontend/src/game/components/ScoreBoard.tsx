@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react"
-import { Box, Flex, HStack, IconButton, Text, VStack } from "@chakra-ui/react"
-import { FiChevronDown, FiChevronUp } from "react-icons/fi"
+import { Box, Flex, HStack, Text, VStack, chakra } from "@chakra-ui/react"
+import { FiList } from "react-icons/fi"
 import type { PlayerView, RoomState, Seat } from "@bela/protocol"
 import type { Team } from "@bela/engine"
 import { useTranslation } from "../../i18n"
@@ -196,31 +196,48 @@ export default function ScoreBoard({
                 its own row, so it costs no height: the collapsed panel is
                 exactly as tall on a phone as it was before this moved, and
                 the table below (tuned to that height) does not shift. */}
+            {/* A pill, not a bare chevron (2026-11-03, owner: "nije jasan što
+                radi i teško ga je kliknuti"): a list glyph and the number
+                of deals played, drawn like the "Pregled zvanja" pill in the
+                middle of the same row, with the same 4 px hit pad past the
+                edge and a filled state while the panel is open. */}
             {hasHistory && (
-                <IconButton
+                <chakra.button
                     ref={toggleRef}
+                    type="button"
                     position="absolute"
                     insetStart="0"
                     top="0"
-                    size="xs"
-                    minW="36px"
-                    minH="36px"
+                    display="inline-flex"
+                    alignItems="center"
+                    gap="1"
+                    minH={{ base: "24px", md: "28px" }}
+                    px="2"
+                    _before={{ content: '""', position: "absolute", inset: "-6px" }}
                     rounded="full"
-                    variant="ghost"
-                    color={INK_MUTED}
+                    borderWidth="1px"
+                    borderColor={open ? "brand.400" : "brand.300"}
+                    bg={open ? "brand.subtle" : "transparent"}
+                    color={TEAM.us}
+                    fontSize="12px"
+                    fontFamily="mono"
+                    fontWeight="bold"
+                    lineHeight="1"
+                    cursor="pointer"
                     // Hover only where there IS a hover: on a touch screen a
-                    // plain `_hover` stays lit after the tap, which is the
-                    // pale square the button turned into.
-                    bg={open ? "bg.muted" : "transparent"}
+                    // plain `_hover` stays lit after the tap.
                     _hover={{ "@media (hover: hover)": { bg: "bg.muted" } }}
                     _active={{ bg: "bg.muted" }}
-                    aria-label={t("game.score.historyTitle")}
+                    _focusVisible={{ outline: "2px solid", outlineColor: "brand.300", outlineOffset: "2px" }}
+                    transition="background 0.12s ease, border-color 0.12s ease"
+                    aria-label={`${t("game.score.historyTitle")} (${view.history.length})`}
                     title={t("game.score.historyTitle")}
                     aria-expanded={open}
                     onClick={() => setOpen((v) => !v)}
                 >
-                    {open ? <FiChevronUp /> : <FiChevronDown />}
-                </IconButton>
+                    <FiList aria-hidden="true" />
+                    <Box as="span" fontVariantNumeric="tabular-nums">{view.history.length}</Box>
+                </chakra.button>
             )}
             {header}
             {/* Both rows share ONE middle width (`MID_W`), so the team
@@ -338,7 +355,7 @@ export default function ScoreBoard({
                     {/* Two unlabeled columns of numbers were guesswork: which
                         one is mine? The header names them, in the same words
                         the score row above uses. */}
-                    <HStack gap="2" justify="space-between" pb="1" fontSize="2xs" fontWeight="bold" textTransform="uppercase" letterSpacing="wider" color={INK_MUTED}>
+                    <HStack gap="2" justify="space-between" pb="1" fontSize="11px" /* was 2xs (10px) — 2026-10-14, HIG review: ≥ 11 pt */ fontWeight="bold" textTransform="uppercase" letterSpacing="wider" color={INK_MUTED}>
                         <Text>{t("game.score.historyTitle")}</Text>
                         <HStack gap="2" flexShrink={0}>
                             <Text minW="34px" textAlign="end" fontFamily="mono">{usLabel}</Text>
@@ -395,7 +412,7 @@ function RuleChip({ children }: { children: ReactNode }) {
             color="live"
             borderWidth="1px"
             borderColor="live"
-            fontSize="9px"
+            fontSize="11px" // was 9px — 2026-10-14, HIG review: iOS minimum 11 pt
             fontWeight="bold"
             lineHeight="1.4"
             textTransform="uppercase"
@@ -441,7 +458,7 @@ function TeamCard({
             borderColor="transparent"
         >
             <Text
-                fontSize="2xs"
+                fontSize="12px" // was 2xs (10px) — 2026-10-14, HIG review: ≥ 11 pt
                 color={TEAM[team]}
                 textTransform="uppercase"
                 letterSpacing="widest"
@@ -544,7 +561,7 @@ function MatchProgress({
                 />
             </Box>
             <Text
-                fontSize="2xs"
+                fontSize="xs" // was 2xs (10px) — 2026-10-14, HIG review: ≥ 11 pt
                 lineHeight="1.2"
                 color={INK_MUTED}
                 fontFamily="mono"

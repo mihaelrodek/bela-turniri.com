@@ -211,4 +211,16 @@
 
     <include file="db/changelog/br_rating.xml" relativeToChangelogFile="false"/>
 
+    <!-- 2026-10-12: game-player reports (target_id 64→128, dedupe index). Append-only. -->
+    <include file="db/changelog/content_reports_game_players.xml" relativeToChangelogFile="false"/>
+
+    <!-- 2026-10-29: push_devices.app_id for Huawei Push Kit tap intents. Append-only. -->
+    <include file="db/changelog/push_devices_app_id.xml" relativeToChangelogFile="false"/>
+
+    <!-- 2026-10-30: user_profiles.phone_public — phone hidden on the public profile unless opted in. Append-only. -->
+    <include file="db/changelog/user_profiles_phone_public.xml" relativeToChangelogFile="false"/>
+
+    <!-- 2026-11-11: tournaments.started_at — real start instant, set on DRAFT -> STARTED, cleared on reset; no backfill. Append-only. -->
+    <include file="db/changelog/tournaments_started_at.xml" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

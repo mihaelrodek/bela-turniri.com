@@ -11,7 +11,9 @@ import { http } from "./http"
  * zaprimljena." reads nothing like the interceptor's generic "Spremljeno".
  */
 
-export type ReportTargetType = "TOURNAMENT" | "PAIR" | "PROFILE"
+/** GAME_PLAYER (2026-10-12): a player at the card table, by game uid. Filed
+ *  through the game socket (`player.report`), listed here for the admin queue. */
+export type ReportTargetType = "TOURNAMENT" | "PAIR" | "PROFILE" | "GAME_PLAYER"
 
 export type ReportReason = "SPAM" | "OFFENSIVE" | "PERSONAL_DATA" | "OTHER"
 
@@ -76,6 +78,12 @@ export type AdminReportDto = {
     resolvedAt: string | null
     resolution: ReportResolution | null
     adminNote: string | null
+    /**
+     * Profile slug of the reported person for a PROFILE / GAME_PLAYER report
+     * (`targetId` is their uid, which `/profil/…` does not take). Null for a
+     * guest, a deleted account or any other target.
+     */
+    targetSlug?: string | null
 }
 
 export async function adminListReports(status: ReportStatus): Promise<AdminReportDto[]> {

@@ -20,6 +20,7 @@ import { useUserLocation } from "../hooks/useUserLocation"
 import { useDocumentHead } from "../hooks/useDocumentHead"
 import { showError } from "../toaster"
 import { useTranslation } from "../i18n"
+import { TABLET } from "../utils/tablet"
 import EmptyState from "../components/EmptyState"
 import CalendarSubscribeButton from "../components/CalendarSubscribeButton"
 import CalendarEventRow from "../components/CalendarEventRow"
@@ -227,7 +228,8 @@ export default function CalendarPage() {
 
     /* ── Render ──────────────────────────────────────────────────────── */
     return (
-        <VStack align="stretch" gap="5">
+        // Tablet (2026-10-29, owner): use the width.
+        <VStack align="stretch" gap="5" css={{ [TABLET]: { maxW: "1100px" } }}>
             {/* One toolbar, both views (2026-09-29, owner): the view toggle on
                 the left, the month and its neighbours in the CENTRE, the two
                 actions on the right. On a phone the month row goes first,
@@ -287,7 +289,7 @@ export default function CalendarPage() {
             )}
 
             {error && (
-                <Box borderWidth="1px" borderColor="red.muted" bg="red.subtle" rounded="md" p="3">
+                <Box borderWidth="1px" borderColor="red.muted" bg="red.subtle" rounded="l2" /* was md */ p="3">
                     <Text color="red.fg" fontSize="sm">{error}</Text>
                 </Box>
             )}
@@ -301,7 +303,7 @@ export default function CalendarPage() {
                             <CalendarEventRowSkeleton />
                         </VStack>
                     ) : monthItems.length === 0 ? (
-                        <Box borderWidth="1px" borderStyle="dashed" borderColor="border.emphasized" rounded="xl">
+                        <Box borderWidth="1px" borderStyle="dashed" borderColor="border.emphasized" rounded="l3" /* was xl */>
                             <EmptyState
                                 icon={FiCalendar}
                                 title={tournaments.length === 0
@@ -408,7 +410,7 @@ function MonthNavigation({
             p="0.5"
             minW="0"
             bg="bg.subtle"
-            rounded="lg"
+            rounded="l2" /* was lg */
             borderWidth="1px"
             borderColor="border.subtle"
             role="group"
@@ -441,7 +443,7 @@ function MonthNavigation({
                 alignItems="center"
                 justifyContent="center"
                 bg="bg.panel"
-                rounded="md"
+                rounded="l2" /* was md */
                 boxShadow="xs"
             >
                 {monthLabel}
@@ -485,7 +487,7 @@ function ViewToggle({ value, onChange }: { value: View; onChange: (v: View) => v
             gap="1"
             p="0.5"
             bg="bg.subtle"
-            rounded="lg"
+            rounded="l2" /* was lg */
             borderWidth="1px"
             borderColor="border.subtle"
             role="group"

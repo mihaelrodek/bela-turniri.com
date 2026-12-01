@@ -1,0 +1,7 @@
+/* Croatian permission prompts. Same wording as the raw values in
+   Info.plist, which stay Croatian as the last-resort fallback.
+   create-games-native.sh narrows the camera/photo lines to the profile
+   photo and drops the location line for the games app (ios-games/). */
+"NSCameraUsageDescription" = "Koristi se za snimanje profilne slike.";
+"NSPhotoLibraryUsageDescription" = "Koristi se za odabir profilne slike iz galerije.";
+"NSPhotoLibraryAddUsageDescription" = "Koristi se za spremanje fotografija iz aplikacije.";

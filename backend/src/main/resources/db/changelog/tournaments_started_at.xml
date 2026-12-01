@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      Actual start instant of a tournament (DRAFT -> STARTED). The announced
+      start_at can be stale after a postponement; the blok link dialog needs
+      the real one. Null for rows started before this column existed.
+    -->
+    <changeSet id="2026-11-11-tournaments-started-at" author="mrodek">
+        <addColumn tableName="tournaments">
+            <column name="started_at" type="timestamptz"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

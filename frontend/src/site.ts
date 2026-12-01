@@ -69,7 +69,7 @@ function gamesOrigin(): string {
 /** ONE brand for both games domains (bela.games and belot.games are twins,
  *  not two products). Keep in step with GAMES_NAME in vite.config.ts, which
  *  writes the same name into the games HTML shell. */
-export const GAMES_BRAND_NAME = "Bela Online"
+export const GAMES_BRAND_NAME = "Belot Games"
 
 /** Brand name for titles, share text, notifications. */
 export const siteName: string = isGamesSite ? GAMES_BRAND_NAME : "Bela Turniri"
@@ -107,6 +107,8 @@ export const gameLobbyPath: string = isGamesSite ? "/" : "/igra"
 /** "Nauči kartati belu" — the tutorial and its practice game (2026-09-29).
  *  Under /igra on every site, like the rooms, so `isGameRoute` covers it. */
 export const gameLearnPath = "/igra/ucenje"
+/** "Pravila igre" — the one-page reference (2026-10-28). */
+export const gameRulesPath = "/igra/pravila"
 /** True on any online-game page (lobby or room), on either kind of site. */
 export function isGameRoute(pathname: string): boolean {
     return pathname === "/igra"

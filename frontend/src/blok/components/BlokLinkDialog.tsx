@@ -28,6 +28,7 @@ import {
     type BlokLinkTargetDto,
 } from "../blokLinkApi"
 import type { BlokLink } from "../types"
+import { isPlayingNow } from "./useLiveTournament"
 import SuitSpinner from "../../components/SuitSpinner"
 
 /** §7.1's bounds on the typed name, checked here so the button can say why. */
@@ -167,14 +168,15 @@ export default function BlokLinkDialog({
     /* Step one's list: only tournaments that are RUNNING (status STARTED)
        (2026-10-03, owner) — not the ones still being prepared, not finished
        ones. `fetchTournaments("upcoming")` is the DRAFT + STARTED bucket, so
-       the DRAFT ones are filtered out here. */
+       the DRAFT ones are filtered out here, and so is a STARTED one whose
+       day is long gone (`isPlayingNow`, 2026-10-30). */
     useEffect(() => {
         if (!open || step.kind !== "tournament") return
         let cancelled = false
         setTournaments({ state: "loading" })
         fetchTournaments("upcoming")
             .then((all) => {
-                if (!cancelled) setTournaments({ state: "ready", items: all.filter((item) => item.status === "STARTED") })
+                if (!cancelled) setTournaments({ state: "ready", items: all.filter((item) => isPlayingNow(item)) })
             })
             .catch(() => {
                 if (!cancelled) setTournaments({ state: "error" })

@@ -145,6 +145,34 @@ class PushDeviceControllerTest {
                 .setParameter("t", token).getSingleResult());
     }
 
+    @Test
+    @TestSecurity(user = "test", roles = {})
+    void acceptsHuaweiAndStoresTheAppId() {
+        // A Huawei phone without Google services registers its Push Kit token
+        // on the same endpoint (docs/HUAWEI.md D3), with the shell's package.
+        given().contentType(ContentType.JSON)
+                .body("{\"token\":" + quote(token) + ",\"platform\":\"HUAWEI\","
+                        + "\"appId\":\"games.bela.app\"}")
+                .when().put("/push/device")
+                .then().statusCode(201);
+        Object[] row = (Object[]) em.createNativeQuery(
+                        "select platform, app_id from push_devices where token = :t")
+                .setParameter("t", token).getSingleResult();
+        assertEquals("huawei", row[0]);
+        assertEquals("games.bela.app", row[1], "appId did not reach the row");
+    }
+
+    @Test
+    @TestSecurity(user = "test", roles = {})
+    void refusesAnOversizedAppId() {
+        given().contentType(ContentType.JSON)
+                .body("{\"token\":" + quote(token) + ",\"platform\":\"android\","
+                        + "\"appId\":\"" + "x".repeat(65) + "\"}")
+                .when().put("/push/device")
+                .then().statusCode(400);
+        assertEquals(0L, devicesOf(uidA));
+    }
+
     /* ---------- 3. reassignment ---------- */
 
     @Test

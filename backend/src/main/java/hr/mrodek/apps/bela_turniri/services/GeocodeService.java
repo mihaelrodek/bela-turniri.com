@@ -38,7 +38,7 @@ public class GeocodeService {
 
     private static final Logger LOG = Logger.getLogger(GeocodeService.class);
 
-    @ConfigProperty(name = "geocode.user-agent", defaultValue = "bela-turniri.com/1.0 (mihael.rodek1@gmail.com)")
+    @ConfigProperty(name = "geocode.user-agent", defaultValue = "bela-turniri.com/1.0 (info@kodek.hr)")
     String userAgent;
 
     @ConfigProperty(name = "geocode.endpoint", defaultValue = "https://nominatim.openstreetmap.org/search")

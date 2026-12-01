@@ -21,7 +21,7 @@ export function TableTitle({ targetScore, gameEndRule, compact = false }: { targ
         // match totals beside it (2xs, mono, regular, 1.2) so the three sit
         // on one line at one size.
         <Text
-            fontSize={compact ? "2xs" : "xs"}
+            fontSize="xs" // compact was 2xs (10px) — 2026-10-14, HIG review: ≥ 11 pt, same as the totals beside it
             lineHeight={compact ? "1.2" : undefined}
             fontFamily="mono"
             fontVariantNumeric="tabular-nums"
@@ -224,10 +224,14 @@ export function PillButton({
             alignItems="center"
             justifyContent="center"
             gap="0.5"
-            h={vertical ? "auto" : { base: "24px", md: "28px" }}
+            // 2026-10-14, HIG review: no fixed `h` (was { base: 24px, md: 28px })
+            // so scaled text grows the pill instead of clipping; the VISUAL
+            // pill stays 24/28 px and the `_before` below pads the HIT area
+            // 4 px past every edge — 32/36 px tall, ≥ 28 pt minimum.
             w={vertical ? "26px" : undefined}
             minW={vertical ? "26px" : "32px"}
             minH={vertical ? "72px" : { base: "24px", md: "28px" }}
+            _before={{ content: '""', position: "absolute", inset: "-4px" }} // was none (hit = visual)
             px={vertical ? "0" : "2.5"}
             py={vertical ? "2.5" : "0"}
             css={vertical ? { writingMode: "vertical-rl", transform: "rotate(180deg)" } : undefined}
@@ -238,7 +242,7 @@ export function PillButton({
             borderWidth="1px"
             borderColor={disabled ? "border.subtle" : "brand.300"}
             color={disabled ? INK_MUTED : TEAM.us}
-            fontSize="2xs"
+            fontSize="11px" // was 2xs (10px) — 2026-10-14, HIG review: ≥ 11 pt
             fontFamily="mono"
             fontWeight="bold"
             textTransform="uppercase"
@@ -266,8 +270,8 @@ export function PillButton({
                     position="absolute"
                     top="-5px"
                     insetEnd="-4px"
-                    minW="17px"
-                    h="17px"
+                    minW="19px" // was 17px
+                    minH="19px" // was h 17px — 2026-10-14, HIG review
                     px="1"
                     align="center"
                     justify="center"
@@ -276,7 +280,7 @@ export function PillButton({
                     color="brand.950"
                     borderWidth="2px"
                     borderColor="brand.950"
-                    fontSize="9px"
+                    fontSize="11px" // was 9px — 2026-10-14, HIG review: ≥ 11 pt
                     fontFamily="mono"
                     fontWeight="bold"
                     fontVariantNumeric="tabular-nums"
@@ -317,7 +321,7 @@ export function StatusChip({
             color={tone === "warn" ? "brand.950" : INK_MUTED}
             borderWidth="1px"
             borderColor={tone === "warn" ? "live" : "bg.muted"}
-            fontSize="9px"
+            fontSize="11px" // was 9px — 2026-10-14, HIG review: ≥ 11 pt
             fontWeight="bold"
             textTransform="uppercase"
             letterSpacing="wide"

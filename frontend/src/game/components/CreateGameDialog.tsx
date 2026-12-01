@@ -1,10 +1,14 @@
 import { useState } from "react"
 import { Box, Button, Dialog, HStack, NativeSelect, Portal, Text, VStack, useBreakpointValue } from "@chakra-ui/react"
+import { BottomSheet, SheetBody, SheetFooter, SheetHeader, SheetTitle } from "../../components/sheet/AdaptiveSheet"
+import { usePhoneSheet } from "../../components/sheet/usePhoneSheet"
 import { FiArrowRight, FiChevronDown, FiChevronUp } from "react-icons/fi"
 import { GAME_END_RULES, TRICK_REVIEWS, WIN_RATE_REQUIREMENTS } from "@bela/protocol"
 import type { ClientMessage, GameEndRule, TargetScore, TrickReview, WinRateRequirement } from "@bela/protocol"
 import { useTranslation } from "../../i18n"
 import GameOption from "./GameOption"
+import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
+import { TABLET } from "../../utils/tablet"
 
 export type CreateGameOptions = Omit<Extract<ClientMessage, { t: "room.create" }>, "t">
 const TARGETS: readonly TargetScore[] = [163, 501, 701, 1001]
@@ -34,24 +38,23 @@ export default function CreateGameDialog({ open, onOpenChange, onCreate, busy = 
     const effectiveNoDeclarations = quickGame || noDeclarations
     const effectiveAllowBela = quickGame || !noDeclarations || allowBela
     /* Phones get a bottom sheet (2026-10-08, owner, modelled on bela.fun): the
-       create button lands under the thumb instead of mid-screen. */
-    const sheet = useBreakpointValue({ base: true, md: false }) ?? false
+       create button lands under the thumb instead of mid-screen. Phones only
+       — below `sm` (2026-10-12, owner): an opened foldable (690–744 px) or a
+       small tablet in portrait got a 700 px wide sheet glued to the floor. */
+    const sheet = useBreakpointValue({ base: true, sm: false }) ?? false
+    /* A real bottom sheet on a phone (2026-10-14, design review, Faza 2):
+       grabber, swipe-to-dismiss with velocity, in and out through the
+       bottom edge. `DESIGN.nativeSheets` off → the Chakra sheet above. */
+    const phoneSheet = usePhoneSheet()
 
-    return (
-        <Dialog.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement={sheet ? "bottom" : "center"} scrollBehavior="inside">
-            <Portal>
-                <Dialog.Backdrop backdropFilter="blur(6px)" />
-                <Dialog.Positioner px={sheet ? "0" : undefined} pb={sheet ? "0" : undefined}>
-                    <Dialog.Content maxW={sheet ? "100%" : "480px"} w={sheet ? "100%" : undefined}
-                        mb={sheet ? "0" : undefined} rounded={sheet ? undefined : "2xl"}
-                        roundedTop={sheet ? "2xl" : undefined} roundedBottom={sheet ? "0" : undefined}
-                        pb={sheet ? "var(--safe-bottom, 0px)" : undefined}>
-                        <Dialog.Header pb="2" justifyContent="center">
-                            <Dialog.Title fontSize="xl" fontFamily="heading" textAlign="center" w="100%">
+    const parts = (
+                    <>
+                        <SheetHeader pb="2" justifyContent="center">
+                            <SheetTitle fontSize="xl" fontFamily="heading" textAlign="center" w="100%">
                                 {t("game.lobby.newGame")}
-                            </Dialog.Title>
-                        </Dialog.Header>
-                        <Dialog.Body>
+                            </SheetTitle>
+                        </SheetHeader>
+                        <SheetBody>
                             <VStack gap="3" align="stretch">
                                 <VStack align="stretch" gap="1.5">
                                     <Text fontSize="sm" fontWeight="semibold">{t("game.lobby.form.target")}</Text>
@@ -85,11 +88,18 @@ export default function CreateGameDialog({ open, onOpenChange, onCreate, busy = 
                                                 <Text fontSize="sm" fontWeight="semibold">
                                                     {t(quick ? "game.create.quick.title" : "game.create.standard.title")}
                                                 </Text>
-                                                <Text fontSize="sm" lineHeight="1.45" color="fg">
-                                                    {quick
+                                                {/* One rule per line (2026-11-03, owner): the
+                                                    dictionaries keep the points `\n`-separated
+                                                    and they render as a dotted list. */}
+                                                <Box as="ul" fontSize="sm" lineHeight="1.45" color="fg" ps="4.5" m="0"
+                                                    css={{ listStyleType: "disc", "& li::marker": { color: "var(--chakra-colors-fg-muted)" } }}>
+                                                    {(quick
                                                         ? t("game.create.quick.description")
-                                                        : t("game.create.standard.description", { target: quickGame ? 1001 : targetScore })}
-                                                </Text>
+                                                        : t("game.create.standard.description", { target: quickGame ? 1001 : targetScore })
+                                                    ).split("\n").map((line, i) => (
+                                                        <Box as="li" key={i}>{line}</Box>
+                                                    ))}
+                                                </Box>
                                             </VStack>
                                         ))}
                                     </Box>
@@ -211,14 +221,34 @@ export default function CreateGameDialog({ open, onOpenChange, onCreate, busy = 
                                     </VStack>
                                 )}
                             </VStack>
-                        </Dialog.Body>
-                        <Dialog.Footer>
+                        </SheetBody>
+                        <SheetFooter>
                             <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>{t("game.common.cancel")}</Button>
                             <Button colorPalette="brand" size="lg" disabled={busy} flex={sheet ? "1" : undefined}
                                 onClick={() => onCreate({ targetScore, gameEndRule: quickGame ? "prolaz" : gameEndRule, private: isPrivate, allowSpectators, noDeclarations: effectiveNoDeclarations, allowBela: effectiveAllowBela, trickReview, minWinRatePercent })}>
                                 {t("game.lobby.newGame")} <FiArrowRight />
                             </Button>
-                        </Dialog.Footer>
+                        </SheetFooter>
+                    </>
+    )
+
+    if (phoneSheet) {
+        return <BottomSheet open={open} onOpenChange={onOpenChange}>{parts}</BottomSheet>
+    }
+
+    return (
+        <Dialog.Root open={open} onOpenChange={(e) => onOpenChange(e.open)} placement={sheet ? "bottom" : "center"} scrollBehavior="inside">
+            <Portal>
+                <Dialog.Backdrop backdropFilter="blur(6px)" />
+                <Dialog.Positioner px={sheet ? "0" : undefined} pb={sheet ? "0" : undefined}>
+                    <Dialog.Content maxW={sheet ? "100%" : "480px"} w={sheet ? "100%" : undefined}
+                        mb={sheet ? "0" : undefined} rounded={sheet ? undefined : "2xl"}
+                        roundedTop={sheet ? "2xl" : undefined} roundedBottom={sheet ? "0" : undefined}
+                        pb={sheet ? "var(--safe-bottom, 0px)" : undefined}
+                        maxH={sheet ? "calc(100dvh - 3rem)" : undefined}
+                        // Tablet (2026-10-29, owner): roomier centred card.
+                        css={{ ...DIALOG_SHORT_LANDSCAPE, [TABLET]: { maxW: "560px" } }}>
+                        {parts}
                     </Dialog.Content>
                 </Dialog.Positioner>
             </Portal>

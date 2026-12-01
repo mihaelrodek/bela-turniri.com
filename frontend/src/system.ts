@@ -230,7 +230,12 @@ const PALETTE = {
     tan: statusPalette({
         solid: ["#9C6939", "#a98a6d"],
         contrast: ["#FFFCF7", "#000000"],
-        fg: ["#A9713C", "#c4a98c"],
+        // 2026-10-14, HIG review C6: `tan.fg` / `purple.fg` is TEXT, and
+        // THEME tan is 3.68:1 on the canvas. Now #8C5C2E: 5.11:1 on canvas,
+        // 5.51:1 on panel, 4.52:1 on tan.subtle. Dark unchanged (7.55:1).
+        // `tan` itself (team ONI rings, bold labels) stays #A9713C.
+        // Was ["#A9713C", "#c4a98c"].
+        fg: ["#8C5C2E", "#c4a98c"],
         subtle: ["#F2E3CE", "#2b2723"],
         muted: ["#E2CAAE", "#3f362d"],
         emphasized: ["#D3B391", "#54463a"],
@@ -242,7 +247,11 @@ const PALETTE = {
     gold: statusPalette({
         solid: ["#B88A24", "{colors.yellow.300}"],
         contrast: ["#2A211A", "#000000"],
-        fg: ["#B88A24", "{colors.yellow.300}"],
+        // Text gold (2026-10-14, HIG review C6): #B88A24 is 2.81:1 on the
+        // canvas, so `yellow.fg` / `gold.fg` is the darker #7E5F12 — 5.33:1 on
+        // canvas #F7F2E9, 5.75:1 on panel #FDFBF7, 4.92:1 on gold.subtle.
+        // Dark stays yellow.300 (12.78:1). Was ["#B88A24", "{colors.yellow.300}"].
+        fg: ["#7E5F12", "{colors.yellow.300}"],
         subtle: ["#F2E9D5", "{colors.yellow.900}"],
         muted: ["#E5D4AE", "{colors.yellow.800}"],
         emphasized: ["#DAC18B", "{colors.yellow.700}"],
@@ -643,11 +652,16 @@ const config = defineConfig({
                     soft: pair("#4E4238", "#d4d4d8"),
                     /* THEME --muted: tertiary text. */
                     muted: pair("#6E6152", "#a1a1aa"),
-                    /* THEME --faint: captions, placeholders. Measured against
-                       --panel it is 3.77:1 light / 3.35:1 dark — under 4.5:1
-                       for normal text. That is THEME's value and is kept;
-                       treat it as decorative / large text. */
-                    subtle: pair("#8D7F6E", "#91919a"),
+                    /* THEME --faint: captions, placeholders. 2026-10-14, HIG
+                       review C6: darkened to clear 4.5:1 for small text (was
+                       pair("#8D7F6E", "#91919a") — 3.49:1 on canvas, 3.77:1
+                       on panel). Now light #776959: 4.77:1 on canvas
+                       #F7F2E9, 5.14:1 on panel #FDFBF7, 4.93:1 on bg.subtle
+                       #FAF6EE, 4.52:1 on bg.muted #F2ECE1 — still a step
+                       lighter than fg.muted #6E6152 (5.39:1). Dark #9a9aa3:
+                       6.04:1 on canvas #1c1d20, 5.95:1 on #1e1e22, 4.91:1 on
+                       bg.subtle #2d2d31 (was 5.39 / 5.32 / 4.39). */
+                    subtle: pair("#776959", "#9a9aa3"),
                     error: pair("#B8423C", "{colors.red.300}"),
                     warning: pair("#C4661C", "{colors.orange.300}"),
                     success: pair("#1F6F63", "{colors.teal.300}"),
@@ -694,7 +708,13 @@ const config = defineConfig({
                 },
                 /* Zvanja, dealer chip. `subtle` is derived (not in THEME). */
                 gold: {
+                    /* Fills, rings, the dealer coin — NOT for small text
+                       (2.81:1 on the light canvas). */
                     DEFAULT: pair("#B88A24", "{colors.yellow.300}"),
+                    /* Gold as TEXT (2026-10-14, HIG review C6): 5.33:1 on
+                       canvas, 5.75:1 on panel, 5.51:1 on bg.subtle; dark
+                       yellow.300 12.78:1. Same value as `yellow.fg`. */
+                    fg: pair("#7E5F12", "{colors.yellow.300}"),
                     subtle: pair("#F2E9D5", "{colors.yellow.900}"),
                 },
                 /* Error, destructive, heart. Same colour as `red.fg`. */

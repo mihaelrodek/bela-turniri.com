@@ -182,7 +182,8 @@ public class PushController {
             throw new BadRequestException(messages.t("push.device.missingFields"));
         }
         boolean created = pushDevices.register(
-                currentUser.requireUid(), body.token(), body.platform(), body.locale(), body.appVersion());
+                currentUser.requireUid(), body.token(), body.platform(), body.locale(), body.appVersion(),
+                body.appId());
         return Response.status(created ? Response.Status.CREATED : Response.Status.OK).build();
     }
 

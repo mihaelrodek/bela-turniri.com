@@ -27,6 +27,7 @@ import { useDocumentHead } from "../hooks/useDocumentHead"
 import { homePath, isGamesSite, publicOrigin } from "../site"
 import { errorMessage } from "../utils/apiError"
 import { lazyWithReload } from "../utils/lazyWithReload"
+import { TABLET } from "../utils/tablet"
 // `tStatic` is the non-reactive translator: the fetch effect below writes
 // its message into state, and depending on the hook's `t` (a fresh closure
 // every render) would re-fire the request on every render.
@@ -58,6 +59,7 @@ const adminTab = <P extends object>(factory: () => Promise<{ default: ComponentT
 
 const AdminDashboardTab = adminTab(() => import("../components/AdminDashboardTab"))
 const AdminGameAnalyticsTab = adminTab(() => import("../components/AdminGameAnalyticsTab"))
+const AdminOnlinePlayersTab = adminTab(() => import("../components/AdminOnlinePlayersTab"))
 const AdminPlayersListTab = adminTab(() => import("../components/AdminPlayersListTab"))
 const AdminContactMessagesTab = adminTab(() => import("../components/AdminContactMessagesTab"))
 
@@ -90,11 +92,10 @@ export default function PublicProfilePage() {
 
     // Profile sections. Predlošci + Postavke + Računi only show for the
     // profile owner; visitors viewing someone else's page see Turniri only.
-    // bela.games (src/site.ts) has no "turniri" section at all — start on
-    // "statistika" there instead (see buildProfileSections) so an owner
-    // never sees a one-frame flash of the tournament tab before the
-    // "postavke" default effect below kicks in.
-    const [profileTab, setProfileTab] = useState<ProfileSectionKey>(isGamesSite ? "statistika" : "turniri")
+    // Starts on "statistika", the first row on both sites since 2026-10-28
+    // (see buildProfileSections); the "postavke" default effect below still
+    // decides where an owner lands once the profile has loaded.
+    const [profileTab, setProfileTab] = useState<ProfileSectionKey>("statistika")
 
     // Per-route SEO. We deliberately do NOT include the user's phone in any
     // meta tag — phone display is a product call on the page itself, but
@@ -294,7 +295,7 @@ export default function PublicProfilePage() {
     if (error || !profile) {
         return (
             <VStack align="stretch" gap="4" maxW="780px" mx="auto">
-                <Card.Root variant="outline" rounded="xl" borderColor="red.muted">
+                <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="red.muted">
                     <Card.Body p="5">
                         <HStack gap="3" align="center" color="red.fg">
                             <FiAlertCircle />
@@ -362,7 +363,7 @@ export default function PublicProfilePage() {
        ────────────────────────────────────────────────────────────────────── */
     if (!isOwner) {
         return (
-            <VStack align="stretch" gap="4" maxW="900px" mx="auto" w="full">
+            <VStack align="stretch" gap="4" maxW="900px" mx="auto" w="full" css={{ [TABLET]: { maxW: "1100px" } }}>
                 <PublicIdentityCard
                     profile={profile}
                     actions={<VisitorProfileActions profile={profile} />}
@@ -413,7 +414,15 @@ export default function PublicProfilePage() {
                 so a long section list can't push the nav out of reach on a
                 short laptop screen — the same construction TournamentSidebar
                 uses. */}
-            <Box w="248px" flexShrink={0} display={{ base: "none", lg: "block" }}>
+            {/* 2026-10-29, owner: on a tablet narrower than 1200 px the sidebar
+                would leave ~730 px for the content, too little for two
+                columns, so the pill strip below takes over. */}
+            <Box
+                w="248px"
+                flexShrink={0}
+                display={{ base: "none", lg: "block" }}
+                css={{ [TABLET]: { [NARROW_TABLET]: { display: "none" } } }}
+            >
                 <Box
                     position="sticky"
                     top={CONTENT_STICKY_TOP}
@@ -421,7 +430,7 @@ export default function PublicProfilePage() {
                     overflowY="auto"
                     overscrollBehavior="contain"
                 >
-                    <Card.Root variant="outline" rounded="xl" borderColor="border.emphasized" shadow="sm">
+                    <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                         <Card.Body p="3">
                             {identity}
                             <Box borderTopWidth="1px" borderColor="border.subtle" my="3" />
@@ -431,7 +440,13 @@ export default function PublicProfilePage() {
                 </Box>
             </Box>
 
-            <VStack align="stretch" gap="4" flex="1" minW="0">
+            <VStack
+                align="stretch"
+                gap="4"
+                flex="1"
+                minW="0"
+                css={{ [TABLET]: { [NARROW_TABLET]: { "& > .profile-strip": { display: "block" } } } }}
+            >
                 {/* Collapsed header for base → lg: a bare identity row + a
                     scrollable pill strip, pinned under the navbar so they
                     stay reachable while the section below scrolls. It is the
@@ -439,7 +454,7 @@ export default function PublicProfilePage() {
                     bleed to both screen edges, square, hairline-bottomed, on
                     the navbar's own frosted surface — so the two headers are
                     one component rather than two drifting copies. */}
-                <StickyPageHeader display={{ base: "block", lg: "none" }} mb="0">
+                <StickyPageHeader className="profile-strip" display={{ base: "block", lg: "none" }} mb="0">
                     <Box pb="2.5">{identityMobile}</Box>
                     <StickyHeaderStrip
                         as="nav"
@@ -451,38 +466,33 @@ export default function PublicProfilePage() {
                 </StickyPageHeader>
 
                 {/* === TURNIRI — full site only, see buildProfileSections === */}
-                {profileTab === "turniri" && (
-                    <>
-                        {tournamentsCard}
-                        {isOwner && <GameStatsCard />}
-                    </>
-                )}
+                {profileTab === "turniri" && tournamentsCard}
 
-                {/* === STATISTIKA — bela.games' replacement for Turniri: just
-                    the online-bela stats, no tournament history. === */}
+                {/* === STATISTIKA IGRANJA — the online-bela stats, their own
+                    section on both sites (2026-10-28, owner). === */}
                 {profileTab === "statistika" && <GameStatsCard />}
 
                 {/* === PREDLOŠCI — saved pair presets + drink templates,
                     full site only (tournament registration tooling) === */}
                 {profileTab === "predlosci" && (
-                    <>
+                    <CardGrid>
                         <MyPairsCard />
                         <DrinkTemplateCard />
-                    </>
+                    </CardGrid>
                 )}
 
                 {/* === POSTAVKE — "Moji podaci" (identity, editable) followed
                     by the app preferences card. Contact details and the
                     avatar live here now that the header card is gone. === */}
                 {profileTab === "postavke" && (
-                    <>
+                    <CardGrid>
                         <MyDataCard profile={profile} onProfileChanged={refreshProfile} />
                         <SettingsCard />
                         <BlockedUsersCard />
                         {/* Last card on the page, deliberately: the only
                             irreversible thing here, with nothing under it. */}
                         <DeleteAccountCard />
-                    </>
+                    </CardGrid>
                 )}
 
                 {/* === RAČUNI === */}
@@ -502,7 +512,16 @@ export default function PublicProfilePage() {
 
                 {isAdmin && profileTab === "analitika" && (
                     <Suspense fallback={<TabChunkLoading />}>
-                        <AdminGameAnalyticsTab />
+                        <AdminGameAnalyticsTab onOpenPlayers={() => setProfileTab("online-igraci")} />
+                    </Suspense>
+                )}
+
+                {/* === ONLINE IGRAČI — admin-only (2026-10-13, owner): who
+                    played the online game, filterable + sortable. Distinct
+                    from "Popis igrača", which lists registered profiles. === */}
+                {isAdmin && profileTab === "online-igraci" && (
+                    <Suspense fallback={<TabChunkLoading />}>
+                        <AdminOnlinePlayersTab />
                     </Suspense>
                 )}
 
@@ -521,6 +540,27 @@ export default function PublicProfilePage() {
                 )}
             </VStack>
         </Flex>
+    )
+}
+
+/** Tablet below 1200 px wide (portrait iPad): the sidebar gives way to the pill strip. */
+const NARROW_TABLET = "@media (max-width: 74.99em)"
+
+/** One column everywhere; two on a tablet (2026-10-29, owner). */
+function CardGrid({ children }: { children: React.ReactNode }) {
+    return (
+        <Box
+            display="grid"
+            gap="4"
+            alignItems="start"
+            gridTemplateColumns="minmax(0, 1fr)"
+            css={{
+                "& > *": { minWidth: 0 },
+                [TABLET]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+            }}
+        >
+            {children}
+        </Box>
     )
 }
 
@@ -703,7 +743,7 @@ function ProfileSectionNav({
                         // Pills when they wrap in a row, rows when they stack
                         // in the sidebar. Both values are steps on the theme's
                         // radii scale (src/system.ts).
-                        rounded={{ base: "full", lg: "md" }}
+                        rounded={{ base: "full", lg: "l2" }} /* was lg: "md" */
                         bg={isActive ? `${palette}.subtle` : s.admin ? "purple.subtle/40" : "transparent"}
                         color={isActive ? `${palette}.fg` : s.admin ? "purple.fg" : "fg.soft"}
                         _hover={isActive ? undefined : { bg: `${palette}.subtle`, color: `${palette}.fg` }}

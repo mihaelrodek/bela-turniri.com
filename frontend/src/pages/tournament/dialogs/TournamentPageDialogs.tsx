@@ -3,6 +3,7 @@ import { Button, chakra, Dialog, HStack, Text } from "@chakra-ui/react"
 import ConfirmDialog from "../../../components/ConfirmDialog"
 import { useTranslation } from "../../../i18n"
 import type { PairShort } from "../../../types/pairs"
+import { TABLET_DIALOG } from "../tabletCss"
 
 /**
  * The confirmations that must work from ANY section, mounted at the page root.
@@ -72,7 +73,7 @@ export default function TournamentPageDialogs({
             >
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW="sm">
+                    <Dialog.Content maxW="sm" css={TABLET_DIALOG}>
                         <Dialog.Header>{tr("tournament.deleteTournament.title")}</Dialog.Header>
                         <Dialog.Body>
                             <Text>
@@ -109,7 +110,7 @@ export default function TournamentPageDialogs({
             >
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW="sm">
+                    <Dialog.Content maxW="sm" css={TABLET_DIALOG}>
                         <Dialog.Header>{tr("tournament.deletePair.title")}</Dialog.Header>
                         <Dialog.Body>
                             <Text>
@@ -148,7 +149,7 @@ export default function TournamentPageDialogs({
             >
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW="sm">
+                    <Dialog.Content maxW="sm" css={TABLET_DIALOG}>
                         <Dialog.Header>{tr("tournament.manualRound.confirmTitle")}</Dialog.Header>
                         <Dialog.Body>
                             <Text>{tr("tournament.manualRound.confirmBody")}</Text>

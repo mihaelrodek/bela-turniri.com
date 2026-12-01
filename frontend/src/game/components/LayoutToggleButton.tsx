@@ -2,6 +2,7 @@ import { IconButton } from "@chakra-ui/react"
 import { MdScreenRotation } from "react-icons/md"
 import { useTranslation } from "../../i18n"
 import { setPreferNormalLayout } from "../landscapeTableStore"
+import { isTablet } from "../../utils/tablet"
 import { INK } from "./tableStyles"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -40,9 +41,14 @@ export default function LayoutToggleButton({
             _hover={{ bg: "bg.muted" }}
             aria-label={label}
             title={label}
+            // The tablet's 52 px corner buttons carry a 24 px glyph.
+            fontSize={size >= 48 ? "24px" : undefined}
             onClick={() => {
                 setPreferNormalLayout(target === "normal")
-                lockOrientation(target)
+                // A tablet is fine either way up (2026-10-29, owner): "normal"
+                // there means the column layout IN landscape, not "turn the
+                // device" — so no portrait lock.
+                if (!isTablet()) lockOrientation(target)
             }}
         >
             <MdScreenRotation />
