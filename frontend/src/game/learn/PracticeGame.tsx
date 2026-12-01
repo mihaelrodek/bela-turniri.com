@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from "react"
-import { Link } from "react-router-dom"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { Link, useNavigate } from "react-router-dom"
 import { Box, Button, Dialog, Flex, HStack, IconButton, Portal, Text, VStack } from "@chakra-ui/react"
 import { FiHelpCircle, FiX } from "react-icons/fi"
 import { LEARNER_SEAT } from "@bela/bots"
@@ -8,13 +8,16 @@ import type { DealScore, PlayerView, Seat, Team } from "@bela/engine"
 import { useAuth } from "../../auth/authContextValue"
 import { useTranslation } from "../../i18n"
 import { gameLobbyPath } from "../../site"
+import ConfirmDialog from "../../components/ConfirmDialog"
 import { CONTENT_TOP, NAVBAR_SAFE_TOP } from "../../components/navChrome"
+import { TABLET } from "../../utils/tablet"
+import { usePosture } from "../../utils/formFactor"
 import BiddingPanel, { ROW_H } from "../components/BiddingPanel"
 import DeclarationsReveal from "../components/DeclarationsReveal"
 import ScoreBoard from "../components/ScoreBoard"
 import Table from "../components/Table"
 import TurnPill, { type TurnTone } from "../components/TurnPill"
-import { INK_MUTED, PLAY_AREA } from "../components/tableStyles"
+import { INK_MUTED, PLAY_AREA, TABLETOP_HINGE, TABLETOP_LOWER, TABLETOP_UPPER } from "../components/tableStyles"
 import { readGuest } from "../hooks/guestIdentity"
 import { useTableScale } from "../hooks/useTableScale"
 import { occupantName, teamOf } from "../util/seats"
@@ -234,6 +237,9 @@ export default function PracticeGame({ reducedMotion, onLessons }: {
        `false`: no avatar is docked beside this hand, so the grid may use the
        width the real table reserves for it. */
     const tableScale = useTableScale(false)
+    // Tabletop (2026-10-29, owner): the felt is measured only there — flat,
+    // this table has never fed its felt row to the budget.
+    const tabletop = usePosture() === "tabletop"
     const game = usePracticeGame(reducedMotion)
     const { view, state } = game
 
@@ -246,6 +252,11 @@ export default function PracticeGame({ reducedMotion, onLessons }: {
     }, [user, t])
 
     const over = state.phase === "GAME_OVER" && !game.busy
+    // The X asks first (2026-10-28, owner): a practice game is not saved,
+    // and the corner button is an easy mis-tap. Once the game is over there
+    // is nothing to lose, so the X leaves straight away.
+    const navigate = useNavigate()
+    const [leaving, setLeaving] = useState(false)
     const dealDone = state.phase === "DEAL_DONE" && !game.busy
 
     // Finishing the practice game is remembered once per game, for whoever
@@ -340,94 +351,128 @@ export default function PracticeGame({ reducedMotion, onLessons }: {
                 WebkitTouchCallout: "none",
                 touchAction: "pan-x",
                 overscrollBehavior: "none",
+                // 2026-10-29, owner: tablet column cap, like GameRoomPage.
+                [TABLET]: { maxW: "1100px" },
             }}
         >
             <Flex direction="column" flex="1" minH="0" position="relative" overflow="hidden"
                 rounded={{ base: "0", md: "l3" }} {...PLAY_AREA}>
-                <Box flexShrink={0}>
-                    <ScoreBoard
-                        view={view}
-                        seats={room.seats}
-                        targetScore={room.targetScore}
-                        header={
-                            <Flex position="relative" align="center" justify="center" minH="32px" px="9">
-                                <Text fontSize="xs" fontWeight="bold" color={INK_MUTED} textTransform="uppercase"
-                                    letterSpacing="wider" lineClamp={1}>
-                                    {t("game.learn.practice.title")}
-                                    {" · "}
-                                    {t("game.learn.practice.deal", { n: view.dealNo, max: view.maxDeals ?? view.dealNo })}
-                                </Text>
-                                <IconButton asChild position="absolute" insetEnd="0" top="0" size="xs" minW="32px" minH="32px"
-                                    rounded="full" variant="ghost" color={INK_MUTED}
-                                    aria-label={t("game.learn.exit")} title={t("game.learn.exit")}>
-                                    <Link to={gameLobbyPath}><FiX /></Link>
-                                </IconButton>
-                            </Flex>
-                        }
-                    />
-                </Box>
-
-                {/* The felt takes the height left over, and what it does
-                    not claim collects UNDER the ring — as in the real room. */}
-                <Flex flex="1" minH="0" direction="column" justify="flex-start" pt="1" position="relative">
-                    <Table
-                        room={room}
-                        view={view}
-                        turnDeadline={null}
-                        turnDurationMs={0}
-                        trickCards={game.felt.cards}
-                        flyIn={game.felt.flyIn}
-                        collectTo={game.felt.collectTo}
-                        reducedMotion={reducedMotion}
-                        showTurn={!game.busy && game.reveal === null}
-                        bids={game.bids}
-                    />
-                    {/* The coach's line, over the bottom of the felt: it
-                        explains without inserting a row, so the hand never
-                        moves when it speaks. */}
-                    <Box position="absolute" left="2" right="2" bottom="0" zIndex={7} pointerEvents="none">
-                        <LessonFeedback feedback={line} pulse={game.illegal?.n ?? 0} reducedMotion={reducedMotion} />
+                {/* Tabletop (2026-10-29, owner): as GameRoomPage — score + felt above
+                    the hinge, the rest below; `display: contents` when flat. */}
+                <Box css={TABLETOP_UPPER}>
+                    <Box flexShrink={0}>
+                        <ScoreBoard
+                            view={view}
+                            seats={room.seats}
+                            targetScore={room.targetScore}
+                            header={
+                                <Flex position="relative" align="center" justify="center" minH="32px" px="9">
+                                    <Text fontSize="xs" fontWeight="bold" color={INK_MUTED} textTransform="uppercase"
+                                        letterSpacing="wider" lineClamp={1}>
+                                        {t("game.learn.practice.title")}
+                                        {" · "}
+                                        {t("game.learn.practice.deal", { n: view.dealNo, max: view.maxDeals ?? view.dealNo })}
+                                    </Text>
+                                    {over ? (
+                                        <IconButton asChild position="absolute" insetEnd="0" top="0" size="xs" minW="32px" minH="32px"
+                                            rounded="full" variant="ghost" color={INK_MUTED}
+                                            aria-label={t("game.learn.exit")} title={t("game.learn.exit")}>
+                                            <Link to={gameLobbyPath}><FiX /></Link>
+                                        </IconButton>
+                                    ) : (
+                                        <IconButton position="absolute" insetEnd="0" top="0" size="xs" minW="32px" minH="32px"
+                                            rounded="full" variant="ghost" color={INK_MUTED}
+                                            aria-label={t("game.learn.exit")} title={t("game.learn.exit")}
+                                            onClick={() => setLeaving(true)}>
+                                            <FiX />
+                                        </IconButton>
+                                    )}
+                                </Flex>
+                            }
+                        />
                     </Box>
-                </Flex>
 
-                <Flex justify="center" align="center" gap="2" px="2" flexShrink={0} minH="32px">
-                    <TurnPill tone={tone} label={turnLabel} />
-                    <Button
-                        size="xs"
-                        rounded="full"
-                        variant={game.playHint !== null || game.bidHint !== null ? "subtle" : "outline"}
-                        colorPalette="yellow"
-                        disabled={!game.myTurn}
-                        onClick={game.askHint}
-                    >
-                        <FiHelpCircle /> {t("game.learn.practice.hint")}
-                    </Button>
-                </Flex>
-
-                <Box position="relative" px="2" flexShrink={0}>
-                    <PracticeHand
-                        view={view}
-                        myTurn={game.myTurn}
-                        hinted={game.playHint?.card ?? null}
-                        illegal={game.illegal}
-                        reducedMotion={reducedMotion}
-                        onPlay={game.play}
-                    />
+                    {/* The felt takes the height left over, and what it does
+                        not claim collects UNDER the ring — as in the real room. */}
+                    <Flex ref={tabletop ? tableScale.feltRef : undefined} flex="1" minH="0" direction="column" justify="flex-start" pt="1" position="relative">
+                        <Table
+                            room={room}
+                            view={view}
+                            turnDeadline={null}
+                            turnDurationMs={0}
+                            trickCards={game.felt.cards}
+                            flyIn={game.felt.flyIn}
+                            collectTo={game.felt.collectTo}
+                            reducedMotion={reducedMotion}
+                            showTurn={!game.busy && game.reveal === null}
+                            bids={game.bids}
+                        />
+                        {/* The coach's line, over the bottom of the felt: it
+                            explains without inserting a row, so the hand never
+                            moves when it speaks. */}
+                        <Box position="absolute" left="2" right="2" bottom="0" zIndex={7} pointerEvents="none">
+                            <LessonFeedback feedback={line} pulse={game.illegal?.n ?? 0} reducedMotion={reducedMotion} />
+                        </Box>
+                    </Flex>
                 </Box>
+                <Box aria-hidden="true" css={TABLETOP_HINGE} />
+                <Box ref={tableScale.lowerRef} css={TABLETOP_LOWER}>
 
-                {/* The LAST row, and therefore the only one that pays for
-                    the iPhone home indicator — same rule as the real room.
-                    It keeps the bidding row's height while nobody bids, so
-                    calling trump never shifts the felt. */}
-                <Box px="2" pt="1" flexShrink={0} minH={ROW_H}
-                    css={{ paddingBottom: "calc(4px + var(--safe-bottom))" }}>
-                    {bidding ? (
-                        <BiddingPanel view={view} busy={!game.myTurn} onBid={game.bid} onPass={game.pass} />
-                    ) : ownLost ? (
-                        <Text fontSize="xs" color={INK_MUTED} textAlign="center" lineHeight={ROW_H}>
-                            {t("game.learn.note.ownLost")}
-                        </Text>
-                    ) : null}
+                    {/* The pill on the centre line, the hint pinned to the right
+                        edge (2026-10-28, owner): the label changes width every
+                        turn ("Tvoj potez" / "Čekaj…" / "Zove Marko"), and a
+                        button that rode beside it jumped with every change. */}
+                    <Box
+                        display="grid"
+                        gridTemplateColumns="minmax(0, 1fr) auto minmax(0, 1fr)"
+                        alignItems="center"
+                        gap="2"
+                        px="2"
+                        flexShrink={0}
+                        minH="32px"
+                    >
+                        <Box gridColumn="2" minW="0">
+                            <TurnPill tone={tone} label={turnLabel} />
+                        </Box>
+                        <Button
+                            gridColumn="3"
+                            justifySelf="end"
+                            size="xs"
+                            rounded="full"
+                            variant={game.playHint !== null || game.bidHint !== null ? "subtle" : "outline"}
+                            colorPalette="yellow"
+                            disabled={!game.myTurn}
+                            onClick={game.askHint}
+                        >
+                            <FiHelpCircle /> {t("game.learn.practice.hint")}
+                        </Button>
+                    </Box>
+
+                    <Box position="relative" px="2" flexShrink={0}>
+                        <PracticeHand
+                            view={view}
+                            myTurn={game.myTurn}
+                            hinted={game.playHint?.card ?? null}
+                            illegal={game.illegal}
+                            reducedMotion={reducedMotion}
+                            onPlay={game.play}
+                        />
+                    </Box>
+
+                    {/* The LAST row, and therefore the only one that pays for
+                        the iPhone home indicator — same rule as the real room.
+                        It keeps the bidding row's height while nobody bids, so
+                        calling trump never shifts the felt. */}
+                    <Box px="2" pt="1" flexShrink={0} minH={ROW_H}
+                        css={{ paddingBottom: "calc(4px + var(--safe-bottom))" }}>
+                        {bidding ? (
+                            <BiddingPanel view={view} busy={!game.myTurn} onBid={game.bid} onPass={game.pass} />
+                        ) : ownLost ? (
+                            <Text fontSize="xs" color={INK_MUTED} textAlign="center" lineHeight={ROW_H}>
+                                {t("game.learn.note.ownLost")}
+                            </Text>
+                        ) : null}
+                    </Box>
                 </Box>
             </Flex>
 
@@ -444,6 +489,17 @@ export default function PracticeGame({ reducedMotion, onLessons }: {
 
             {dealDone && state.dealScore !== null && <DealReceipt score={state.dealScore} onNext={game.nextDeal} />}
             {over && <PracticeOver view={view} onAgain={game.restart} onLessons={onLessons} />}
+
+            <ConfirmDialog
+                open={leaving}
+                title={t("game.learn.practice.leave.title")}
+                description={t("game.learn.practice.leave.body")}
+                confirmLabel={t("game.learn.practice.leave.confirm")}
+                cancelLabel={t("game.learn.practice.leave.cancel")}
+                destructive
+                onConfirm={() => navigate(gameLobbyPath)}
+                onCancel={() => setLeaving(false)}
+            />
         </Flex>
     )
 }

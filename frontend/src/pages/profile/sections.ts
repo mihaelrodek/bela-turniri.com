@@ -25,9 +25,8 @@ export type ProfileSectionKey =
     // 2026-10-13 (owner): online-game players, split out of "analitika".
     | "online-igraci"
     | "poruke"
-    // bela.games only (src/site.ts) — replaces "turniri" there, see
-    // buildProfileSections below: just the online-bela stats, no tournament
-    // history for a site that has no tournaments.
+    // "Statistika igranja" — the online-bela stats. Its own row on both
+    // sites; on bela.games it also stands in for "turniri".
     | "statistika"
 
 export type ProfileSectionDef = {
@@ -64,15 +63,14 @@ export function buildProfileSections(
     isGamesSite: boolean,
 ): ProfileSectionDef[] {
     return [
-        // The scorepad is the primary personal tool, so keep it first in
-        // both the mobile strip and the desktop sidebar.
+        // "Statistika igranja" first, and the section the profile opens on
+        // (owner, 2026-10-28). The scorepad comes right after it.
+        { key: "statistika", label: t("profile.tab.gameStats"), icon: React.createElement(FiBarChart2, { size: 15 }) },
         { key: "blok", label: t("profile.tab.blok"), icon: React.createElement(FiBookOpen, { size: 15 }) },
-        isGamesSite
-            ? { key: "statistika", label: t("profile.tab.gameStats"), icon: React.createElement(FiBarChart2, { size: 15 }) }
-            : { key: "turniri", label: t("profile.tab.tournaments"), icon: React.createElement(FaTrophy, { size: 14 }) },
         ...(isGamesSite
             ? []
             : [
+                { key: "turniri", label: t("profile.tab.tournaments"), icon: React.createElement(FaTrophy, { size: 14 }) },
                 { key: "predlosci", label: t("profile.tab.presets"), icon: React.createElement(FiLayers, { size: 15 }) },
                 // No "postavke" row here on purpose — it's reached by clicking
                 // the identity block above this list (name or the edit

@@ -5,6 +5,7 @@ import hr.mrodek.apps.bela_turniri.model.Pairs;
 import hr.mrodek.apps.bela_turniri.model.Rounds;
 import hr.mrodek.apps.bela_turniri.model.Tournaments;
 import hr.mrodek.apps.bela_turniri.repository.MatchDrinkRepository;
+import hr.mrodek.apps.bela_turniri.repository.TournamentDrinkPriceRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -51,6 +52,8 @@ public class RoundNotifier {
     MessageService messages;
     @Inject
     MatchDrinkRepository matchDrinkRepo;
+    @Inject
+    TournamentDrinkPriceRepository priceRepo;
 
     /**
      * Send a "Runda X" push notification to every UID linked to each pair
@@ -110,6 +113,7 @@ public class RoundNotifier {
      *   <li>BYE match (no opponent, nothing to settle)</li>
      *   <li>no winner decided yet</li>
      *   <li>neither side of the losing pair has a known user UID</li>
+     *   <li>no price list and no drinks on the match (no bill exists, 2026-11-03)</li>
      * </ul>
      *
      * <p>Push failures are swallowed by {@link PushService} so a flaky
@@ -127,11 +131,14 @@ public class RoundNotifier {
         var uids = pairUids(loser);
         if (uids.isEmpty()) return;
 
-        // Compute current bill total. We don't bail on an empty bill — we
-        // still tell the loser they lost, with 0,00 € as the body. That way
-        // they know the match was scored even before any drinks were attached.
+        // Bill total. No price list and nothing on the table: there is no
+        // bill at all (2026-11-03, owner), so no "0,00 €" push either — the
+        // loser hears nothing. With a cjenik but no drinks yet, the 0,00 €
+        // push still goes out, so they know the match was scored.
+        var drinks = matchDrinkRepo.findByMatchId(m.getId());
+        if (drinks.isEmpty() && !priceRepo.existsByTournamentId(t.getId())) return;
         BigDecimal total = BigDecimal.ZERO;
-        for (var d : matchDrinkRepo.findByMatchId(m.getId())) {
+        for (var d : drinks) {
             total = total.add(d.getPriceSnapshot()
                     .multiply(BigDecimal.valueOf(d.getQuantity())));
         }

@@ -126,6 +126,18 @@ aplikacije (2× iOS, 2× Android) unutar jednog projekta.
 
 ---
 
+## 1b. Huawei AppGallery Connect
+
+- Aplikacija `games.bela.app` treba **vlastiti** `agconnect-services.json` u
+  `frontend/android-games/app/` — preuzmi ga iz AGC-a za taj paket (nije isti
+  kao Firebase `google-services.json`).
+- Datoteka je gitignored, a `create-games-native.sh` je briše iz kopije.
+- Njezin `client_secret` je ujedno backendov `HMS_CLIENT_SECRET` (OAuth client
+  za Push Kit) — ne ustupati dalje.
+- Koraci i rizici: `docs/HUAWEI.md` (§6 koraci za vlasnika, §7 rizici).
+
+---
+
 ## 2. Apple Developer
 
 ### 2.1 Novi App ID
@@ -317,6 +329,7 @@ Android release:
 ```bash
 cd frontend/android-games
 ./gradlew bundleRelease                # AAB za Play
+./gradlew assembleRelease              # APK za AppGallery (isti -PbelaVersionCode/-PbelaVersionName) → app/build/outputs/apk/release/app-release.apk
 ```
 
 iOS release: Xcode → `ios-games/App/App.xcodeproj` → Product → Archive →
@@ -381,11 +394,17 @@ Direktorij radi drugi agent; ovdje su vrijednosti koje u njega idu:
   { "relation": ["delegate_permission/common.handle_all_urls"],
     "target": { "namespace": "android_app",
                 "package_name": "games.bela.app",
-                "sha256_cert_fingerprints": ["REPLACE_WITH_PLAY_APP_SIGNING_SHA256"] } }
+                "sha256_cert_fingerprints": ["REPLACE_WITH_PLAY_APP_SIGNING_SHA256",
+                                             "REPLACE_WITH_GAMES_UPLOAD_KEY_SHA256"] } }
 ]
 ```
 
 `TEAMID` i SHA-256 zamijeni stvarnim vrijednostima.
+
+Drugi unos je SHA-256 **našeg upload ključa**, za APK koji šaljemo na
+AppGallery (taj build potpisujemo sami, bez Play App Signinga, pa je otisak
+drugačiji). Otisak: `keytool -list -v -keystore <upload keystore>`; Play build
+i dalje koristi prvi.
 
 **Ista, nepromijenjena datoteka poslužuje se na obje domene** — i na
 `https://bela.games/.well-known/...` i na `https://belot.games/.well-known/...`.
@@ -491,6 +510,7 @@ Odgovori dosljedno na sva tri formulara:
 - [ ] Prijava istim Apple/Google računom u obje aplikacije daje **isti profil**
 - [ ] Store: različita kategorija, različiti screenshotovi, različit opis (§7.1)
 - [ ] Dobna oznaka ispunjena kao u §7.2
+- [ ] AppGallery: `docs/HUAWEI.md §6`
 
 ---
 

@@ -28,8 +28,8 @@
 
 export const SITE_DESIGN: Record<"typeScale" | "factList" | "leanCards" | "wallpaperHomeOnly" | "motifs", boolean> = {
     typeScale: true,
-    factList: true,
-    leanCards: true,
+    factList: false,
+    leanCards: false,
     wallpaperHomeOnly: true,
     motifs: true,
 }

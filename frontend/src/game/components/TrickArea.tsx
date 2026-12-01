@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react"
 import { Box, useBreakpointValue } from "@chakra-ui/react"
 import type { Card as CardId, Seat } from "@bela/protocol"
 import type { TrickCard } from "@bela/engine"
-import { cardScatter, positionOf, positionVector } from "../util/seats"
+import { cardScatter, positionOf, positionVector, type TablePosition } from "../util/seats"
 import { MOTION, REDUCED_FADE_MS, mix, sampleAt, samplesDuration, springForDuration } from "../util/spring"
 import { RUSH_COLLECT_MS, collectRushed, playOrigin, trackCollect } from "../util/trickMotion"
 import PlayingCard from "./PlayingCard"
@@ -73,6 +73,10 @@ const COLLECT: Record<PileSize, number> = { sm: 260, md: 340, ml: 400 }
  *  page has to know when the sweep is finished before it clears the felt
  *  (and `REDUCED_COLLECT_MS` for the reduced-motion fade, 2026-10-14). */
 const FLY_MS = 320
+/** A card leaving a seat's row of backs (landscape): the longer way gets
+ *  420 ms, and it starts at about a back's size against a trick card. */
+const FLY_FAR_MS = 420
+const FLY_FAR_SCALE = 0.7
 export const COLLECT_MS = 500
 export const REDUCED_COLLECT_MS = REDUCED_FADE_MS
 
@@ -148,6 +152,7 @@ function ThrownCard({
     animateIn,
     collectTo,
     reducedMotion,
+    flyFrom,
 }: {
     entry: TrickCard
     /** Play order within the trick — later cards lie on top. */
@@ -161,6 +166,10 @@ function ThrownCard({
     animateIn: boolean
     collectTo: Seat | null
     reducedMotion: boolean
+    /** Where another seat's card REALLY comes from — its row of backs, in
+     *  the pile's own (unscaled) px from the centre — when the table shows
+     *  backs (landscape). Null: the fixed `FLY_IN` distance. */
+    flyFrom?: (position: TablePosition) => { x: number; y: number } | null
 }) {
     const nodeRef = useRef<HTMLDivElement | null>(null)
     const moveRef = useRef<Move | null>(null)
@@ -214,6 +223,16 @@ function ThrownCard({
             scale: 0.88,
             opacity: 0.45,
         }
+        let duration = FLY_MS
+        // From the owner's backs when the table draws them (landscape,
+        // 2026-10-29, owner: "nije prirodno kako karte lete iz ruke"): the
+        // card leaves the fan at a back's size, fully opaque, and takes a
+        // little longer for the longer way.
+        const far = mySeat !== null && entry.seat === mySeat ? null : flyFrom?.(position) ?? null
+        if (far) {
+            from = { x: far.x, y: far.y, rot: tilt * 1.6, scale: FLY_FAR_SCALE, opacity: 1 }
+            duration = FLY_FAR_MS
+        }
         const origin = MOTION.flightFromSlot && mySeat !== null && entry.seat === mySeat ? playOrigin(entry.card) : null
         if (origin) {
             // The node is at rest (its style) inside the pile's
@@ -233,7 +252,7 @@ function ThrownCard({
                 from = { x: to.x + shiftX, y: to.y + shiftY, rot: 0, scale: origin.width / (w * k), opacity: 1 }
             }
         }
-        const move = animatePose(node, from, to, FLY_MS)
+        const move = animatePose(node, from, to, duration)
         moveRef.current = move
         return () => move.animation.cancel()
         // Mount-only by design: a card flies in once.
@@ -288,6 +307,7 @@ export default function TrickArea({
     reducedMotion = false,
     size: sizeOverride,
     flat = false,
+    flyFrom,
 }: {
     /** Cards on the table — `view.trick.cards`, or the resolved trick while
      *  a TRICK_WON event is being shown. */
@@ -300,6 +320,8 @@ export default function TrickArea({
     size?: PileSize
     /** The landscape table's flatter, wider cross (2026-10-12). */
     flat?: boolean
+    /** See `ThrownCard`. */
+    flyFrom?: (position: TablePosition) => { x: number; y: number } | null
     /** Kept in the component contract for game-state callers. The current
      * design deliberately does not mark the card that is holding the trick. */
     holdingSeat?: Seat | null
@@ -345,6 +367,9 @@ export default function TrickArea({
             // factor worked out from the real screen, instead of the three
             // media-query steps this used to carry. The seat clearances in
             // tableStyles.ts are multiplied by the same variable.
+            // `Table` measures this zero-size anchor (the pile's centre on
+            // screen) for a thrown card's flight from a seat's backs.
+            data-trick-anchor=""
             css={{ transform: "scale(var(--pile-k, 1))" }}
         >
             {cards.map((entry, index) => (
@@ -355,6 +380,7 @@ export default function TrickArea({
                     mySeat={mySeat}
                     size={size}
                     flat={flat}
+                    flyFrom={flyFrom}
                     animateIn={entry.card === flyIn}
                     collectTo={collectTo}
                     reducedMotion={reducedMotion}

@@ -35,7 +35,7 @@ public class PushDeviceService {
 
     /** The only platforms the shells register as. */
     private static final Set<String> PLATFORMS =
-            Set.of(PushDevice.PLATFORM_IOS, PushDevice.PLATFORM_ANDROID);
+            Set.of(PushDevice.PLATFORM_IOS, PushDevice.PLATFORM_ANDROID, PushDevice.PLATFORM_HUAWEI);
 
     @Inject PushDeviceRepository deviceRepo;
     @Inject MessageService messages;
@@ -49,9 +49,12 @@ public class PushDeviceService {
      * person signed in on it, so the row is REASSIGNED — the previous owner
      * must stop receiving on that device immediately.
      *
+     * @param appId package name of the registering shell; optional, only the
+     *              Huawei sender uses it (to aim the tap intent at the right app)
      * @return true when a new row was created, false when an existing one was refreshed
      */
-    public boolean register(String uid, String token, String platform, String locale, String appVersion) {
+    public boolean register(String uid, String token, String platform, String locale,
+                            String appVersion, String appId) {
         String normalisedPlatform = normalisePlatform(platform);
 
         PushDevice device = deviceRepo.findByToken(token).orElse(null);
@@ -69,6 +72,7 @@ public class PushDeviceService {
         device.setPlatform(normalisedPlatform);
         device.setLocale(trimToNull(locale, 8));
         device.setAppVersion(trimToNull(appVersion, 32));
+        device.setAppId(trimToNull(appId, 64));
         device.setLastSeenAt(OffsetDateTime.now());
         deviceRepo.persist(device);
         return created;
@@ -87,7 +91,7 @@ public class PushDeviceService {
         }
     }
 
-    /** {@code ios} / {@code android}, case-insensitively; anything else is a 400. */
+    /** {@code ios} / {@code android} / {@code huawei}, case-insensitively; anything else is a 400. */
     private String normalisePlatform(String platform) {
         String p = platform == null ? "" : platform.trim().toLowerCase(Locale.ROOT);
         if (!PLATFORMS.contains(p)) {

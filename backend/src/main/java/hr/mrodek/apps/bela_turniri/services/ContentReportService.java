@@ -22,6 +22,7 @@ import jakarta.ws.rs.NotFoundException;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * "Prijavi sadržaj" — filing a report and triaging it. App Store guideline
@@ -155,7 +156,17 @@ public class ContentReportService {
     /** @param status {@code "resolved"} for the closed queue, anything else for the open one. */
     public List<ReportDto> list(String status) {
         var rows = "resolved".equalsIgnoreCase(status) ? reportRepo.findResolved() : reportRepo.findOpen();
-        return rows.stream().map(this::toDto).toList();
+        // One profile query for the page instead of one per row. Guest uids
+        // never have a profile, so they are not even asked for.
+        List<String> uids = rows.stream()
+                .filter(ContentReportService::hasProfileLink)
+                .map(ContentReport::getTargetId)
+                .distinct()
+                .toList();
+        Map<String, UserProfile> profiles = uids.isEmpty() ? Map.of() : profileRepo.findByUids(uids);
+        return rows.stream()
+                .map(r -> toDto(r, hasProfileLink(r) ? displayNames.slugOf(profiles.get(r.getTargetId())) : null))
+                .toList();
     }
 
     public long count(String status) {
@@ -183,6 +194,10 @@ public class ContentReportService {
     /* ===================== helpers ===================== */
 
     private ReportDto toDto(ContentReport r) {
+        return toDto(r, slugFor(r));
+    }
+
+    private ReportDto toDto(ContentReport r, String slug) {
         return new ReportDto(
                 r.getId(),
                 r.getTargetType() == null ? null : r.getTargetType().name(),
@@ -195,7 +210,7 @@ public class ContentReportService {
                 r.getResolvedAt(),
                 r.getResolution() == null ? null : r.getResolution().name(),
                 r.getAdminNote(),
-                slugFor(r));
+                slug);
     }
 
     /**
@@ -227,10 +242,17 @@ public class ContentReportService {
 
     /** Profile slug behind a PROFILE / GAME_PLAYER report, for the inbox link. */
     private String slugFor(ContentReport r) {
-        if (r.getTargetType() != ReportTargetType.PROFILE && r.getTargetType() != ReportTargetType.GAME_PLAYER) {
-            return null;
-        }
+        if (!hasProfileLink(r)) return null;
         return profileRepo.findByUid(r.getTargetId()).map(displayNames::slugOf).orElse(null);
+    }
+
+    /** A PROFILE / GAME_PLAYER report whose target can have a profile row (a guest uid cannot). */
+    private static boolean hasProfileLink(ContentReport r) {
+        if (r.getTargetType() != ReportTargetType.PROFILE && r.getTargetType() != ReportTargetType.GAME_PLAYER) {
+            return false;
+        }
+        String uid = r.getTargetId();
+        return uid != null && !uid.isBlank() && !GameNameService.GUEST_UID.matcher(uid).matches();
     }
 
     /** The entity the pointer names, or null when nothing matches. */

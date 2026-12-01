@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { Box, Button, Flex, HStack, Spinner, Text, useBreakpointValue, VStack } from "@chakra-ui/react"
+import { Box, Button, Flex, HStack, Portal, Spinner, Text, useBreakpointValue, VStack } from "@chakra-ui/react"
 import { FiArrowLeft } from "react-icons/fi"
 import type { Card, Reaction, RoomState, Seat, Suit } from "@bela/protocol"
 import { DEFAULTS } from "@bela/protocol"
@@ -13,6 +13,11 @@ import { useTranslation } from "../../i18n"
 import { showError, toaster } from "../../toaster"
 import BelaPrompt from "../components/BelaPrompt"
 import BiddingPanel, { ROW_H } from "../components/BiddingPanel"
+import { DECLARE_SHEET_H } from "../components/DeclarePrompt"
+
+/** The row under the hand is as tall as its tallest occupant, always: the
+ *  "Želiš li prijaviti zvanja?" sheet. See the slot below. */
+const ACTION_SLOT_H = DECLARE_SHEET_H
 import DealSummary from "../components/DealSummary"
 import DeclarePrompt from "../components/DeclarePrompt"
 import DeclarationsReveal, { BelaFlash, BelotFlash, TrumpFlash, TRUMP_FLASH_SUIT_SIZE } from "../components/DeclarationsReveal"
@@ -40,7 +45,8 @@ import { COLLECT_MS, REDUCED_COLLECT_MS } from "../components/TrickArea"
 import TurnPill, { type TurnTone } from "../components/TurnPill"
 import TurnProgressBar from "../components/TurnProgressBar"
 import { useReactionBubbles } from "../components/reactionBubbles"
-import { PLAY_AREA, GLASS, INK, INK_MUTED, SHORT } from "../components/tableStyles"
+import { PLAY_AREA, GLASS, INK, INK_MUTED, SHORT, TABLETOP_HINGE, TABLETOP_LOWER, TABLETOP_UPPER } from "../components/tableStyles"
+import { TABLET } from "../../utils/tablet"
 import { useEventQueue } from "../hooks/useEventQueue"
 import { useSlowConnection } from "../hooks/useSlowConnection"
 import { useGamePrefs } from "../hooks/useGamePrefs"
@@ -59,14 +65,15 @@ import { RUSH_COLLECT_MS, resetRush, rushCollect, setPendingPlay, usePendingPlay
 import { installAudioUnlock, playSound, primeAudio } from "../util/sounds"
 import { useKeepAwake } from "../hooks/useKeepAwake"
 import { useTableScale } from "../hooks/useTableScale"
-import { useLandscapeTable, useLandscapeTableMedia } from "../hooks/useLandscapeTable"
+import { useLandscapeTable, useLandscapeTableMedia, useTabletLandscapeMedia } from "../hooks/useLandscapeTable"
 import RotateToPortrait from "../components/RotateToPortrait"
 import { setTablePlaying, usePreferNormalLayout } from "../landscapeTableStore"
 import { landscapeDeclSlot } from "../components/landscapeGeometry"
 import GameRoomLandscape from "./GameRoomLandscape"
 import { gameLobbyPath } from "../../site"
 import { INVITE_CODE_PARAM, isInviteCode } from "../util/invite"
-import { maybeRequestReview, recordFinishedGame } from "../util/appReview"
+import { gameOverCountStep, maybeRequestReview, recordFinishedGame } from "../util/appReview"
+import { useHomeWallpaper } from "../../components/wallpaper"
 
 /* ──────────────────────────────────────────────────────────────────────────
    GameRoomPage (/igra/soba/:roomId) — the room, and then the table.
@@ -219,6 +226,9 @@ function seatName(seats: RoomState["seats"], seat: Seat | null, fallback: string
 }
 
 export default function GameRoomPage() {
+    // Trial 2026-11-03 (owner: "da vidim kako izgleda"): the card-art
+    // wallpaper of the home listing behind the table too.
+    useHomeWallpaper()
     const { roomId } = useParams()
     const [params] = useSearchParams()
     const navigate = useNavigate()
@@ -240,6 +250,9 @@ export default function GameRoomPage() {
     // The phone IS sideways, whatever layout the player chose: the ordinary
     // header then offers the way back to the full-screen table (2026-10-12).
     const landscapeMedia = useLandscapeTableMedia()
+    // A sideways TABLET can draw the ordinary column (2026-10-29, owner), so
+    // it is never asked to rotate.
+    const tabletLandscape = useTabletLandscapeMedia()
     const preferNormal = usePreferNormalLayout()
 
     const socket = useGameSocket({ roomId, mock })
@@ -1233,6 +1246,10 @@ export default function GameRoomPage() {
     const soundCursor = useRef(-1)
     /** The end-of-game fanfare, waiting for the dialog it belongs to. */
     const overSound = useRef<"gameWon" | "gameLost" | null>(null)
+    /** A GAME_OVER was witnessed live in this mount and is not yet counted.
+     *  Armed beside `overSound`, but consumed by the counting effect (the
+     *  fanfare effect nulls `overSound`, so that one cannot be read later). */
+    const liveOverRef = useRef(false)
     useEffect(() => {
         const events = socket.events
         if (events.length === 0) return
@@ -1278,6 +1295,7 @@ export default function GameRoomPage() {
                        finished game hears nothing: the cursor skips whatever
                        was already buffered. */
                     overSound.current = item.event.winner === myTeam ? "gameWon" : "gameLost"
+                    liveOverRef.current = true
                     break
                 default: break
             }
@@ -1296,6 +1314,37 @@ export default function GameRoomPage() {
         playSound(which)
         playHaptic("gameOver")
     }, [gameOverOpen])
+
+    /* Counted once per game a player sat through, and the store review is
+       asked WHILE the result is on screen (2026-10-30, owner: the sheet used
+       to appear 800 ms after the dialog was dismissed — i.e. on top of the
+       next deal when the player went straight into another game). A won
+       game is the moment; util/appReview.ts decides whether to ask at all
+       (5 games first, then every 20 games AND 60 days, 3 times max). Only a
+       game whose GAME_OVER was seen live in this mount counts: `liveOverRef`
+       is armed beside `overSound` by the live event and consumed here, so a
+       reload or rejoin into an already finished room (phase GAME_OVER, no
+       live event) counts nothing and never asks for a review. */
+    const countedOverRef = useRef(false)
+    useEffect(() => {
+        const step = gameOverCountStep({
+            phase,
+            dialogOpen: gameOverOpen,
+            alreadyCounted: countedOverRef.current,
+            seated: mySeat !== null,
+            hasView: view != null,
+            seenLive: liveOverRef.current,
+        })
+        if (step === "reset") {
+            countedOverRef.current = false
+            return
+        }
+        if (step !== "count" || !view) return
+        liveOverRef.current = false
+        countedOverRef.current = true
+        recordFinishedGame()
+        if (view.winner === myTeam) maybeRequestReview()
+    }, [phase, gameOverOpen, mySeat, myTeam, view])
 
     /* The turn clock entering its urgent quarter. Armed as one timeout per
        turn, from the server's absolute deadline; a turn that is already
@@ -1632,7 +1681,10 @@ export default function GameRoomPage() {
             reducedMotion={reducedMotion}
             rootRef={feltDeclRef}
             slotFor={landscape ? landscapeDeclSlot : undefined}
-            scale={landscape ? "0.78" : undefined}
+            // A sideways tablet: 1.7 (95 px cards — 2026-10-29, owner: 1.1
+            // was "premalo"; `--decl-fit` still shrinks a row that would
+            // not clear the seats).
+            scale={landscape ? (tabletLandscape ? "1.7" : "0.78") : undefined}
         />
     )
 
@@ -1860,6 +1912,14 @@ export default function GameRoomPage() {
                     userSelect: "text",
                     WebkitUserSelect: "text",
                 },
+                // Tablet (2026-10-28, owner): the 760–900 px cap lifts to
+                // 1100 px — RoomPanel goes two-column from `lg`, and on the
+                // table the column WIDTH is what bounds the hand's zoom
+                // (`useTableScale`), so a 13" iPad gets ~1000 px of felt
+                // and 100 px cards. The key is `TABLET` in utils/tablet.ts.
+                // Not on the full-screen table (2026-10-29, owner): there the
+                // fixed root spans the whole tablet.
+                ...(landscape ? {} : { "html[data-tablet] &": { maxW: "1100px" } }),
                 /* Phone held sideways, ordinary layout (2026-10-12, owner): the
                    lobby — or a table the player turned back to the normal
                    layout — hangs straight from the 40 px bar at every width
@@ -1893,7 +1953,7 @@ export default function GameRoomPage() {
             {/* The ordinary layout asked for while the phone is still held
                 sideways (2026-10-12, owner): no squashed table, a request to
                 turn the phone instead. */}
-            {landscapeMedia && preferNormal && tableUp && <RotateToPortrait />}
+            {landscapeMedia && !tabletLandscape && preferNormal && tableUp && <RotateToPortrait />}
             {inLobbyPhase ? (
                 <>
                     {/* `display: flex` so the panel can fill this box and put
@@ -1936,6 +1996,17 @@ export default function GameRoomPage() {
                 </>
             ) : (
                 view && (landscape ? (
+                    /* Portalled to <body> (2026-10-29, owner: Android tablet
+                       sideways drew the felt as a strip): the table is
+                       `position: fixed; inset: 0`, and inside
+                       `.app-page-container` — a size container — an older
+                       WebView sizes it to the PAGE box instead of the screen. */
+                    <Portal>
+                    {/* The scale variables (`--hand-k`, `--pile-k`) live on the
+                        room column's root; a portal is outside that subtree,
+                        so they are set here again (2026-10-29: the iPad's
+                        hand fell back to 1× after the portal). */}
+                    <Box position="fixed" inset="0" zIndex={900} style={tableScale.style}>
                     <GameRoomLandscape
                         room={room}
                         view={shownView ?? view}
@@ -1999,6 +2070,8 @@ export default function GameRoomPage() {
                     >
                         {overlays}
                     </GameRoomLandscape>
+                    </Box>
+                    </Portal>
                 ) : (
                     <Flex
                         direction="column"
@@ -2017,301 +2090,326 @@ export default function GameRoomPage() {
                             that stops 8 px short of both edges reads as the
                             underline of a box rather than a divider. The
                             panel keeps its own inner `px` for the content. */}
-                        <Box flexShrink={0}>
-                            <ScoreBoard
-                                view={shownView ?? view}
-                                seats={room.seats}
-                                targetScore={room.targetScore}
-                                onBackgroundClick={view.declarationsRevealed && declarationsShown ? () => setDeclarationsOpen((value) => !value) : undefined}
-                                header={
-                                    <TableHeader
-                                        targetScore={room.targetScore}
-                                        gameEndRule={room.gameEndRule}
-                                        center={!declarationsShown ? <Box /> : (
-                                            <TableActions
-                                                declarationsEnabled={view.declarationsRevealed}
-                                                // Same masked figure the score panel reads
-                                                // above (`shownView`) — one shared rule, so
-                                                // the badge and the "+40" can never disagree
-                                                // about whether the reveal has happened yet.
-                                                declarationPoints={{
-                                                    us: (shownView ?? view).declarationPoints?.[myTeam] ?? 0,
-                                                    them: (shownView ?? view).declarationPoints?.[otherTeam(myTeam)] ?? 0,
-                                                }}
-                                                onDeclarations={() => setDeclarationsOpen((value) => !value)}
-                                            />
-                                        )}
-                                        chips={
-                                            <>
-                                                {/* Spinner only: the status flips with every
-                                                    retry, and the ReconnectBanner below already
-                                                    says what is going on (2026-09-29). */}
-                                                {socket.status !== "open" && (
-                                                    <StatusChip tone="warn"><Spinner size="xs" borderWidth="2px" aria-label={t("game.connection.connecting")} /></StatusChip>
-                                                )}
-                                            </>
-                                        }
-                                        spectators={room.allowSpectators ? room.spectators.length : null}
-                                        layoutToggle={landscapeMedia}
-                                        onSettings={() => setSettingsOpen(true)}
-                                    />
-                                }
-                                foot={<TableTitle targetScore={room.targetScore} gameEndRule={room.gameEndRule} compact />}
-                                noDeclarations={room.noDeclarations}
-                                trumpGlyph={trumpGlyph}
-                                trumpGlyphRef={badgeGlyphRef}
-                                allowBela={room.allowBela}
-                            />
-                        </Box>
-
-                        {/* The table takes the height left between the score
-                            panel and the turn pill, and what it does not claim
-                            is slack this row has to put somewhere.
-
-                            IT GOES UNDER THE BLOCK, ON EVERY WIDTH (2026-09-20,
-                            user request twice: first the gap between the
-                            header and the seats on a phone, then the same on
-                            the web — "bot karlo/suigrac neka sjedi jos gore,
-                            blize boxu sa bodovima"). Splitting it evenly
-                            (`center`) left the partner a visible band below
-                            the score panel on any tall window. */}
-                        {/* MEASURED (`feltRef`, 2026-10-12): the trick is
-                            capped by this row's real height, and on a tall
-                            screen past `LIFT_KEEP` px of slack half the
-                            excess goes ABOVE the ring (`--felt-lift`), so a
-                            Fold cover screen or a portrait tablet does not
-                            show one tall hole under the trick. Its own
-                            height never depends on that padding: it is
-                            `flex: 1` with a zero basis. */}
-                        <Flex ref={tableScale.feltRef} flex="1" minH="0" direction="column"
-                            justify="flex-start" css={{ paddingTop: "calc(4px + var(--felt-lift, 0px))" }}>
-                            <Table
-                                room={room}
-                                view={shownView ?? view}
-                                turnDeadline={socket.turnDeadline}
-                                turnDurationMs={socket.turnDurationMs}
-                                trickCards={trickCards}
-                                holdingSeat={holdingSeat}
-                                flyIn={flyIn}
-                                collectTo={collectTo}
-                                reducedMotion={reducedMotion}
-                                showTurn={turnShown && playResumed}
-                                bids={bids}
-                                reactions={bubbles}
-                                declarations={declarationsLayer}
-                                corner={room.trickReview !== "off" && view.tricksWon.A + view.tricksWon.B > 0 ? (
-                                    <TricksPill
-                                        tricksPlayed={view.tricksWon.A + view.tricksWon.B}
-                                        onTricks={() => setTricksOpen((value) => !value)}
-                                    />
-                                ) : null}
-                            />
-                        </Flex>
-
-                        {/* Always mounted, never conditionally on `isBotTurn`
-                            (2026-09-20, user report): the bar is a fixed
-                            `minH="6px"` row, and mounting/unmounting it as
-                            the turn moved between me, an opponent and a bot
-                            shifted everything below it by that row's height
-                            every single turn. `useTurnCountdown` already
-                            returns an idle, zero-fraction countdown when
-                            there is no deadline, so folding `isBotTurn` into
-                            `active` alone (instead of the whole element) just
-                            draws the bar empty on a bot's turn. */}
-                        <TurnProgressBar
-                            countdown={turnCountdown}
-                            active={clockActive}
-                            reducedMotion={reducedMotion}
-                        />
-
-                        {/* Just the status pill now, centred over the hand:
-                            "did I move" is what a glance up asks, and my own
-                            name/avatar answer a different question (DESIGN
-                            change 2026-09-18 — the avatar moved to the
-                            bottom-left corner, see below). On a landscape
-                            phone the reactions join this row to buy the felt
-                            another 30 px. */}
-                        <Flex
-                            justify="center"
-                            align="center"
-                            gap="2"
-                            px="2"
-                            py="0"
-                            flexShrink={0}
-                        >
-                            {/* Hidden, not removed, while the declarations overlay
-                                is up: the overlay already says what is going
-                                on, and the row must keep its height. */}
-                            <Box visibility={declarationsVisible || !turnShown ? "hidden" : undefined}>
-                                <TurnPill
-                                    tone={tone}
-                                    label={turnLabel}
-                                    countdown={pillCountdown}
-                                    reducedMotion={reducedMotion}
+                        {/* Tabletop (2026-10-29, owner): score + felt in the
+                            top segment, the rest under the hinge; the three
+                            wrappers are `display: contents` when flat. */}
+                        <Box css={TABLETOP_UPPER}>
+                            {/* Upright tablet (2026-10-30, owner: "premali
+                                header"): the whole score panel a third bigger
+                                — numbers, trump, chips and the Zvanja pill
+                                together, so its proportions stay the phone's. */}
+                            <Box flexShrink={0} css={{ [TABLET]: { "@media (orientation: portrait)": { zoom: 1.35 } } }}>
+                                <ScoreBoard
+                                    view={shownView ?? view}
+                                    seats={room.seats}
+                                    targetScore={room.targetScore}
+                                    onBackgroundClick={view.declarationsRevealed && declarationsShown ? () => setDeclarationsOpen((value) => !value) : undefined}
+                                    header={
+                                        <TableHeader
+                                            targetScore={room.targetScore}
+                                            gameEndRule={room.gameEndRule}
+                                            center={!declarationsShown ? <Box /> : (
+                                                <TableActions
+                                                    declarationsEnabled={view.declarationsRevealed}
+                                                    // Same masked figure the score panel reads
+                                                    // above (`shownView`) — one shared rule, so
+                                                    // the badge and the "+40" can never disagree
+                                                    // about whether the reveal has happened yet.
+                                                    declarationPoints={{
+                                                        us: (shownView ?? view).declarationPoints?.[myTeam] ?? 0,
+                                                        them: (shownView ?? view).declarationPoints?.[otherTeam(myTeam)] ?? 0,
+                                                    }}
+                                                    onDeclarations={() => setDeclarationsOpen((value) => !value)}
+                                                />
+                                            )}
+                                            chips={
+                                                <>
+                                                    {/* Spinner only: the status flips with every
+                                                        retry, and the ReconnectBanner below already
+                                                        says what is going on (2026-09-29). */}
+                                                    {socket.status !== "open" && (
+                                                        <StatusChip tone="warn"><Spinner size="xs" borderWidth="2px" aria-label={t("game.connection.connecting")} /></StatusChip>
+                                                    )}
+                                                </>
+                                            }
+                                            spectators={room.allowSpectators ? room.spectators.length : null}
+                                            layoutToggle={landscapeMedia}
+                                            onSettings={() => setSettingsOpen(true)}
+                                        />
+                                    }
+                                    foot={<TableTitle targetScore={room.targetScore} gameEndRule={room.gameEndRule} compact />}
+                                    noDeclarations={room.noDeclarations}
+                                    trumpGlyph={trumpGlyph}
+                                    trumpGlyphRef={badgeGlyphRef}
+                                    allowBela={room.allowBela}
                                 />
                             </Box>
-                            {view?.phase !== "BIDDING" && mySeat !== null && (
-                                <Box display="none" css={{ [SHORT]: { display: "block" } }}>
-                                    {bottomBar}
-                                </Box>
-                            )}
-                        </Flex>
 
-                        {/* The hand, dead-centre of the row: reactions live
-                            in their own slot below (back at the bottom,
-                            2026-09-18), so nothing narrows the box the hand
-                            centres itself in. The avatar DOES dock to this
-                            box (below), vertically centred on the hand's own
-                            left edge. */}
-                        <Box
-                            ref={handRootRef}
-                            position="relative"
-                            px="2"
-                            pt="0"
-                            pb="0"
-                            flexShrink={0}
-                        >
-                            {mySeat === null ? (
-                                // A spectator has no cards — `Hand` would draw
-                                // eight empty outlined slots here, which read
-                                // as a bug rather than "nothing to show"
-                                // (2026-09-29, user report). This replaces the
-                                // whole tray for them.
-                                <SpectatorPromo />
-                            ) : (
-                                <Hand
-                                    cards={displayedHand}
-                                    legal={view.legalMoves}
-                                    phase={displayedHandPhase}
-                                    layoutKey={`${room.id}:${view.dealNo}:${mySeat}`}
-                                    // See `handDisabled` above (the sweep, the reveal).
-                                    disabled={handDisabled}
-                                    hiddenCards={hiddenHandCards}
-                                    onPlay={playCard}
-                                    onInvalidPlay={rejectCard}
+                            {/* The table takes the height left between the score
+                                panel and the turn pill, and what it does not claim
+                                is slack this row has to put somewhere.
+
+                                IT GOES UNDER THE BLOCK, ON EVERY WIDTH (2026-09-20,
+                                user request twice: first the gap between the
+                                header and the seats on a phone, then the same on
+                                the web — "bot karlo/suigrac neka sjedi jos gore,
+                                blize boxu sa bodovima"). Splitting it evenly
+                                (`center`) left the partner a visible band below
+                                the score panel on any tall window. */}
+                            {/* MEASURED (`feltRef`, 2026-10-12): the trick is
+                                capped by this row's real height, and on a tall
+                                screen past `LIFT_KEEP` px of slack half the
+                                excess goes ABOVE the ring (`--felt-lift`), so a
+                                Fold cover screen or a portrait tablet does not
+                                show one tall hole under the trick. Its own
+                                height never depends on that padding: it is
+                                `flex: 1` with a zero basis. */}
+                            <Flex ref={tableScale.feltRef} flex="1" minH="0" direction="column"
+                                justify="flex-start" css={{ paddingTop: "calc(4px + var(--felt-lift, 0px))" }}>
+                                <Table
+                                    room={room}
+                                    view={shownView ?? view}
+                                    turnDeadline={socket.turnDeadline}
+                                    turnDurationMs={socket.turnDurationMs}
+                                    trickCards={trickCards}
+                                    holdingSeat={holdingSeat}
+                                    flyIn={flyIn}
+                                    collectTo={collectTo}
+                                    reducedMotion={reducedMotion}
+                                    showTurn={turnShown && playResumed}
+                                    bids={bids}
+                                    reactions={bubbles}
+                                    declarations={declarationsLayer}
+                                    corner={room.trickReview !== "off" && view.tricksWon.A + view.tricksWon.B > 0 ? (
+                                        <TricksPill
+                                            tricksPlayed={view.tricksWon.A + view.tricksWon.B}
+                                            onTricks={() => setTricksOpen((value) => !value)}
+                                        />
+                                    ) : null}
                                 />
-                            )}
+                            </Flex>
+                        </Box>
+                        <Box aria-hidden="true" css={TABLETOP_HINGE} />
+                        <Box ref={tableScale.lowerRef} css={TABLETOP_LOWER}>
+                            {/* Always mounted, never conditionally on `isBotTurn`
+                                (2026-09-20, user report): the bar is a fixed
+                                `minH="6px"` row, and mounting/unmounting it as
+                                the turn moved between me, an opponent and a bot
+                                shifted everything below it by that row's height
+                                every single turn. `useTurnCountdown` already
+                                returns an idle, zero-fraction countdown when
+                                there is no deadline, so folding `isBotTurn` into
+                                `active` alone (instead of the whole element) just
+                                draws the bar empty on a bot's turn. */}
+                            <TurnProgressBar
+                                countdown={turnCountdown}
+                                active={clockActive}
+                                reducedMotion={reducedMotion}
+                            />
 
-                            {/* My own avatar — turn ring, dealer's "D", caller
-                                medallion, reaction bubble — docked left of
-                                the hand, vertically centred on it, on every
-                                width (2026-09-18, user request: same left
-                                position on mobile and web, not the bottom
-                                corner it started in; bigger on web via
-                                `myAvatarSize`). A spectator has no seat, so
-                                they get nothing here.
-
-                                `insetStart="5"`: a fixed inset, not a
-                                calc-to-the-grid's-edge one. Widening the hand
-                                (2026-09-18, "prosiri velicinu karta") left as
-                                little as ~15 px of margin around the grid at
-                                the wide breakpoint — less than the avatar's
-                                own frame — so no inset value can hug the
-                                grid's true edge there without overlapping the
-                                first card; a fixed, known-safe inset (the
-                                same value that already clears the
-                                caller-trump medallion's overhang, see below)
-                                is the robust choice over a formula that
-                                breaks every time the card size changes. */}
-                            {mySeat !== null && (
-                                <Box
-                                    position="absolute"
-                                    {...(handRow === null
-                                        // 12 px on a phone (was 20): the hand is
-                                        // centred on the page again and needs the
-                                        // 8 px (2026-09-20). Still clears the
-                                        // caller medallion's ~9 px overhang.
-                                        ? { insetStart: "3" }
-                                        // × `--hand-k`: from 48em a short
-                                        // screen zooms the one-row hand too
-                                        // (2026-10-12), and the avatar stays
-                                        // docked to its real edge.
-                                        : { right: `calc(50% + var(--hand-k, 1) * ${handRow / 2}px + 10px)` })}
-                                    // Align my seat with the first card's top
-                                    // edge. Its reaction bubble grows upward,
-                                    // into the clear strip above the hand,
-                                    // instead of covering the cards below.
-                                    // Follows `Hand`'s own top padding, which
-                                    // is smaller on a phone.
-                                    top={{ base: "2", md: "4" }}
-                                    // The hand avatar used to sit in a higher
-                                    // compositing layer than the declarations
-                                    // backdrop on iOS, leaving it sharp while
-                                    // the rest of the table blurred. Keep it
-                                    // physically below the overlay too.
-                                    zIndex={declarationsVisible ? 0 : 8}
-                                    filter={declarationsVisible ? "blur(2px)" : undefined}
-                                    opacity={declarationsVisible ? 0.65 : undefined}
-                                >
-                                    <MyClockAvatar
-                                        deadline={turnDeadline}
-                                        totalMs={socket.turnDurationMs ?? 0}
-                                        occupant={room.seats[mySeat].occupant}
-                                        name={occupantName(room.seats[mySeat].occupant, t("game.seat.empty"))}
-                                        size={myAvatarSize}
-                                        isTurn={turnShown && playResumed && view.turn === mySeat}
-                                        isDealer={view.dealer === mySeat}
-                                        // Same medallion the felt's seats wear, so
-                                        // "I called this deal" reads the same way
-                                        // wherever the caller happens to be sitting.
-                                        callerTrump={!trumpHidden && view.bidding.caller === mySeat ? view.bidding.trump : null}
-                                        counting={turnShown && playResumed && view.turn === mySeat}
-                                        reaction={bubbles[mySeat] ?? null}
-                                        // Same convention as the felt's own left-flank
-                                        // seat (Table.tsx): pins the bubble's LEFT edge
-                                        // to the avatar so it grows rightward — the
-                                        // default "center" ran it half off the left
-                                        // edge of the screen (bug reported 2026-09-18).
-                                        reactionAlign="left"
+                            {/* Just the status pill now, centred over the hand:
+                                "did I move" is what a glance up asks, and my own
+                                name/avatar answer a different question (DESIGN
+                                change 2026-09-18 — the avatar moved to the
+                                bottom-left corner, see below). On a landscape
+                                phone the reactions join this row to buy the felt
+                                another 30 px. */}
+                            <Flex
+                                justify="center"
+                                align="center"
+                                gap="2"
+                                px="2"
+                                py="0"
+                                flexShrink={0}
+                            >
+                                {/* Hidden, not removed, while the declarations overlay
+                                    is up: the overlay already says what is going
+                                    on, and the row must keep its height. */}
+                                <Box visibility={declarationsVisible || !turnShown ? "hidden" : undefined}>
+                                    <TurnPill
+                                        tone={tone}
+                                        label={turnLabel}
+                                        countdown={pillCountdown}
                                         reducedMotion={reducedMotion}
                                     />
                                 </Box>
-                            )}
-                        </Box>
+                                {view?.phase !== "BIDDING" && mySeat !== null && (
+                                    <Box display="none" css={{ [SHORT]: { display: "block" } }}>
+                                        {bottomBar}
+                                    </Box>
+                                )}
+                            </Flex>
 
-                        {/* Reactions back at the bottom (2026-09-18, user
-                            request — reverted the brief side-rail detour):
-                            this slot stays in the flow, reserving
-                            BiddingPanel's own row height, whether or not it
-                            is actually my bid. Letting it collapse to nothing
-                            the instant a suit is called shrinks the column's
-                            fixed height, and the felt's `flex="1"` block
-                            above grows to fill the gap, visibly shifting
-                            every seat down (2026-09-18, user-reported jump).
-                            The two are mutually exclusive and close enough in
-                            height (46 px vs 44 px) that swapping one for the
-                            other never triggers that jump on its own. */}
-                        <Box
-                            px="2"
-                            pt="1"
-                            flexShrink={0}
-                            minH={ROW_H}
-                            // The LAST element of the column, and therefore
-                            // the only one that pays for the iPhone home
-                            // indicator. `Hand` and the hand's own wrapper
-                            // used to add the same inset again (2026-09-20):
-                            // in a standalone PWA that is ~70 px of dead
-                            // space sitting between the cards and this row.
-                            css={{ paddingBottom: "calc(4px + var(--safe-bottom))" }}
-                        >
-                            {isBidding ? (
-                                <BiddingPanel
-                                    view={view}
-                                    busy={busy}
-                                    onBid={(trump: Suit) => {
-                                        clearMissedTurn()
-                                        socket.send({ t: "game.bid", trump })
-                                    }}
-                                    onPass={() => {
-                                        clearMissedTurn()
-                                        socket.send({ t: "game.pass" })
-                                    }}
-                                />
-                            ) : mySeat === null ? null : (
-                                <Box css={{ [SHORT]: { display: "none" } }}>
-                                    {bottomBar}
-                                </Box>
-                            )}
+                            {/* The hand, dead-centre of the row: reactions live
+                                in their own slot below (back at the bottom,
+                                2026-09-18), so nothing narrows the box the hand
+                                centres itself in. The avatar DOES dock to this
+                                box (below), vertically centred on the hand's own
+                                left edge. */}
+                            <Box
+                                ref={handRootRef}
+                                position="relative"
+                                px="2"
+                                pt="0"
+                                pb="0"
+                                flexShrink={0}
+                            >
+                                {mySeat === null ? (
+                                    // A spectator has no cards — `Hand` would draw
+                                    // eight empty outlined slots here, which read
+                                    // as a bug rather than "nothing to show"
+                                    // (2026-09-29, user report). This replaces the
+                                    // whole tray for them.
+                                    <SpectatorPromo />
+                                ) : (
+                                    <Hand
+                                        cards={displayedHand}
+                                        legal={view.legalMoves}
+                                        phase={displayedHandPhase}
+                                        layoutKey={`${room.id}:${view.dealNo}:${mySeat}`}
+                                        // See `handDisabled` above (the sweep, the reveal).
+                                        disabled={handDisabled}
+                                        hiddenCards={hiddenHandCards}
+                                        onPlay={playCard}
+                                        onInvalidPlay={rejectCard}
+                                    />
+                                )}
+
+                                {/* My own avatar — turn ring, dealer's "D", caller
+                                    medallion, reaction bubble — docked left of
+                                    the hand, vertically centred on it, on every
+                                    width (2026-09-18, user request: same left
+                                    position on mobile and web, not the bottom
+                                    corner it started in; bigger on web via
+                                    `myAvatarSize`). A spectator has no seat, so
+                                    they get nothing here.
+
+                                    `insetStart="5"`: a fixed inset, not a
+                                    calc-to-the-grid's-edge one. Widening the hand
+                                    (2026-09-18, "prosiri velicinu karta") left as
+                                    little as ~15 px of margin around the grid at
+                                    the wide breakpoint — less than the avatar's
+                                    own frame — so no inset value can hug the
+                                    grid's true edge there without overlapping the
+                                    first card; a fixed, known-safe inset (the
+                                    same value that already clears the
+                                    caller-trump medallion's overhang, see below)
+                                    is the robust choice over a formula that
+                                    breaks every time the card size changes. */}
+                                {mySeat !== null && (
+                                    <Box
+                                        position="absolute"
+                                        {...(handRow === null
+                                            // 12 px on a phone (was 20): the hand is
+                                            // centred on the page again and needs the
+                                            // 8 px (2026-09-20). Still clears the
+                                            // caller medallion's ~9 px overhang.
+                                            ? { insetStart: "3" }
+                                            // × `--hand-k`: from 48em a short
+                                            // screen zooms the one-row hand too
+                                            // (2026-10-12), and the avatar stays
+                                            // docked to its real edge.
+                                            : { right: `calc(50% + var(--hand-k, 1) * ${handRow / 2}px + 10px)` })}
+                                        // Align my seat with the first card's top
+                                        // edge. Its reaction bubble grows upward,
+                                        // into the clear strip above the hand,
+                                        // instead of covering the cards below.
+                                        // Follows `Hand`'s own top padding, which
+                                        // is smaller on a phone.
+                                        top={{ base: "2", md: "4" }}
+                                        // The hand avatar used to sit in a higher
+                                        // compositing layer than the declarations
+                                        // backdrop on iOS, leaving it sharp while
+                                        // the rest of the table blurred. Keep it
+                                        // physically below the overlay too.
+                                        zIndex={declarationsVisible ? 0 : 8}
+                                        filter={declarationsVisible ? "blur(2px)" : undefined}
+                                        opacity={declarationsVisible ? 0.65 : undefined}
+                                    >
+                                        <MyClockAvatar
+                                            deadline={turnDeadline}
+                                            totalMs={socket.turnDurationMs ?? 0}
+                                            occupant={room.seats[mySeat].occupant}
+                                            name={occupantName(room.seats[mySeat].occupant, t("game.seat.empty"))}
+                                            size={myAvatarSize}
+                                            isTurn={turnShown && playResumed && view.turn === mySeat}
+                                            isDealer={view.dealer === mySeat}
+                                            // Same medallion the felt's seats wear, so
+                                            // "I called this deal" reads the same way
+                                            // wherever the caller happens to be sitting.
+                                            callerTrump={!trumpHidden && view.bidding.caller === mySeat ? view.bidding.trump : null}
+                                            counting={turnShown && playResumed && view.turn === mySeat}
+                                            reaction={bubbles[mySeat] ?? null}
+                                            // Same convention as the felt's own left-flank
+                                            // seat (Table.tsx): pins the bubble's LEFT edge
+                                            // to the avatar so it grows rightward — the
+                                            // default "center" ran it half off the left
+                                            // edge of the screen (bug reported 2026-09-18).
+                                            reactionAlign="left"
+                                            reducedMotion={reducedMotion}
+                                        />
+                                    </Box>
+                                )}
+                            </Box>
+
+                            {/* Reactions back at the bottom (2026-09-18, user
+                                request — reverted the brief side-rail detour):
+                                this slot stays in the flow, reserving
+                                BiddingPanel's own row height, whether or not it
+                                is actually my bid. Letting it collapse to nothing
+                                the instant a suit is called shrinks the column's
+                                fixed height, and the felt's `flex="1"` block
+                                above grows to fill the gap, visibly shifting
+                                every seat down (2026-09-18, user-reported jump).
+                                The two are mutually exclusive and close enough in
+                                height (46 px vs 44 px) that swapping one for the
+                                other never triggers that jump on its own. */}
+                            {/* A FIXED height since 2026-10-28 (owner: content shift
+                                between the trump bid, "Želiš li prijaviti
+                                zvanja?" and the reactions). `minH` let the tallest
+                                occupant win: the declare sheet (3 px bar + 52 px
+                                row) is 9 px taller than the bid row and was the
+                                only one to grow the slot, and the reactions row
+                                is shorter than both — so every hand-over moved the
+                                hand and the felt. Now the slot is always the
+                                declare sheet's height; the shorter rows sit at its
+                                top. `SHORT` screens keep the old bid-row height:
+                                the bottom bar is not drawn there. */}
+                            <Box
+                                px="2"
+                                pt="1"
+                                flexShrink={0}
+                                h={`calc(${ACTION_SLOT_H} + 8px + var(--safe-bottom))`}
+                                // The LAST element of the column, and therefore
+                                // the only one that pays for the iPhone home
+                                // indicator. `Hand` and the hand's own wrapper
+                                // used to add the same inset again (2026-09-20):
+                                // in a standalone PWA that is ~70 px of dead
+                                // space sitting between the cards and this row.
+                                css={{
+                                    paddingBottom: "calc(4px + var(--safe-bottom))",
+                                    [SHORT]: { height: `calc(${ROW_H} + 8px + var(--safe-bottom))` },
+                                }}
+                            >
+                                {isBidding ? (
+                                    <BiddingPanel
+                                        view={view}
+                                        busy={busy}
+                                        onBid={(trump: Suit) => {
+                                            clearMissedTurn()
+                                            socket.send({ t: "game.bid", trump })
+                                        }}
+                                        onPass={() => {
+                                            clearMissedTurn()
+                                            socket.send({ t: "game.pass" })
+                                        }}
+                                    />
+                                ) : mySeat === null ? null : (
+                                    <Box css={{ [SHORT]: { display: "none" } }}>
+                                        {bottomBar}
+                                    </Box>
+                                )}
+                            </Box>
                         </Box>
 
                         {overlays}
@@ -2337,16 +2435,7 @@ export default function GameRoomPage() {
                     belotName={view.belotSeat == null || !room
                         ? null
                         : seatName(room.seats, view.belotSeat, t("game.seat.empty"))}
-                    onDismiss={() => {
-                        setOverDismissed(true)
-                        /* Counted on the dismissal (once per result shown),
-                           and only for a player who was AT the table. A won
-                           game is the moment to ask for a store review
-                           (util/appReview.ts decides whether to). */
-                        if (mySeat === null) return
-                        recordFinishedGame()
-                        if (view.winner === myTeam) maybeRequestReview()
-                    }}
+                    onDismiss={() => setOverDismissed(true)}
                 />
             )}
 

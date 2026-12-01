@@ -1,6 +1,7 @@
 import { Button, VStack } from "@chakra-ui/react"
 import { FcGoogle } from "react-icons/fc"
 import { isNative, platform } from "../../platform"
+import { useMobileServices } from "../../platform/mobileServices"
 
 /*
  * The Google + Apple sign-in pair, shared by LoginPage and RegisterPage so the
@@ -38,6 +39,9 @@ export function SocialAuthButtons({ googleLabel, appleLabel, onGoogle, onApple, 
     // button first; putting it on top is the cheapest way to avoid a 4.8
     // rejection. Everywhere else Google stays where users already expect it.
     const appleFirst = isNative && platform === "ios"
+    // Android without Google Play services (Huawei): Google sign-in cannot work.
+    const { gms } = useMobileServices()
+    const noGoogle = isNative && platform === "android" && !gms
 
     const google = (
         <Button
@@ -77,7 +81,7 @@ export function SocialAuthButtons({ googleLabel, appleLabel, onGoogle, onApple, 
 
     return (
         <VStack align="stretch" gap="2">
-            {appleFirst ? [apple, google] : [google, apple]}
+            {noGoogle ? [apple] : appleFirst ? [apple, google] : [google, apple]}
         </VStack>
     )
 }

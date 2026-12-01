@@ -59,7 +59,7 @@
 
 {
     # Email Let's Encrypt uses for expiry warnings. Update if you switch.
-    email mihael.rodek1@gmail.com
+    email info@kodek.hr
 
     # `rate_limit` is provided by the caddy-ratelimit module (baked into the
     # custom Caddy binary - see frontend/Dockerfile). It's a non-standard
@@ -194,6 +194,9 @@
     handle /game-status.json {
         header Cache-Control "no-store"
         header Content-Type "application/json"
+        # The native apps run on capacitor://localhost / https://localhost
+        # and read this flag cross-origin. Public, credential-free data.
+        header Access-Control-Allow-Origin "*"
         respond @game_flag_file `{"enabled":true}` 200
         respond `{"enabled":false}` 200
     }

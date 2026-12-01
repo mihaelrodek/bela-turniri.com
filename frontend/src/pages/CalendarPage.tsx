@@ -20,6 +20,7 @@ import { useUserLocation } from "../hooks/useUserLocation"
 import { useDocumentHead } from "../hooks/useDocumentHead"
 import { showError } from "../toaster"
 import { useTranslation } from "../i18n"
+import { TABLET } from "../utils/tablet"
 import EmptyState from "../components/EmptyState"
 import CalendarSubscribeButton from "../components/CalendarSubscribeButton"
 import CalendarEventRow from "../components/CalendarEventRow"
@@ -227,7 +228,8 @@ export default function CalendarPage() {
 
     /* ── Render ──────────────────────────────────────────────────────── */
     return (
-        <VStack align="stretch" gap="5">
+        // Tablet (2026-10-29, owner): use the width.
+        <VStack align="stretch" gap="5" css={{ [TABLET]: { maxW: "1100px" } }}>
             {/* One toolbar, both views (2026-09-29, owner): the view toggle on
                 the left, the month and its neighbours in the CENTRE, the two
                 actions on the right. On a phone the month row goes first,

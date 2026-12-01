@@ -8,6 +8,7 @@ import { OVERLAY_SAFE_INSET } from "../../components/navChrome"
 import { useOverlayDialog } from "../hooks/useOverlayDialog"
 import { useTableReducedMotion } from "../hooks/usePrefersReducedMotion"
 import { overlayEnter } from "./overlayKeyframes"
+import { TABLET } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    TrickHistory — "gledanje štihova" (game/README.md §1.8).
@@ -90,6 +91,8 @@ export default function TrickHistory({
                 py="3"
                 w="100%"
                 maxW="460px"
+                // Tablet (2026-10-29, owner): roomier centred card.
+                css={{ ...GLASS_STRONG.css, [TABLET]: { maxW: "680px", p: "6" } }}
                 maxH="94%"
                 overflowY="auto"
                 position="relative"

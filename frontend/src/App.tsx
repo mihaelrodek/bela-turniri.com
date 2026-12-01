@@ -10,6 +10,8 @@ import MobileTabBar from './components/MobileTabBar'
 import NativeTabBar from './components/NativeTabBar'
 import { NATIVE_TAB_BAR, NATIVE_TAB_BAR_H, RAW_SAFE_BOTTOM, useNativeTabBarVisible } from './components/nativeTabBarState'
 import { DESIGN } from './designFlags'
+import { useCoverScreen } from './utils/formFactor'
+import CoverGlanceHost from './components/CoverGlanceHost'
 import PushBootstrap from './components/PushBootstrap'
 import ThemeSync from './components/ThemeSync'
 import LocaleSync from './components/LocaleSync'
@@ -111,6 +113,7 @@ const GameRoomPage = lazyRoute(() => import('./game/pages/GameRoomPage'), 'game'
    played in the browser with the engine and the bot. Its own chunk, so the
    bot's code reaches only somebody who opens the tutorial. */
 const GameLearnPage = lazyRoute(() => import('./game/learn/GameLearnPage'), 'game')
+const GameRulesPage = lazyRoute(() => import('./game/learn/GameRulesPage'), 'game')
 /* App-wide game chrome. Both live in the game chunk and are mounted only when
    they can possibly matter, so a visitor who never opens /igra never
    downloads them (see GameChrome below). */
@@ -260,7 +263,33 @@ function GameChrome() {
     )
 }
 
+/* Flip-phone cover screen (2026-10-29, owner): a glance OVER the shell, not
+   instead of it (2026-11-11, review). Swapping the two unmounted every page,
+   so closing the phone threw away whatever was half done — the create
+   wizard, a contact form, a blok deal being typed, a practice game — and
+   unfolding started it again from scratch. Now the shell stays mounted at
+   the same tree position (so nothing remounts either way) and the glance
+   portals itself to <body>; `platform/foldable.css` hides every other body
+   child under `html[data-cover]` — #root with the whole shell, and the
+   Chakra portals (an open dialog or sheet, the landscape table, toasts) that
+   sit outside it. `display: none` also takes the hidden tree out of focus
+   and the accessibility tree. `CoverGlanceHost` (main bundle) owns that
+   portal and the glance's own boundary + Suspense INSIDE it, so a chunk that
+   is pending or cannot load (offline, not precached) shows an empty canvas /
+   the logo instead of a blank screen — a fallback rendered here in #root
+   would be hidden by that very rule — and never tears the shell down. */
+
 export default function App() {
+    const cover = useCoverScreen()
+    return (
+        <>
+            <AppShell />
+            {cover && <CoverGlanceHost />}
+        </>
+    )
+}
+
+function AppShell() {
     // Route changes cross-fade (View Transitions API) — see the hook. The
     // router still owns the real location; `<Routes>` just renders this
     // one-frame-behind copy so the browser can snapshot the old page first.
@@ -458,6 +487,13 @@ export default function App() {
                             </Suspense>
                         }
                     />
+                    {/* "Pravila igre" — the reference page. Public and
+                        ungated: it is only text and pictures, useful even
+                        while the game itself is switched off. */}
+                    <Route
+                        path="/igra/pravila"
+                        element={<Suspense fallback={<RouteLoading />}><GameRulesPage /></Suspense>}
+                    />
                     {/* Bela blok — public on purpose: no RequireAuth, no
                         feature gate. It works entirely offline against
                         localStorage, so there is nothing to sign in to. */}
@@ -529,7 +565,9 @@ export default function App() {
                     on a page shorter than the viewport it gets pushed all the
                     way to the bottom of this flex column; on a longer page it
                     just sits right after the content, no extra gap. */}
-                {!landscapeTable && <SiteFooter mt="auto" />}
+                {/* No footer in the games app's native shell (2026-10-28, owner): the
+                    tab bar is the chrome there, and Profil carries the legal links. */}
+                {!landscapeTable && !NATIVE_TAB_BAR && <SiteFooter mt="auto" />}
             </Flex>
             {/* Mobile-only bottom tab bar — supplements the hamburger
                 drawer in NavBar. The drawer still handles the help-tour

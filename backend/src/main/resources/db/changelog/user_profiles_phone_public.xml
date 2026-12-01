@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      Per-user opt-in for showing the phone number on the PUBLIC profile page
+      (owner decision 2026-10-30). Until now the phone was shown to every
+      signed-in viewer and only redacted for anonymous callers; from now on it
+      is private unless the owner switches this on in their profile settings.
+
+      NOT NULL DEFAULT false, so every existing row lands on "hidden" — the
+      safe side: nobody's number becomes more visible because of this
+      migration. Read by PublicProfileService; written through
+      PUT /user/me/profile (UserProfileDto.phonePublic, null = unchanged).
+
+      columnExists / MARK_RAN so re-running against a database where the
+      column was already added by hand is a no-op rather than a startup
+      failure.
+    -->
+
+    <changeSet id="2026-10-30-user-profiles-phone-public" author="mrodek">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="user_profiles" columnName="phone_public"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="user_profiles">
+            <column name="phone_public" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="user_profiles" columnName="phone_public"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

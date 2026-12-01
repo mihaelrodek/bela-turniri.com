@@ -28,6 +28,7 @@ import { useTranslation } from "../../../i18n"
 import { formatAmount, formatDate, formatTime } from "../../../utils/format"
 import { DETAIL_POSTER_SIZES, posterSrcSet } from "../../../utils/imageUrl"
 import type { TournamentDetails } from "../../../types/tournaments"
+import { TABLET } from "../../../utils/tablet"
 import { SITE_DESIGN } from "../../../designFlagsSite"
 
 /** Terse euro amount with an em-dash placeholder — the tiles never render blank. */
@@ -123,6 +124,17 @@ export default function DetailsSection({
                         xl: `"qr info"`,
                     }
             }
+            // 2026-10-29, owner: tablet = the facts (and prices) on the left,
+            // poster + QR card on the right. `auto 1fr` keeps the QR card
+            // right under the poster while the fact list runs long.
+            css={{
+                [TABLET]: {
+                    gap: "6",
+                    gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)",
+                    gridTemplateRows: t.bannerUrl ? "auto 1fr" : "auto",
+                    gridTemplateAreas: t.bannerUrl ? `"info poster" "info qr"` : `"info qr"`,
+                },
+            }}
         >
             {/* ── Plakat ──
                 The <img> sizes itself from its own aspect ratio (`w`/`h` auto,

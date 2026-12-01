@@ -111,7 +111,7 @@ export const legal: LegalDict = {
 
     "privacy.children.heading": "Deca",
     "privacy.children.body":
-        "Usluga nije namenjena licima mlađim od 16 godina. Ako ste mlađi od 16 godina, sajt i aplikacije smete koristiti isključivo uz pristanak i nadzor roditelja ili staratelja.",
+        "Sadržaj usluge prikladan je za sve uzraste (4+). Nalog smeju samostalno da otvore lica od 16 godina; mlađi nalog otvaraju uz pristanak roditelja ili staratelja. Igranje kao gost, bez naloga, nema starosno ograničenje.",
 
     "privacy.changes.heading": "Izmene politike privatnosti",
     "privacy.changes.body":

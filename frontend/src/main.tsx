@@ -22,6 +22,7 @@ import { ColorModeProvider } from "./color-mode"
 import { system } from "./system"
 import NativeShell from "./platform/NativeShell"
 import AppBackground from "./components/AppBackground"
+import WinterSnow from "./winter/WinterSnow"
 import { AuthProvider } from "./auth/AuthContext"
 import AppToaster from "./components/AppToaster"
 import StatusBarSafeArea from "./components/StatusBarSafeArea"
@@ -36,6 +37,10 @@ import { installSeed } from "./shell/seed"
 import App from "./App"
 import { applyBrandIcons } from "./site"
 import "./platform/foldable.css"
+// Sets `html[data-tablet]` at load — see utils/tablet.ts; `data-fold-wide`,
+// `data-cover` and the dev posture override — utils/formFactor.ts.
+import "./utils/tablet"
+import "./utils/formFactor"
 import "./platform/noCallout.css"
 
 applyBrandIcons()
@@ -126,6 +131,9 @@ const rootTree = (
                 this replaces. */}
             <AppBackground />
             <ColorModeProvider>
+                {/* Winter snow canvas: z-index 0, mounted BEFORE the app so panels
+                    paint over it (see winter/SnowOverlay.tsx). Null when off. */}
+                <WinterSnow />
                 {withQueryCache}
             </ColorModeProvider>
             {/* Toast viewport. Mounted at root so toasts survive route

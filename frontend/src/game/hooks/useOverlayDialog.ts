@@ -33,6 +33,15 @@ export function useOverlayDialog(onDismiss?: () => void) {
         panel.focus({ preventScroll: true })
 
         const onKeyDown = (event: KeyboardEvent) => {
+            // Another dialog or menu is open above this overlay (exit guard,
+            // report dialog, the player menu): the key belongs to it. Without
+            // this, Tab was pulled back into the panel underneath and Esc
+            // closed the overlay instead of the dialog on top.
+            const target = event.target instanceof Element ? event.target : null
+            const layer = target && !panel.contains(target)
+                ? target.closest("[role='dialog'], [role='alertdialog'], [role='menu']")
+                : null
+            if (layer && !layer.contains(panel)) return
             if (event.key === "Escape" && dismissRef.current) {
                 event.stopPropagation()
                 dismissRef.current()

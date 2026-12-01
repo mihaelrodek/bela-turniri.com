@@ -2,7 +2,7 @@
     "applinks": {
         "details": [
             {
-                "appIDs": ["TEAMID.games.bela.app"],
+                "appIDs": ["8T95DGW4HL.games.bela.app"],
                 "components": [
                     { "/": "/igra/*" },
                     { "/": "/blok/*" },
@@ -12,6 +12,6 @@
         ]
     },
     "webcredentials": {
-        "apps": ["TEAMID.games.bela.app"]
+        "apps": ["8T95DGW4HL.games.bela.app"]
     }
 }

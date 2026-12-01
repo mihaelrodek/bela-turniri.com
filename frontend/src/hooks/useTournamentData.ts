@@ -65,6 +65,24 @@ import type { TournamentDetails } from "../types/tournaments"
    instead of bumping a counter.
    ────────────────────────────────────────────────────────────────────── */
 
+/** The confirmed row once the offline queue reports a `matchScore` op as
+ *  applied: the server's match wins, the typed boxes mirror its scores and
+ *  the row is clean again. A score save never carries `hasDrinks`, so a
+ *  null/absent value keeps the row's own. */
+export function mergeConfirmedScore(mx: MatchLocal, saved: MatchDto): MatchLocal {
+    return {
+        ...mx,
+        ...saved,
+        // a score save never carries hasDrinks; keep the row's
+        hasDrinks: saved.hasDrinks ?? mx.hasDrinks,
+        _score1: saved.score1 != null ? String(saved.score1) : "",
+        _score2: saved.score2 != null ? String(saved.score2) : "",
+        _dirty: false,
+        _editing: false,
+        _pending: false,
+    }
+}
+
 export type TournamentData = ReturnType<typeof useTournamentData>
 
 /* ---------- Scope-aware live refresh ----------
@@ -93,21 +111,21 @@ export type TournamentData = ReturnType<typeof useTournamentData>
                      (L78/111/162/186) — reset() wipes rounds+matches AND
                      zeroes every pair's wins/losses/eliminated, finish()
                      flips elimination flags too; CjenikService (L39) also
-                     uses this scope for a price-list edit, which only needs
-                     details but riding along on the wider set costs one
-                     spare request, never a stale one.
-                     -> details + rounds + pairs
+                     uses this scope for a price-list edit, which the bracket
+                     reads (bill controls hide on an empty cjenik), hence
+                     the cjenik target.
+                     -> details + rounds + pairs + cjenik
 
    Unknown/missing scope (a future scope this client doesn't know about yet,
    or a malformed frame) refetches EVERYTHING — see the task's own rule:
    stale data on a live scoreboard is worse than an extra request. */
-type LiveQueryTarget = "details" | "pairs" | "rounds" | "blokLinks"
+type LiveQueryTarget = "details" | "pairs" | "rounds" | "blokLinks" | "cjenik"
 
 const LIVE_SCOPE_TARGETS: Record<string, readonly LiveQueryTarget[]> = {
     match: ["rounds", "pairs", "blokLinks"],
     round: ["rounds", "pairs"],
     pairs: ["details", "pairs"],
-    tournament: ["details", "rounds", "pairs"],
+    tournament: ["details", "rounds", "pairs", "cjenik"],
 }
 
 /**
@@ -550,6 +568,13 @@ export function useTournamentData(uuid: string | undefined) {
             if (canEditTournament && wants("blokLinks")) {
                 jobs.push(queryClient.refetchQueries({ queryKey: keys.blokLinks }))
             }
+            // The price list decides whether the bracket shows bill controls;
+            // CjenikService broadcasts `tournament` when it is saved.
+            // Prefix key + active only: the page's route param may be a slug
+            // while the bracket keys the list by uuid, so an exact key could miss.
+            if (wants("cjenik")) {
+                jobs.push(queryClient.refetchQueries({ queryKey: ["cjenik"], type: "active" }))
+            }
             await Promise.all(jobs)
         } catch (e) {
             // Every background call is silent (see `isRefresh`), so nothing was
@@ -693,15 +718,7 @@ export function useTournamentData(uuid: string | undefined) {
                             : {
                                 ...r,
                                 matches: r.matches.map((mx): MatchLocal =>
-                                    mx.id !== op.payload.matchId ? mx : {
-                                        ...mx,
-                                        ...saved,
-                                        _score1: saved.score1 != null ? String(saved.score1) : "",
-                                        _score2: saved.score2 != null ? String(saved.score2) : "",
-                                        _dirty: false,
-                                        _editing: false,
-                                        _pending: false,
-                                    }
+                                    mx.id !== op.payload.matchId ? mx : mergeConfirmedScore(mx, saved)
                                 ),
                             }
                     )

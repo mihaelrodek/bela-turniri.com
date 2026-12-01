@@ -134,6 +134,15 @@ dependencies {
     // and app/ needs its own compile dependency on the same artifact/version
     // (see node_modules/@capacitor-firebase/messaging/android/build.gradle).
     implementation "com.google.firebase:firebase-messaging:25.0.1"
+    // Huawei Push Kit (HmsPushPlugin / BelaHmsMessageService). ONE APK for
+    // Play and AppGallery, no product flavors (docs/HUAWEI.md D1): FCM and HMS
+    // both ship, and JS picks at runtime — GMS present → FCM, else HMS (D2).
+    // Pulls in com.huawei.hms:base (HuaweiApiAvailability) transitively.
+    implementation 'com.huawei.hms:push:6.13.0.301'
+    // GoogleApiAvailability for HmsPushPlugin.isAvailable(). MUST be explicit:
+    // firebase-messaging only brings play-services-base in runtime scope, so
+    // it is not on the compile classpath without this line.
+    implementation 'com.google.android.gms:play-services-base:18.11.1'
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     // MUST be explicit. LiveGameNotification uses NotificationCompat
     // .ProgressStyle and NotificationCompat.Builder#setRequestPromotedOngoing /
@@ -168,4 +177,16 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+// Same soft-apply for Huawei's AGC plugin (docs/HUAWEI.md D8): the file holds
+// the OAuth client secret and is gitignored, so CI/emulator builds run
+// without it — HmsPushPlugin.getToken() then rejects UNAVAILABLE, i.e. "no HMS".
+try {
+    def agcJSON = file('agconnect-services.json')
+    if (agcJSON.text) {
+        apply plugin: 'com.huawei.agconnect'
+    }
+} catch(Exception e) {
+    logger.info("agconnect-services.json not found, agconnect plugin not applied. Huawei Push Kit won't work")
 }

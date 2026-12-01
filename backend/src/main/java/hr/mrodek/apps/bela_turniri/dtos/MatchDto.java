@@ -14,5 +14,14 @@ public record MatchDto(
         Long winnerPairId,
         String status,
         /** Set when the bartender marked the match's drinks bill paid. */
-        OffsetDateTime paidAt
-) {}
+        OffsetDateTime paidAt,
+        /** True when the table has drinks on its bill; null where the caller did not look it up. */
+        Boolean hasDrinks
+) {
+
+    /** Copy with {@code hasDrinks} replaced; the one place the record is rebuilt field by field. */
+    public MatchDto withHasDrinks(Boolean value) {
+        return new MatchDto(id, tableNo, pair1Id, pair1Name, pair2Id, pair2Name, score1, score2,
+                winnerPairId, status, paidAt, value);
+    }
+}

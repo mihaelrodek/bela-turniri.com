@@ -3,6 +3,7 @@ import { Badge, Box, CloseButton, Dialog, HStack, Portal, Text, VStack } from "@
 import type { DealScore, Team } from "@bela/engine"
 import { useTranslation } from "../../i18n"
 import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
+import { TABLET, useTablet } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    DealSummary — what a deal actually paid, shown when the eighth trick is in.
@@ -50,23 +51,28 @@ function Row({
     them,
     muted = false,
     strong = false,
+    tablet = false,
 }: {
     label: string
     us: number
     them: number
     muted?: boolean
     strong?: boolean
+    /** One step up on a tablet (2026-10-29, owner). */
+    tablet?: boolean
 }) {
+    const fontSize = tablet ? (strong ? "lg" : "md") : "sm"
+    const numW = tablet ? "56px" : "42px"
     return (
         <HStack justify="space-between" gap="3">
-            <Text fontSize="sm" color={muted ? "fg.muted" : "fg"} fontWeight={strong ? "bold" : "normal"}>
+            <Text fontSize={fontSize} color={muted ? "fg.muted" : "fg"} fontWeight={strong ? "bold" : "normal"}>
                 {label}
             </Text>
-            <HStack gap="4" minW="110px" justify="end">
+            <HStack gap="4" minW={tablet ? "140px" : "110px"} justify="end">
                 <Text
                     textStyle="mono"
-                    fontSize="sm"
-                    minW="42px"
+                    fontSize={fontSize}
+                    minW={numW}
                     textAlign="end"
                     fontWeight={strong ? "bold" : "normal"}
                 >
@@ -74,8 +80,8 @@ function Row({
                 </Text>
                 <Text
                     textStyle="mono"
-                    fontSize="sm"
-                    minW="42px"
+                    fontSize={fontSize}
+                    minW={numW}
                     textAlign="end"
                     color="fg.muted"
                     fontWeight={strong ? "bold" : "normal"}
@@ -106,6 +112,7 @@ export default function DealSummary({
     onNextDeal?: () => void
 }) {
     const { t } = useTranslation()
+    const tablet = useTablet()
 
     /* Read through refs, never through effect deps: the auto-close timeout
        below must survive re-renders (the parent passes a fresh arrow for
@@ -165,7 +172,9 @@ export default function DealSummary({
                 <Dialog.Positioner>
                     <Dialog.Content
                         maxW={{ base: "92%", sm: "sm" }}
-                        css={DIALOG_SHORT_LANDSCAPE}
+                        // Tablet (2026-10-29, owner): a roomier centred card,
+                        // its text a step up (`Row`'s `tablet`).
+                        css={{ ...DIALOG_SHORT_LANDSCAPE, [TABLET]: { maxW: "760px" } }}
                         cursor="pointer"
                         onClick={() => dismiss(dealScore.dealNo)}
                     >
@@ -180,11 +189,11 @@ export default function DealSummary({
                             variant="ghost"
                             onClick={() => dismiss(dealScore.dealNo)}
                         />
-                        <Dialog.Body pt="5">
-                            <VStack gap="2" align="stretch">
+                        <Dialog.Body pt="5" css={{ [TABLET]: { pt: "6" } }}>
+                            <VStack gap={tablet ? "3" : "2"} align="stretch">
                                 <HStack gap="2" wrap="wrap">
                                     <Badge
-                                        size="sm"
+                                        size={tablet ? "lg" : "sm"}
                                         variant="solid"
                                         colorPalette={goodForUs ? "green" : "red"}
                                     >
@@ -193,7 +202,7 @@ export default function DealSummary({
                                             : dealScore.passed ? t("game.deal.theyPassed") : t("game.deal.theyFell")}
                                     </Badge>
                                     {dealScore.stiglja && (
-                                        <Badge size="sm" variant="solid" colorPalette="brand">
+                                        <Badge size={tablet ? "lg" : "sm"} variant="solid" colorPalette="brand">
                                             {dealScore.stiglja === myTeam
                                                 ? t("game.deal.stigljaUs")
                                                 : t("game.deal.stigljaThem")}
@@ -202,10 +211,10 @@ export default function DealSummary({
                                 </HStack>
 
                                 <HStack justify="end" gap="4" pt="1">
-                                    <Text fontSize="11px" /* was 2xs (10px) — 2026-10-14, HIG review */ fontFamily="mono" color="fg.muted" minW="42px" textAlign="end">
+                                    <Text fontSize={tablet ? "13px" : "11px"} /* was 2xs (10px) — 2026-10-14, HIG review */ fontFamily="mono" color="fg.muted" minW={tablet ? "56px" : "42px"} textAlign="end">
                                         {t("game.score.us")}
                                     </Text>
-                                    <Text fontSize="11px" /* was 2xs (10px) — 2026-10-14, HIG review */ fontFamily="mono" color="fg.muted" minW="42px" textAlign="end">
+                                    <Text fontSize={tablet ? "13px" : "11px"} /* was 2xs (10px) — 2026-10-14, HIG review */ fontFamily="mono" color="fg.muted" minW={tablet ? "56px" : "42px"} textAlign="end">
                                         {t("game.score.them")}
                                     </Text>
                                 </HStack>
@@ -214,12 +223,14 @@ export default function DealSummary({
                                     label={t("game.deal.cardPoints")}
                                     us={dealScore.cardPoints[myTeam]}
                                     them={dealScore.cardPoints[theirTeam]}
+                                    tablet={tablet}
                                 />
                                 <Row
                                     label={t("game.deal.declarationPoints")}
                                     us={dealScore.declarationPoints[myTeam]}
                                     them={dealScore.declarationPoints[theirTeam]}
                                     muted
+                                    tablet={tablet}
                                 />
                                 <Box borderTopWidth="1px" borderColor="border.subtle" pt="2">
                                     <Row
@@ -227,6 +238,7 @@ export default function DealSummary({
                                         us={dealScore.total[myTeam]}
                                         them={dealScore.total[theirTeam]}
                                         strong
+                                        tablet={tablet}
                                     />
                                 </Box>
                             </VStack>

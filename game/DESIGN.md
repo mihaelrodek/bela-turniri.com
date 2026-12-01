@@ -191,17 +191,31 @@ umjesto da pliva u njemu. Sjedala su i dalje prva, a stol se računa iz njih —
 obrnuto bi na uskom ekranu (gdje je cloth ograničen na 94 %) gurnulo sjedala
 u hrpu štiha.
 
-| var | base | ≥48em | TIGHT (≤700px vis.) | SHORT (≤560px vis.) |
-|---|---|---|---|---|
-| `--box-h` | `clamp(352, 44vh, 470)` | `clamp(392, 50vh, 520)` | `clamp(320, 42vh, 372)` | `100%` |
-| `--seat-w` | 92 | 116 | — | — |
-| `--seat-h` | 94 | — | — | 76 |
-| `--seat-clear-x` | 108 | — | 93 | 72 |
-| `--seat-clear-y` | 120 | — | 104 | 80 |
-| `--seat-overlap` | 18 | — | — | 14 |
-| `--seat-x` | `max(clear-x, min(.46·box, 200))` = 162…200 | `…min(.46·box, 240)` = 180…240 | `…min(.46·box, 170)` = 147…170 | 170 |
-| `--seat-y` | `max(clear-y, min(.32·box, 176))` = 120…150 | `…min(.32·box, 190)` = 125…166 | `…min(.32·box, 150)` = 104…119 | 84 |
-| `--cy-free` | `--seat-y + 8` | `--seat-y + 10` | `--seat-y + 8` | 92 |
+**Tablica usklađena s kodom 2026-10-28** (prethodna je bila iz 2026-09-13 i
+nije pratila 2026-09-20 / 2026-10-12: `TIGHT` blok u geometriji više ne
+postoji, kutija na telefonu prati `--pile-k`, od 48em prati izmjereni red).
+Stupci su `tableGeometry`-jevi blokovi; `pile-k` je `--pile-k` iz
+`useTableScale` (§7.6), `box` je `--box-h`, „gled.” = gledatelj
+(`bottomSeat`, donje sjedalo na filcu).
+
+| var | base (telefon) | ≥48em (`WIDE`) | tablet (`html[data-tablet]`, 2026-10-28) | NARROW (≤360 šir.) | SHORT (≤560 vis.) |
+|---|---|---|---|---|---|
+| `--box-h` | `min(100%, 116 + pile-k·214)` (gled. 206) | `min(100%, clamp(430, 54vh, 580))` (gled. +90) | `min(100%, clamp(430, 64vh, 960))` (gled. +90) | — | `100%` |
+| `--seat-w` | 92 | 116 | 156 (do 2026-10-29: 132) | 82 | — |
+| `--seat-h` | 102 | — | 138 (do 2026-10-29: 114) | — | 84 |
+| `--seat-clear-x` | `pile-k·104` | `pile-k·132` | — | — | 72 |
+| `--seat-clear-y` | `pile-k·102` | `pile-k·126` | — | — | 80 |
+| `--seat-overlap` | 18 | — | — | — | 14 |
+| `--seat-x` | `max(clear-x, min(.46·box, 200))` | `…min(.46·box, 240)` | `…min(.5·box, 480)` → anchor stane na rubu stupca | `…min(.42·box, 132)` | 170 |
+| `--seat-y` | `max(clear-y, min(.24·box, 200))` (gled. .22) | `…min(.32·box, 190)` (gled. .22) | `…min(.36·box, 330)` (gled. .30) | — | 84 |
+| `--cy-free` | `pile-k·112` | `seat-y + 10` | — | — | 86 |
+| `--table-cy` | `100% − cy-free` (gled. 50 %) | `clamp(seat-h + 4 + pile-k·118, 60 %, 100% − pile-k·118 − 2)` (gled. 50 %) | — | — | — |
+
+Kutija na telefonu je točno prsten koji drži (116 px fiksno + 214 × `pile-k`;
+`RING_FIXED` / `RING_SCALED` u hooku), od 48em `clamp` po `vh` ograničen na
+izmjereni red, a na tabletu isti `clamp` s većim stropom da uzme cijeli red
+(§7.6, „Tablet”). `--table-w` / `--table-h` još se postavljaju, ali ih od
+odlaska `TableSurface`-a ne čita nitko (provjereno grepom 2026-10-28).
 
 Stara tablica (2026-09-08), za usporedbu: `--seat-x` 126/168/104/160,
 `--seat-y` 126/146/110/72, `--cy-free` 134/142/112/78, visina kutije fiksnih
@@ -209,18 +223,20 @@ Stara tablica (2026-09-08), za usporedbu: `--seat-x` 126/168/104/160,
 
 **Čistoća prema štihu.** `--seat-x/-y` su razmaci od **središta stola** do
 unutarnjeg ruba sjedala i moraju nadmašiti polovicu hrpe štiha
-(`TrickArea.tsx`): karta miruje na `REST_X` 66 / `REST_Y` 54 od središta, `md`
-karta je 72 × 120 (dakle 36 / 60 do vlastitog ruba), a `cardScatter` je baci
+(`TrickArea.tsx`): karta miruje na `REST_X` / `REST_Y` od središta (`md` 66 /
+42 na telefonu, `ml` 78 / 50 od 48em — §7.4 i §7.9), pola karte je 36 / 58
+(`md`, 72 × 116) odnosno 42 / 68 (`ml`, 84 × 135), a `cardScatter` je baci
 još do 6 px dalje:
 
 ```
-vodoravno  66 + 36 + 6 = 108 px   → --seat-clear-x
-okomito    54 + 60 + 6 = 120 px   → --seat-clear-y
+telefon (md)   66 + 36 + 2 = 104 px → --seat-clear-x   42 + 58 + 2 = 102 px → --seat-clear-y
+od 48em (ml)   78 + 42 + 12 = 132 px                     50 + 68 + 8 = 126 px
 ```
 
-`TrickArea` skalira cijelu hrpu na 0,86 pod TIGHT i 0,66 pod SHORT, pa se s
-njom skaliraju i te dvije granice (93/104 i 72/80). Razmaci su `max()` prema
-njima, pa **nijedna veličina ekrana ne može gurnuti sjedalo u štih** — to je
+Obje se granice množe s `--pile-k`, faktorom na koji `TrickArea` stvarno
+skalira hrpu (telefon: budžet iz §7.6; od 48em 1 osim na niskim širokim
+ekranima; tablet do 1,8 → 238 / 227 px). Razmaci su `max()` prema njima, pa
+**nijedna veličina ekrana ne može gurnuti sjedalo u štih** — to je
 invarijanta koju ova datoteka čuva.
 
 **Cloth se izvodi iz sjedala**, ne obratno:
@@ -737,6 +753,109 @@ budžet sad pokriva i ekrane koji nisu telefon:
   nije na sobi u fazi čekanja — gurala je lobby pola izvan ekrana na Fold 6 —
   a ispod 48em stol se na polovici pomiče samo 8 px (kutija tamo počinje
   na x = 0, nije centrirana).
+
+**Tablet (2026-10-28, vlasnik: „na stolu da su igrači dalje jedni od
+drugih, karte da su veće”).** Jedan prekidač za cijelu aplikaciju,
+`utils/tablet.ts`: `(min-width: 48em) and (min-height: 640px) and (hover:
+none)` — iPad 13" (1032 × 1376) i 11" (834 × 1194) uspravno i položeno,
+Android tableti 800–1280 px; iPad mini (744) ostaje ispod 48em na budžetu za
+telefon, a desktop preglednik iste veličine nikad ne odgovara (`hover:
+hover`), pa tvrdnje o faktoru 1 na 1440 × 900 i 1180 × 820 gore i dalje
+vrijede. U JS-u `isTablet()` / `useTablet()`, u CSS-u ključ `TABLET`
+(`html[data-tablet] &`, viša specifičnost od media bloka); dev-override
+`localStorage["bela:tablet"] = "1"`.
+
+- **Sjedala na rub filca** (`tableGeometry`, blok `[TABLET]` iza `[WIDE]`,
+  §4.1): `--box-h` `min(100%, clamp(430, 64vh, 960))` (gledatelj +90) —
+  64vh je otprilike izmjereni red na uspravnom iPadu (13": 880 od ~900, 11":
+  764 od ~766), a `min(100%)` hvata kraći red položenog tableta;
+  `--seat-x` `max(clear-x, min(.5·box, 480))`, što je uvijek preko
+  anchorovog `100% − seat-w − gutter`, pa bočna sjedala sjede uz rub stupca;
+  `--seat-y` `max(clear-y, min(.36·box, 330))` (gledatelj .30), partner
+  visoko iznad hrpe. `--seat-w` 132, `--seat-h` 114 (avatar 52 px i ime 13
+  px u `Seat.tsx`, preko `useTablet()`). `--seat-clear-*` ostaju pod
+  (štih 1,6 → 211 / 202 px, oba ispod novih kapova), `--table-cy` zadržava
+  WIDE clamp (granice ostaju uređene do kutije od 960: 118 + 189 < 960 −
+  191).
+- **Veće karte** (`computeWideScale` uz `tablet`): stropovi ruke i štiha 1
+  → **1,6** (`PILE_MAX_BIG`), ograničeni (a) visinskim budžetom kao dosad
+  (na uspravnom tabletu nikad ne veže; prsten dobiva +12 za viši blok
+  sjedala), (b) **širinom stupca**: jedan red od osam × `--hand-k` mora
+  ostaviti mojem avataru 70 px sa svake strane centrirane mreže (`(W − 140)
+  / handRowWidth`), i (c) štih nikad širi od ruke u omjeru `HAND_VS_PILE`.
+  `--felt-lift` zrcali novi `clamp` (`TABLET_BOX`), pa ne broji dvaput.
+  Širina je ta koja veže: na stupcu od 880 px (`lg`, `ml` red 714) ruka
+  staje na **1,04**, na 1000 px na 1,20, na 760 (`md`, red 618) na 1,00 —
+  strop 1,6 dosegne tek stupac od ~1280 px, pa su veće karte na iPadu
+  stvar `maxW` stupca u `GameRoomPage`, ne ovog budžeta.
+- **Brojke.** 13" uspravno (1032 × 1376, PWA, stupac 880): ruka 1,036 →
+  87 × 140 px, štih 1,126 → 95 × 152; kutija 880 (red ~900, lift 0);
+  bočna sjedala 8–140 / 740–872, avatar 366 px od centra (bilo 298);
+  `--seat-y` 317, partner na y 108–222, centar 528, hrpa 395–661 (173 px
+  do partnera), avatar partnera 379 px iznad centra — prsten je približno
+  okrugao. 11" uspravno (834 × 1194, stupac 760, `md`): ruka 1,003 → 72 ×
+  116, štih 1,003 → 84 × 135 (kao prije — širina); kutija 764, `--seat-y`
+  275, partner y 76–190, centar 458, hrpa 340–576, bočna 8–140 / 620–752
+  (avatar 306 od centra, bilo 298). 13" položeno (1376 × 1032, stupac
+  900): ruka 1,064 → 89 px, štih 1,157 → 97; kutija 576 (red), partner
+  24–138, centar 346, hrpa 209–483 — ništa ne puca, a 11" položeno (1194 ×
+  834) pada na WIDE-ovu kratku logiku (kutija 382, štih 1,11, partner uz
+  vrh, 4 px do hrpe). Položeni tablet i dalje crta uspravni stupac:
+  `GameRoomLandscape` je samo za telefon (`SHORT_LANDSCAPE`) i za tablet
+  nije spojen. (Od 2026-10-29 spojen je — vidi „Tablet u landscapeu”; ovaj
+  stupac ostaje samo uz ručni prekidač `preferNormal`.)
+- **Veći štih, sjedala i zvanja (2026-10-29, vlasnik, 13" uspravno:
+  „prikaz zvanja i zvanja na stolu i korisnički avatari bi mogli biti
+  veći … i karte bi mogle biti malo veće koje su bačene na stol”).** Sve
+  iza `useTablet()` / `[TABLET]`; telefon i desktop bajt-identični.
+  - *Štih veći od ruke:* u `computeWideScale` štih ≤ ruka · **1,45**
+    (`TABLET_PILE_VS_HAND`, umjesto uravnoteženih ~1,09), strop
+    `TABLET_PILE_MAX` 1,6 → **1,8**, i dalje ispod `byFelt`; visinski budžet
+    ruke računa s tim omjerom. 13" (1032 × 1376, stupac 1000, `lg`): ruka
+    1,20 → 101 px karte, štih **1,74 → 146 px** (bilo 1,31 → 110). 11"
+    (834 × 1194, stupac 802, `md`): ruka ~1,07 → 77 px, štih **~1,55 →
+    130 px**. Lift ostaje 0 (ne ovisi o štihu).
+  - *Sjedala:* avatar 52 → **72 px**, ime 13 → **15 px**, oznake (djelitelj,
+    adut) 18 → 22 px kad je avatar ≥ 60 (`pinAt` ih i dalje stavlja na
+    dijagonalu, prepust ~8 px < `pt` 10); `--seat-w` 132 → **156**,
+    `--seat-h` 114 → **138**, `TABLET_SEAT_EXTRA` 12 → 36. Položeni tablet:
+    `TABLET_SEAT_W/H` 132 × 118 → **156 × 141**, `SEAT_AVATAR_CY` 41 → 51.
+  - *Provjera prstena,* 13" (kutija 880, štih 1,74): `--seat-clear-y` 219 <
+    `--seat-y` 317, `--seat-clear-x` 230 < `--seat-x` 440 (unutarnji rub
+    bočnog sjedala 336 px od centra, rub hrpe 209); `--table-cy` granice
+    138 + 4 + 205 = 347 < 60 % = 528 < 880 − 207 = 673; partner y 84–222,
+    hrpa 323–733. 11" (kutija 764, štih 1,55): clear-y 195 < seat-y 275,
+    clear-x 205 < seat-x 382 (unutarnji rub 237 od centra, hrpa 186);
+    granice 325 < 458 < 579; partner y 52–190, hrpa 275–641.
+  - *Zvanja na stolu:* `--decl-k` 1 → **1,3** na uspravnom tabletu (~73 px,
+    otprilike `md`), 0,78 → **1,1** na položenom; `--decl-fit` i dalje
+    smanjuje red koji ne bi stao uz sjedala (štih je za tog prozora prazan).
+  - *Pregled zvanja* (`DeclarationsReveal`): kartica 640 → **760 px**,
+    karte `sm` → **`ml`** (84 × 135, preklop 10 → 15 px), imena `md`,
+    bodovi `lg`, ukupni zbroj u tabovima `2xl`, oznake 13 px. *Kraj
+    podjele* (`DealSummary`, bez karata): 640 → **760 px**, redovi `md`
+    (ukupno `lg`), stupci 56 px, značke `lg`.
+  - *Adut u rezultatu* (`TrumpBadge`, složena ćelija): znak 28 → 36 px, ime
+    11 → 13 px, ćelija 80 × 66 (max 140, stane u 160 px `MID_W`).
+
+**Tabletop / flex (2026-10-29, vlasnik; `docs/FOLDABLES.md` §4).** Napola
+otvoren uređaj sa šarkom vodoravno (Flip u flex modu, Fold kao „laptop”;
+`TABLETOP` / `usePosture()` iz `utils/formFactor.ts`): portretni stupac
+(`GameRoomPage`, i zrcalno `PracticeGame`) dijeli se na šarki. Tri omotača iz
+`tableStyles.ts` — `TABLETOP_UPPER`, `TABLETOP_HINGE`, `TABLETOP_LOWER` —
+`display: contents` su na ravnom uređaju (raspored bajt-identičan); pod
+`TABLETOP` gornji je visok `--fold-segment-start-height` minus vrh stupca
+(`NAVBAR_SAFE_TOP`, od 48em `CONTENT_TOP`) i drži ScoreBoard + felt (felt
+`flex: 1` unutar njega, ništa ne raste preko šarke), razmak je visok
+`--fold-height`, a donji uzima ostatak i vertikalno centrira traku vremena,
+TurnPill, ruku, moj avatar i red reakcija/licitacije. `useTableScale`
+(`computeTabletopScale`) tada dijeli budžet: `--pile-k` iz IZMJERENOG felta
+gornjeg segmenta, `--hand-k` iz IZMJERENOG donjeg omotača (`lowerRef`, fiksni
+redovi 107 px na telefonu), `--felt-lift` 0; ruka ostaje dva reda `sm` ispod
+48em. 360 × 880 (428 + 24 + 428): ruka 0,98 (širina), štih 0,77 (širina);
+707 × 823 (400 + 24 + 399): ruka 1,57 (visina donjeg segmenta), štih 0,81
+(felt ~294). `tableGeometry` ima `[TABLETOP]` blok: `--box-h` = cijeli red
+(`min(100%, segment − vrh − 106)`).
 
 **Miješanje se čuje na svakom dijeljenju.** `gameStart` je dosad išao samo na
 `DEALT` s `dealNo === 1`, a upravo taj je bio progutan: kursor za zvukove
@@ -1477,6 +1596,44 @@ traje, pitanje o zvanjima). Okomite trake više nema.
   gornji rub mog reda), centriran na grupu, `zIndex` iznad karata; razmak
   između grupa 12 px. Bokovi i dalje nose bedž na unutarnjoj strani stupca.
   Vrijedi za portretne i landscape slotove.
+
+### Tablet u landscapeu (2026-10-29, vlasnik)
+
+„Tablet da koristi cijeli ekran.” Položeni tablet dobiva isti stol preko
+cijelog ekrana kao telefon. **Okidač:** `TABLET_LANDSCAPE_QUERY` u
+`game/landscapeQuery.ts` = `(orientation: landscape) and (min-width: 48em)
+and (min-height: 561px) and (hover: none)`; `useLandscapeTable` /
+`useLandscapeTableMedia` su istiniti kad vrijedi **ili** telefonski
+(`SHORT_LANDSCAPE_QUERY`, netaknut) **ili** tabletni upit (dvije
+`matchMedia` liste). Kompaktni krom aplikacije (`SHORT_LANDSCAPE`) se na
+tabletu NE pali; `App.tsx` gasi NavBar/footer/tab-barove preko hooka, pa ih
+oko stola nema ni na tabletu. `RotateToPortrait` se na tabletu ne prikazuje
+(`useTabletLandscapeMedia`), a prekidač `preferNormal` vraća uspravni stupac
+s tabletnom geometrijom (bez `maxW` 1100 dok je stol preko cijelog ekrana).
+
+**Mjere** (sve iza `useTablet()`; telefon bajt-identičan): sjedalo kako ga
+`Seat.tsx` crta na tabletu — 132 × 118 (avatar 52, ime 13 px, statusni slot
+ostaje jer `SHORT` ne vrijedi; od 2026-10-29 156 × 141 s avatarom 72 i imenom
+15 px, bok 317, partner 23 px viši — štih i dalje 1,6 na sva tri ekrana,
+bok 11" otprilike y 428–569, x 104–309), `--seat-gutter` 44 → 64; poleđine
+`SEAT_FAN_SCALE` 0,36 → 0,5 (28 × 45, korak 8, dubina 49, čita se jednom pri
+učitavanju); HUD u kutovima 24 px od ruba (vrh `max(24, safe-top + 8)`),
+blok poteza 220 px, gumbi 44 px, rezultat i potez za stupanj veći. U
+`computeLandscapeScale` stropovi ruke 1,15 → **1,8** i štiha 1 → **1,6**, i
+dalje ograničeni izmjerenim budžetom (kutovi 14 + 18 + 220 sa svake strane
+lepeze, bok 40 + 64 + 132 + 49 + 8 = 293).
+
+- **13" (1376 × 1032):** budžet > 2 → ruka 1,8 (101 × 162 px), štih 1,6
+  (115 × 186); lepeza x 335–1041, partnerove poleđine do y 171, vrh hrpe
+  551, bok y 633–751 (poleđine 632–716), x 104–285.
+- **11" (1194 × 834):** kutovi vežu ruku na 1,76 (99 × 158), štih 1,6;
+  lepeza 252–942, vrh hrpe 357, bok y 439–557.
+- **Android 1280 × 800:** ruka 1,8, štih 1,6; lepeza 287–993, vrh hrpe 319,
+  bok y 401–519.
+
+Rezultat gore lijevo završava oko y 140, blok poteza dolje lijevo počinje na
+H − 60 (774 na 11"), pa bok (x 104–285) ne dira ni jedan kut; partner je
+centriran (±66 px) daleko od oba gornja kuta.
 
 ### Pokret: odziv, let iz ruke, prekidivi štih (2026-10-14, motion review)
 

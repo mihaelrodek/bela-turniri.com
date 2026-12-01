@@ -1,6 +1,7 @@
 package hr.mrodek.apps.bela_turniri.services;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import hr.mrodek.apps.bela_turniri.model.PushDevice;
 import hr.mrodek.apps.bela_turniri.repository.PushDeviceRepository;
 import hr.mrodek.apps.bela_turniri.repository.PushSubscriptionRepository;
 import hr.mrodek.apps.bela_turniri.repository.UserProfileRepository;
@@ -120,6 +121,8 @@ public class PushService {
     /* --- native (FCM) half: additive, never in the web-push branch's way --- */
     @Inject PushDeviceRepository deviceRepo;
     @Inject FcmSender fcm;
+    /** Huawei Push Kit, for {@code platform = huawei} rows only (docs/HUAWEI.md). */
+    @Inject HmsSender hms;
     @Inject PushDeviceCleaner deviceCleaner;
 
     /**
@@ -199,10 +202,11 @@ public class PushService {
     /**
      * Whether ANY delivery path is configured — web push, native push, or
      * both. This, not {@link #isReady()}, is what the fan-out gates on: with
-     * only FCM configured a native user must still get their notification.
+     * only FCM (or only Huawei Push Kit) configured a native user must still
+     * get their notification.
      */
     private boolean canDeliver() {
-        return isReady() || fcm.isEnabled();
+        return isReady() || fcm.isEnabled() || hms.isEnabled();
     }
 
     /** Public VAPID key in base64url, served unauthenticated to subscribers. */
@@ -232,9 +236,11 @@ public class PushService {
                     .toList()
                     : List.of();
 
-            List<DeviceTarget> devices = fcm.isEnabled()
+            // Either native sender is enough to read the rows; sendOneNative
+            // then skips (and keeps) any row whose own sender is off.
+            List<DeviceTarget> devices = (fcm.isEnabled() || hms.isEnabled())
                     ? deviceRepo.findByUserUid(userUid).stream()
-                    .map(d -> new DeviceTarget(d.getId(), d.getToken(), d.getPlatform()))
+                    .map(d -> new DeviceTarget(d.getId(), d.getToken(), d.getPlatform(), d.getAppId()))
                     .toList()
                     : List.<DeviceTarget>of();
 
@@ -416,7 +422,9 @@ public class PushService {
     }
 
     /**
-     * One FCM delivery. Mirrors {@link #sendOne} exactly: success stamps
+     * One native delivery — Huawei Push Kit for {@code huawei} rows, FCM for
+     * everything else (a Huawei token means nothing to FCM and vice versa).
+     * Mirrors {@link #sendOne} exactly: success stamps
      * lastSeenAt, a "gone" verdict deletes the row, everything else is logged
      * and left alone for the next notification to retry.
      *
@@ -426,7 +434,9 @@ public class PushService {
      */
     private void sendOneNative(String userUid, DeviceTarget device, PushPayload payload) {
         try {
-            FcmSender.Result result = fcm.send(device.token(), device.platform(), payload);
+            FcmSender.Result result = PushDevice.PLATFORM_HUAWEI.equals(device.platform())
+                    ? hms.send(device.token(), device.appId(), payload)
+                    : fcm.send(device.token(), device.platform(), payload);
             switch (result) {
                 case OK -> deviceCleaner.markSeen(device.id());
                 case DEAD_TOKEN -> {
@@ -434,11 +444,13 @@ public class PushService {
                             device.id(), device.platform());
                     deviceCleaner.deleteById(device.id());
                 }
-                // FAILED / DISABLED: keep the row, try again next time.
+                // FAILED / DISABLED: keep the row, try again next time. DISABLED
+                // is the "this row's sender is not configured" case — e.g. a
+                // huawei row on a deployment with FCM but no HMS keys.
                 default -> { }
             }
         } catch (Exception e) {
-            // FcmSender does not throw, but a mock or a future refactor might.
+            // The senders do not throw, but a mock or a future refactor might.
             LOG.warnf(e, "Push: native send failed for uid %s (device %d)", userUid, device.id());
         }
     }
@@ -477,8 +489,9 @@ public class PushService {
      * A native registration flattened out of the persistence context, for the
      * same reason as {@link Target}: the background sender runs after the
      * caller's transaction and has no persistence context of its own.
+     * {@code appId} (nullable) is the shell's package; only HMS uses it.
      */
-    private record DeviceTarget(Long id, String token, String platform) {}
+    private record DeviceTarget(Long id, String token, String platform, String appId) {}
 
     /**
      * Wire shape of a single push. The frontend service worker reads these

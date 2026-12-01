@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react"
-import { Button, chakra, Dialog, Field, HStack, Input, NativeSelect, Skeleton, VStack } from "@chakra-ui/react"
+import { Button, chakra, Dialog, Field, HStack, Input, NativeSelect, Skeleton, Switch, VStack } from "@chakra-ui/react"
 import { loadFirebaseAuth } from "../../firebase"
 import { syncProfile, updateProfile } from "../../api/userMe"
 import { useInvalidateMyProfile, useMyProfile } from "../../hooks/useMyProfile"
@@ -22,6 +22,7 @@ export function EditProfileDialog({
     const [name, setName] = useState(initialName)
     const [country, setCountry] = useState<string>(DEFAULT_DIAL_CODE)
     const [phone, setPhone] = useState("")
+    const [phonePublic, setPhonePublic] = useState(false)
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
 
@@ -49,6 +50,7 @@ export function EditProfileDialog({
             nameSeeded.current = false
             phoneSeeded.current = false
             setPhone("")
+            setPhonePublic(false)
             setCountry(DEFAULT_DIAL_CODE)
             return
         }
@@ -70,6 +72,7 @@ export function EditProfileDialog({
         if (phone !== "") return
         setCountry(myProfile.phoneCountry || DEFAULT_DIAL_CODE)
         setPhone(myProfile.phone ?? "")
+        setPhonePublic(myProfile.phonePublic ?? false)
     }, [open, myProfile, phone])
 
     async function onSubmit(e: React.FormEvent) {
@@ -96,6 +99,7 @@ export function EditProfileDialog({
             await updateProfile({
                 phoneCountry: phone.trim() ? country : null,
                 phone: phone.trim() || null,
+                phonePublic: phone.trim() ? phonePublic : false,
             })
             // Repaint every consumer of the shared profile entry (navbar
             // avatar/name, the saved-phone prefill on other pages).
@@ -185,6 +189,28 @@ export function EditProfileDialog({
                                         </HStack>
                                     )}
                                 </Field.Root>
+
+                                {!loadingPhone && phone.trim() !== "" && (
+                                    <Switch.Root
+                                        checked={phonePublic}
+                                        onCheckedChange={(e) => setPhonePublic(e.checked)}
+                                        colorPalette="brand"
+                                        alignItems="flex-start"
+                                    >
+                                        <Switch.HiddenInput />
+                                        <Switch.Control mt="0.5">
+                                            <Switch.Thumb />
+                                        </Switch.Control>
+                                        <Switch.Label>
+                                            <VStack align="start" gap="0.5">
+                                                <chakra.span>{t("profile.edit.phonePublic")}</chakra.span>
+                                                <chakra.span color="fg.muted" fontSize="xs" fontWeight="normal">
+                                                    {t("profile.edit.phonePublicHint")}
+                                                </chakra.span>
+                                            </VStack>
+                                        </Switch.Label>
+                                    </Switch.Root>
+                                )}
                             </VStack>
                         </Dialog.Body>
                         <Dialog.Footer>

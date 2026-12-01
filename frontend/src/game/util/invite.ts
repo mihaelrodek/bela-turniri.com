@@ -1,4 +1,5 @@
 import type { RoomState } from "@bela/protocol"
+import { isNative } from "../../platform"
 import { publicOrigin } from "../../site"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -51,14 +52,30 @@ export function viberShareUrl(text: string): string {
  *  it with `UIApplication.open`, Android with an ACTION_VIEW intent, both of
  *  which hand wa.me to WhatsApp when it is installed).
  *
- *  A custom scheme (viber://): a plain navigation instead. A `_blank` window
- *  for it leaves an empty tab behind in a desktop browser; navigating the
- *  page itself only asks "open Viber?" and stays put, and both native
- *  WebViews route an unknown scheme to the OS rather than loading it. */
+ *  A custom scheme (viber://) in the native shells: a plain navigation —
+ *  both WebViews route an unknown scheme to the OS rather than loading it.
+ *
+ *  A custom scheme in a browser: a hidden iframe, never the page itself.
+ *  A browser with no handler for the scheme (Firefox without Viber) answers
+ *  a top-level navigation with an error PAGE, which no `try/catch` can stop:
+ *  the document is replaced, the game socket closes and a bot takes the
+ *  seat. Inside the iframe the same failure is invisible and the table
+ *  stays; where Viber is installed the browser still asks "open Viber?". */
 export function openExternal(url: string): void {
     try {
-        if (/^https?:/i.test(url)) window.open(url, "_blank", "noopener")
-        else window.location.href = url
+        if (/^https?:/i.test(url)) {
+            window.open(url, "_blank", "noopener")
+        } else if (isNative) {
+            window.location.href = url
+        } else {
+            const frame = document.createElement("iframe")
+            frame.style.display = "none"
+            frame.setAttribute("aria-hidden", "true")
+            frame.tabIndex = -1
+            frame.src = url
+            document.body.appendChild(frame)
+            window.setTimeout(() => frame.remove(), 2000)
+        }
     } catch {
         /* no handler for this scheme — the copy button is the fallback */
     }

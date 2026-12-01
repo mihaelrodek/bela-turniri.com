@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { isGamesSite } from "../../site"
 
 /* ──────────────────────────────────────────────────────────────────────────
    useGameEnabled — production kill switch for the online bela feature.
@@ -19,10 +20,26 @@ import { useEffect, useState } from "react"
 let cached: boolean | null = null
 let inflight: Promise<boolean> | null = null
 
+/* In the Capacitor shell the page origin is `capacitor://localhost`, which
+   has no Caddy behind it, so a relative fetch always fails and the game would
+   stay hidden forever. Read the flag from the host the API lives on instead
+   (Caddy answers it with `Access-Control-Allow-Origin: *`). On the web the
+   API is same-origin, so this resolves to the same relative file. */
+function gameStatusUrl(): string {
+    const api = import.meta.env.VITE_API_URL as string | undefined
+    if (api && /^https?:\/\//.test(api)) return `${new URL(api).origin}/game-status.json`
+    return "/game-status.json"
+}
+
 async function fetchEnabled(): Promise<boolean> {
     if (import.meta.env.DEV) return true
+    /* Belot Games (bela.games, belot.games and the games.bela.app native
+       shell) IS the game: a "coming soon" screen there leaves the app with
+       nothing to do, and App Review rejects that. The kill switch only
+       governs the "Igraj" entry on bela-turniri.com. */
+    if (isGamesSite) return true
     try {
-        const res = await fetch("/game-status.json", { cache: "no-store" })
+        const res = await fetch(gameStatusUrl(), { cache: "no-store" })
         if (!res.ok) return false
         const data: unknown = await res.json()
         return typeof data === "object" && data !== null && (data as { enabled?: unknown }).enabled === true

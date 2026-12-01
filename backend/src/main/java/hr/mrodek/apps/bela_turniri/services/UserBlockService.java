@@ -153,7 +153,13 @@ public class UserBlockService {
             String name = gameNames.nameFor(other);
             if (name == null) {
                 UserProfile p = profiles.get(other);
-                name = p != null ? displayNames.nameOf(p) : tableNameOr(other, displayNames.deletedLabel());
+                // A nameless guest goes out EMPTY, not as "Gost": this request
+                // comes from the game server and carries no X-Locale, so the
+                // caller locale here is always Croatian. The game client puts
+                // its own translated label in the gap.
+                name = p != null ? displayNames.nameOf(p)
+                        : GameNameService.GUEST_UID.matcher(other).matches() ? ""
+                        : displayNames.deletedLabel();
             }
             blocked.add(new GameBlockedPlayer(other, name));
         }

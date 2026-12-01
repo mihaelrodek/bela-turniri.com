@@ -79,6 +79,7 @@ Telefon nije suženi desktop. Svaki gusti ekran ima raspored za uspravni položa
 
 - **Primjena:** sticky zaglavlja preko cijele širine, sigurne zone (`--safe-*`), cilj dodira ≥ 44 px, stol bez web zaglavlja dok se igra (`DESIGN.hideNavInRoom`), u Belot Games nativnoj aplikaciji tab traka Igraj · Blok · Profil (`DESIGN.nativeTabBar`).
 - **Zabranjeno:** `100vw`, isti raspored na svim širinama, skrivanje funkcije na mobitelu umjesto premještanja, horizontalno skrolanje stranice.
+- **Klase uređaja:** telefon, fold-wide, tablet, cover i položaji tabletop/book definirani su jednom, u `frontend/src/utils/tablet.ts` i `utils/formFactor.ts`; ponašanje po ekranu opisano je u `docs/FOLDABLES.md`. Novi raspored ide pod ključ klase (`html[data-…] &`), nikad pod golim upitom po širini.
 - **Status: ✔.** Najdosljednije provedeno načelo; čuvati ga pri svakoj izmjeni iz načela 1–6.
 
 ---

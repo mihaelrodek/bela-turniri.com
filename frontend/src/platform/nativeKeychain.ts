@@ -1,4 +1,5 @@
 import { registerPlugin } from "@capacitor/core"
+import { awaitablePlugin } from "./awaitablePlugin"
 
 /**
  * `GuestKeychainPlugin` (iOS-only, `ios/App/App/GuestKeychainPlugin.swift`)
@@ -27,6 +28,6 @@ export interface GuestKeychainPlugin {
 let plugin: GuestKeychainPlugin | null = null
 
 export async function nativeKeychain(): Promise<GuestKeychainPlugin> {
-    if (!plugin) plugin = registerPlugin<GuestKeychainPlugin>("GuestKeychain")
+    if (!plugin) plugin = awaitablePlugin(registerPlugin<GuestKeychainPlugin>("GuestKeychain"))
     return plugin
 }

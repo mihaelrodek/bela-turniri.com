@@ -434,9 +434,9 @@ ni turnira, pa ni alkoholnih referenci iz `../age-rating.md`:
 | Messaging and Chat | **No** | chat je isključen (`chatEnabled.ts`); samo 6 fiksnih emoji reakcija |
 | Advertising | **No** | |
 | Parental Controls / Age Assurance | No / No | vlasnik 2026-10-12: bez dobne provjere (`../open-questions.md` §8) |
-| Made for Kids | **No** | uvjeti korištenja: 16+ uz privolu roditelja ispod |
+| Made for Kids | **No** | uvjeti korištenja: račun od 16 godina ili uz privolu roditelja; gost bez dobnog ograničenja; sadržaj 4+ (vlasnik 2026-10-30) |
 
-Očekivani rezultat: **4+ ili 9+** (ASC ga izračuna sam iz odgovora). Ako
+Očekivani rezultat: **4+** (vlasnik 2026-10-30; ASC ga izračuna sam iz odgovora). Ako
 Apple zbog UGC-a ponudi višu oznaku, prihvati je — niža oznaka se ne može
 "izboriti" a da odgovori ostanu točni.
 

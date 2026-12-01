@@ -48,7 +48,10 @@ export const MOTION = {
     pressFeedback: true,
     optimisticPlay: true,
     flightFromSlot: true,
-    skipTrick: true,
+    // Off since 2026-11-03 (owner): leading the next trick while the last
+    // one was still on the felt was "prebrzo" — the hand now waits for the
+    // sweep, as before the motion pass.
+    skipTrick: false,
     springs: true,
     timerOffReact: true,
     haptics: true,

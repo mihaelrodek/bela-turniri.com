@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import {
-    Badge,
-    Box,
-    Button,
-    HStack,
-    IconButton,
-    Spinner,
-    Text,
-    VStack,
-} from "@chakra-ui/react"
+import { Badge, Box, Button, HStack, IconButton, Portal, Spinner, Text, VStack } from "@chakra-ui/react"
 import {
     FiChevronDown,
     FiChevronRight,
@@ -774,6 +765,10 @@ export default function RacuniSection({
                 list is scrolled. The wrapper ignores pointer events so it never
                 blocks the rows beside the button. */}
             {canLoadBills && (
+                // Portalled (2026-10-29): inside `.app-page-container` — a size
+                // container — an older Android WebView pins `fixed` to the
+                // bottom of the PAGE, not the viewport (see GameLobbyPage's dock).
+                <Portal>
                 <Box
                     // FIXED to the viewport, not sticky: sticky sits right after
                     // the content, so with few or no bills it floated mid-page
@@ -802,6 +797,7 @@ export default function RacuniSection({
                         <FiPlus /> {t("tournament.waiter.extra.add")}
                     </Button>
                 </Box>
+                </Portal>
             )}
             {/* Space under the list so the last bill can scroll clear of the button. */}
             {canLoadBills && <Box h={{ base: "72px", md: "56px" }} aria-hidden="true" />}

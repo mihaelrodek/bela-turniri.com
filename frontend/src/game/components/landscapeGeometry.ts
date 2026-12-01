@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 import type { TablePosition } from "../util/seats"
 import { LANDSCAPE_RAIL_W } from "./tableStyles"
+import { isTablet } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    Landscape geometry (2026-10-12, owner): where the seats and the declared
@@ -53,13 +54,21 @@ export const LANDSCAPE_SEAT_ANCHORS: Record<TablePosition, CSSProperties> = {
    (`computeLandscapeScale`) are placed past them: one set of constants
    draws the fan and clears it, so the two cannot drift apart. Nothing is
    zoomed and each back only jitters ±1.5°, so these are exact sizes. */
-/** One back: a `sm` CardBack (56 × 90) at this scale — 20 × 32 px. */
-export const SEAT_FAN_SCALE = 0.36
+/* A sideways TABLET (2026-10-29, owner): bigger backs, 28 × 45 px. Read
+   ONCE at load (`isTablet()`), because `Seat.tsx` takes these as constants;
+   the budget (`computeLandscapeScale`) and the declared cards' slots read
+   the same values, so whatever is drawn is also what is cleared. A device
+   that only becomes a tablet by rotating (an iPad mini, 744 px wide in
+   portrait) keeps the phone backs until a reload. */
+const FAN_TABLET = isTablet()
+/** One back: a `sm` CardBack (56 × 90) at this scale — 20 × 32 px (tablet
+ *  0.8: 45 × 72 — 2026-10-29, owner: "karte ispred protivnika premale"). */
+export const SEAT_FAN_SCALE = FAN_TABLET ? 0.8 : 0.36
 export const SEAT_FAN_BACK_W = 56 * SEAT_FAN_SCALE
 export const SEAT_FAN_BACK_H = 90 * SEAT_FAN_SCALE
 /** The visible strip of every back but the last — 30 % of a back's short
  *  side, i.e. ~70 % overlap. */
-export const SEAT_FAN_STEP = 6
+export const SEAT_FAN_STEP = FAN_TABLET ? 13 : 6
 /** The fan's thickness across its flow (a back's LONG side, in both the
  *  column, where the backs lie sideways, and the row, where they stand). */
 export const SEAT_FAN_THICK = Math.ceil(SEAT_FAN_BACK_H)
@@ -71,8 +80,10 @@ export const SEAT_FAN_GAP = 4
 export const SEAT_FAN_DEPTH = SEAT_FAN_GAP + SEAT_FAN_THICK
 /** The avatar's centre, from the top of the seat block (the turn frame's
  *  10 px padding + 2 px border + half the 48 px avatar frame, `Seat.tsx`):
- *  a flank's column is centred on THIS, not on the block. */
-export const SEAT_AVATAR_CY = 36
+ *  a flank's column is centred on THIS, not on the block. A tablet's avatar
+ *  is 72 px in a 78 px frame (`Seat.tsx`, `useTablet()`; 2026-10-29, owner):
+ *  10 + 2 + 39 = 51. */
+export const SEAT_AVATAR_CY = FAN_TABLET ? 51 : 36
 /** Felt between a flank's column of backs and that seat's declared cards. */
 const DECL_FLANK_AIR = 16
 /** Felt between the partner's row of backs and the partner's declared cards. */
@@ -135,3 +146,21 @@ export function landscapeDeclSlot(position: TablePosition, spectator: boolean): 
 /** How far the felt's content stays off the screen edges: the rail on the
  *  left, the corner buttons on the right, plus the landscape cutout. */
 export const LANDSCAPE_RAIL = `${LANDSCAPE_RAIL_W}px`
+
+/* ── a sideways TABLET (2026-10-29, owner: "tablet da koristi cijeli
+   ekran") ────────────────────────────────────────────────────────────────
+   The same anchors, wider apart and a step bigger, as a `[TABLET]` block
+   over `landscapeTableGeometry()` (GameRoomLandscape): the flanks 64 px in
+   from the rail (44 on a phone), and the seat block as `Seat.tsx` draws it
+   on a tablet — 72 px avatar (78 px frame), 15 px name, and the 19 px
+   status slot, which only `SHORT` (a phone) hides: 10 + 2 + 78 + 28 + 19 +
+   1 + 2 = 140, stated as 141 (the block's `minH`, so it IS 141; was 118
+   with the 52 px avatar until 2026-10-29, owner). The width is the
+   portrait tablet's 156. `computeLandscapeScale` reads the same numbers:
+   the partner block costs the trick's budget 23 px more, which the caps
+   still absorb (1376 × 1032, 1194 × 834 and 1280 × 800 keep trick 1.6), and
+   a flank reaches 24 px further in (`LT_FLANK` 317), still far from
+   binding (`pileByWidth` ≥ 2.8). */
+export const TABLET_SEAT_GUTTER = 64
+export const TABLET_SEAT_W = 156
+export const TABLET_SEAT_H = 141

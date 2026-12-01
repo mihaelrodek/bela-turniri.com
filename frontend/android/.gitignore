@@ -72,6 +72,9 @@ keystore.properties.local
 # Google Services (e.g. APIs or Firebase)
 # google-services.json
 
+# Huawei AppGallery Connect config — holds the Push Kit OAuth client_secret.
+agconnect-services.json
+
 # Freeline
 freeline.py
 freeline/

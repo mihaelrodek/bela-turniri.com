@@ -36,6 +36,11 @@ import { overlayEnter } from "./overlayKeyframes"
    instant it wakes, and the bar can never run longer than the window.
    ────────────────────────────────────────────────────────────────────── */
 
+/** The phone sheet's own height above the home indicator: the 3 px countdown
+ *  bar plus the 52 px row. `GameRoomPage` sizes the row under the hand to it,
+ *  so swapping this sheet for the bid row or the reactions moves nothing. */
+export const DECLARE_SHEET_H = "55px"
+
 export default function DeclarePrompt({
     checked,
     onChange,
@@ -109,8 +114,12 @@ export default function DeclarePrompt({
             // home-indicator inset itself. From `sm` up it is a centred
             // card again.
             mx={compact ? "0" : { base: "-2", sm: "auto" }}
-            mb={compact ? "0" : { base: "calc(-4px - var(--safe-bottom))", sm: "0" }}
-            pb={compact ? "0" : { base: "var(--safe-bottom)", sm: "0" }}
+            // The slot under the hand is now a fixed height (2026-10-28), so
+            // the sheet no longer pulls itself down with a negative margin:
+            // it pays the slot's own 4 px + home-indicator inset as padding
+            // and still ends exactly on the screen edge.
+            mb="0"
+            pb={compact ? "0" : { base: "calc(4px + var(--safe-bottom))", sm: "0" }}
             // Opaque and raised, not the outlined glass of the first cut
             // (2026-10-08, owner: too faint to read as a question): it is
             // the one thing to act on for four seconds, so it sits ON the

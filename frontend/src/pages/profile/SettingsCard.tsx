@@ -12,6 +12,7 @@ import LanguagePicker from "../../components/LanguagePicker"
 import { updateColorMode } from "../../api/userMe"
 import { useInvalidateMyProfile } from "../../hooks/useMyProfile"
 import { useTranslation } from "../../i18n"
+import { useWinterMode } from "../../winter/winterMode"
 
 /**
  * Postavke — app-level preferences, grouped, each group with one line of
@@ -40,6 +41,7 @@ export function SettingsCard() {
     const invalidateMyProfile = useInvalidateMyProfile()
     const { signOut } = useAuth()
     const navigate = useNavigate()
+    const winter = useWinterMode()
 
     async function onSignOut() {
         try {
@@ -106,6 +108,25 @@ export function SettingsCard() {
                             {t("profile.settings.themeHint")}
                         </Text>
                     </Box>
+
+                    {winter.available && (
+                        <Box>
+                            <Text fontSize="sm" fontWeight="medium" mb="2">{t("common.winter.toggle")}</Text>
+                            <HStack gap="2" wrap="wrap">
+                                <Button size="sm" variant={winter.on ? "outline" : "solid"} colorPalette={winter.on ? "gray" : "blue"}
+                                    aria-pressed={!winter.on} onClick={() => winter.setOn(false)}>
+                                    {t("common.no")}
+                                </Button>
+                                <Button size="sm" variant={winter.on ? "solid" : "outline"} colorPalette={winter.on ? "blue" : "gray"}
+                                    aria-pressed={winter.on} onClick={() => winter.setOn(true)}>
+                                    {t("common.yes")}
+                                </Button>
+                            </HStack>
+                            <Text fontSize="xs" color="fg.muted" mt="2">
+                                {t("common.winter.toggleHint")}
+                            </Text>
+                        </Box>
+                    )}
 
                     <Box>
                         <Text fontSize="sm" fontWeight="medium" mb="2">{t("profile.settings.language")}</Text>

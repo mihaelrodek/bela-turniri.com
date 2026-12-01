@@ -312,4 +312,14 @@ export const common: CommonDict = {
     // --- Native push ------------------------------------------------------------
     "push.fallbackTitle": "{site}",
     "push.channelName": "Obaveštenja",
+    // --- Flip-phone cover screen (components/CoverGlance.tsx, 2026-10-29) ---
+    "cover.unfold": "Rasklopi telefon za igru",
+    "cover.yourTurn": "Tvoj potez",
+    "cover.turnOf": "Na potezu: {name}",
+    "cover.cards": "Karata u ruci: {n}",
+    "cover.waiting": "Čeka se početak",
+    "cover.us": "MI",
+    "cover.them": "ONI",
+    "winter.toggle": "Zimski ugođaj",
+    "winter.toggleHint": "Sneg i zimske karte. Važi na ovom uređaju.",
 }

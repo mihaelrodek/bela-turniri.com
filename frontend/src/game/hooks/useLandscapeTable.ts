@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react"
 import { useLocation } from "react-router-dom"
-import { LANDSCAPE_TABLE_QUERY } from "../landscapeQuery"
+import { isTablet, subscribeTablet as subscribeTabletFact } from "../../utils/tablet"
+import { LANDSCAPE_TABLE_QUERY, TABLET_LANDSCAPE_QUERY } from "../landscapeQuery"
 import { usePreferNormalLayout, useTablePlaying } from "../landscapeTableStore"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -24,32 +25,62 @@ import { usePreferNormalLayout, useTablePlaying } from "../landscapeTableStore"
    A fourth fact (2026-10-12, owner): the player has not asked for the
    ordinary layout with the rotation button (`preferNormal` in
    `landscapeTableStore`, remembered per device).
+
+   A tablet held sideways counts too (2026-10-29, owner): EITHER the phone
+   query or `TABLET_LANDSCAPE_QUERY` && `isTablet()` (the touch/width fact
+   and its dev override live in `utils/tablet.ts`) — one answer.
+   `useTabletLandscapeMedia` tells the two apart where it matters (no
+   "rotate to portrait" request on a tablet).
    ────────────────────────────────────────────────────────────────────── */
 
 const ROOM_PREFIX = "/igra/soba/"
 
-function subscribe(onChange: () => void): () => void {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {}
-    const list = window.matchMedia(LANDSCAPE_TABLE_QUERY)
-    list.addEventListener("change", onChange)
-    return () => list.removeEventListener("change", onChange)
+function hasMatchMedia(): boolean {
+    return typeof window !== "undefined" && typeof window.matchMedia === "function"
+}
+
+function subscribeTo(queries: readonly string[]) {
+    return (onChange: () => void): (() => void) => {
+        if (!hasMatchMedia()) return () => {}
+        const lists = queries.map((query) => window.matchMedia(query))
+        lists.forEach((list) => list.addEventListener("change", onChange))
+        const unsubscribeTablet = subscribeTabletFact(onChange)
+        return () => {
+            lists.forEach((list) => list.removeEventListener("change", onChange))
+            unsubscribeTablet()
+        }
+    }
+}
+
+const subscribe = subscribeTo([LANDSCAPE_TABLE_QUERY, TABLET_LANDSCAPE_QUERY])
+const subscribeTablet = subscribeTo([TABLET_LANDSCAPE_QUERY])
+
+function tabletSnapshot(): boolean {
+    if (!hasMatchMedia()) return false
+    return isTablet() && window.matchMedia(TABLET_LANDSCAPE_QUERY).matches
 }
 
 function snapshot(): boolean {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false
-    return window.matchMedia(LANDSCAPE_TABLE_QUERY).matches
+    if (!hasMatchMedia()) return false
+    return window.matchMedia(LANDSCAPE_TABLE_QUERY).matches || tabletSnapshot()
 }
 
 function serverSnapshot(): boolean {
     return false
 }
 
-/** True while the viewport is a landscape phone (route-independent). */
+/** True while the viewport is a landscape phone or a landscape tablet
+ *  (route-independent). */
 export function useLandscapeTableMedia(): boolean {
     return useSyncExternalStore(subscribe, snapshot, serverSnapshot)
 }
 
-/** True on a game-room route on a landscape phone while the table is up,
+/** True while the viewport is a landscape TABLET (2026-10-29, owner). */
+export function useTabletLandscapeMedia(): boolean {
+    return useSyncExternalStore(subscribeTablet, tabletSnapshot, serverSnapshot)
+}
+
+/** True on a game-room route on a landscape phone or tablet while the table is up,
  *  unless the player switched to the ordinary layout. */
 export function useLandscapeTable(): boolean {
     const { pathname } = useLocation()

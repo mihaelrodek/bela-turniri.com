@@ -61,6 +61,28 @@ const RECONNECT_MAX_MS = 15_000
 const RECONNECT_JITTER = 0.3
 /** Application-level keepalive; the server heartbeats at 25 s (README §4). */
 const PING_MS = 20_000
+/** No frame of ANY kind within this of a ping → the socket is dead. Needed
+ *  because a suspended app's TCP socket can look open for minutes after the
+ *  OS let it go (2026-10-29, owner: back from the background the table
+ *  said the trump was not called and showed no talon until "some time"
+ *  passed — until then nothing here ever noticed a silent socket). */
+const PONG_TIMEOUT_MS = 8_000
+/** The wake-up probe's patience: the player is looking at the table. Long
+ *  enough for a cold mobile radio plus a slow round trip (a ~3 s pong on a
+ *  healthy socket used to be torn down on every return from background). */
+const WAKE_PONG_MS = 3_500
+/** A silent wake probe gets one more ping before the socket is given up,
+ *  and any frame since the FIRST ping still counts — so a dead socket is
+ *  dropped at most WAKE_PONG_MS + WAKE_RETRY_PONG_MS (7 s) after waking. */
+const WAKE_PONG_RETRIES = 1
+const WAKE_RETRY_PONG_MS = 3_500
+/** A pong deadline that fires this much later than it was set for did not
+ *  run on time — the page was frozen/suspended (or the tab throttled) in
+ *  between, so a pong may still sit in the event queue behind it. Such a
+ *  timer never drops the socket; it starts a fresh probe instead. Wall
+ *  clock on purpose: `performance.now()` does not advance during system
+ *  sleep on every platform, `Date.now()` does. */
+const STALE_TIMER_SLACK_MS = 1_500
 /** Grace before an unretained socket is dropped — one page swap must not close it. */
 const IDLE_CLOSE_MS = 3_000
 
@@ -498,6 +520,11 @@ export function retain(r: Retainer): () => void {
  * is back by then: StrictMode's mount → unmount → mount, and any remount of
  * the page, must not walk the player out. A reload never gets here at all —
  * a dying document runs no effect cleanups.
+ *
+ * Closing a flip phone never gets here either (2026-11-11): App.tsx keeps the
+ * shell mounted under `CoverGlance`, so the table page and its retainer stay.
+ * A table page that DOES unmount while the outer screen is on (the room went
+ * away and the page navigated itself) is a real departure, judged as above.
  */
 function leaveIdleRoomAfter(roomId: string): void {
     setTimeout(() => {
@@ -577,6 +604,147 @@ let attempt = 0
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 let pingTimer: ReturnType<typeof setInterval> | null = null
 let idleTimer: ReturnType<typeof setTimeout> | null = null
+/** When the last frame of any kind arrived — a pong, a state, anything. */
+let lastFrameAt = 0
+let pongTimer: ReturnType<typeof setTimeout> | null = null
+
+/** The one liveness probe in flight — the keepalive's or the wake-up's,
+ *  never both, so the two cannot re-arm over each other. */
+interface PongProbe {
+    /** Any inbound frame at or after this proves the socket alive. */
+    sentAt: number
+    /** Pings still to try before the socket is given up. */
+    retries: number
+    retryMs: number
+    /** Started by `wake` (or by a stale deadline standing in for it). */
+    wake: boolean
+    /** Started by a stale deadline: this probe IS the second chance, so its
+     *  own deadlines are judged on whether anything arrived since `sentAt`,
+     *  never on whether the timer ran on time. */
+    stale: boolean
+}
+let probe: PongProbe | null = null
+
+function clearPongDeadline(): void {
+    if (pongTimer !== null) {
+        clearTimeout(pongTimer)
+        pongTimer = null
+    }
+    probe = null
+}
+
+/** After a ping: if nothing at all comes back in `ms` (and `retries` more
+ *  pings of `retryMs` each), the socket is dead — drop it and connect again
+ *  at once (no back-off: this is a first failure as far as the ladder is
+ *  concerned). Any inbound frame ends the probe (`onMessage`). */
+function armPongDeadline(
+    ms: number,
+    retries = 0,
+    retryMs = ms,
+    wake = false,
+    stale = false,
+): void {
+    clearPongDeadline()
+    probe = { sentAt: Date.now(), retries, retryMs, wake, stale }
+    schedulePongCheck(ms)
+}
+
+function schedulePongCheck(ms: number): void {
+    const armedAt = Date.now()
+    pongTimer = setTimeout(() => {
+        pongTimer = null
+        const p = probe
+        if (p === null) return
+        if (transport === null || lastFrameAt >= p.sentAt) {
+            probe = null
+            return
+        }
+        // Armed before a freeze: this timer is only now catching up, and a
+        // pong that arrived meanwhile may still be queued behind it. Do not
+        // judge the socket on that — ask it again, with a fresh deadline
+        // that the queued frames get to drain into.
+        //
+        // Only once per probe chain (2026-11-11, review): under intensive
+        // timer throttling (hidden tab, backgrounded WebView — timers about
+        // once a minute) EVERY deadline fires late, so re-probing on each
+        // late fire re-armed forever and a dead socket was pinged without
+        // end until a visibilitychange happened to rescue it. A probe that
+        // a stale deadline started is already the second chance: by the
+        // time its own (late) deadline runs, any queued pong has long been
+        // drained into `lastFrameAt`, so silence since its ping is real —
+        // spend its retry, then drop, however late the timer ran.
+        if (!p.stale && Date.now() - armedAt > ms + STALE_TIMER_SLACK_MS) {
+            startWakeProbe(true)
+            return
+        }
+        if (p.retries > 0) {
+            p.retries -= 1
+            transport.send({ t: "ping" })
+            schedulePongCheck(p.retryMs)
+            return
+        }
+        probe = null
+        dropSocket()
+    }, ms)
+}
+
+/** The wake-up probe: a ping now, a short deadline, one retry. `stale`
+ *  marks one started by a late deadline (see `schedulePongCheck`); a real
+ *  wake (`wake()`) always starts an unmarked one. */
+function startWakeProbe(stale = false): void {
+    if (transport === null || !helloOk) {
+        clearPongDeadline()
+        return
+    }
+    transport.send({ t: "ping" })
+    armPongDeadline(WAKE_PONG_MS, WAKE_PONG_RETRIES, WAKE_RETRY_PONG_MS, true, stale)
+}
+
+/** The socket is known dead (pong deadline) — close it, run the ordinary
+ *  closed bookkeeping and reconnect NOW. Its own late `onclose` is ignored
+ *  by the identity guard in `connect`. */
+function dropSocket(): void {
+    const t = transport
+    if (t === null) return
+    transport = null
+    t.close()
+    handleClosed()
+    clearReconnect()
+    attempt = 0
+    void connect()
+}
+
+/** Something woke us — the tab became visible, the app came to the
+ *  foreground, the network came back (2026-10-29, owner). Find out NOW
+ *  whether the socket survived instead of waiting up to a keepalive period:
+ *  probe an open socket with a short-patience ping; cut a pending back-off
+ *  short. A socket still greeting is left to its own handshake. */
+export function wake(): void {
+    if (typeof window === "undefined" || !desired().active) return
+    if (transport !== null) {
+        if (!helloOk) return
+        // visibilitychange, pageshow and online often arrive together: one
+        // fresh wake probe already in flight answers all of them. Anything
+        // else pending (a keepalive deadline, a wake probe from before a
+        // freeze) is replaced — its timer cannot be trusted across a freeze.
+        if (probe !== null && probe.wake && Date.now() - probe.sentAt < WAKE_PONG_MS) return
+        startWakeProbe()
+        return
+    }
+    if (reconnectTimer !== null) {
+        clearReconnect()
+        attempt = 0
+        void connect()
+    }
+}
+
+if (typeof document !== "undefined" && typeof window !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") wake()
+    })
+    window.addEventListener("online", wake)
+    window.addEventListener("pageshow", wake)
+}
 
 function setStatus(status: GameConnectionStatus): void {
     if (state.status === status) return
@@ -592,6 +760,7 @@ function clearReconnect(): void {
 
 function teardown(): void {
     clearReconnect()
+    clearPongDeadline()
     if (pingTimer !== null) {
         clearInterval(pingTimer)
         pingTimer = null
@@ -767,12 +936,20 @@ async function connect(): Promise<void> {
     joinedRoomId = undefined
     lobbySubscribed = false
 
+    // Frames and the close of a socket this module has already let go of
+    // (`dropSocket`) must not touch the one that replaced it.
+    let mine: GameTransport | null = null
     const handlers: GameTransportHandlers = {
         onOpen: () => {
-            const mine = transport
-            if (mine) void greet(mine)
+            if (mine !== null && transport !== mine) return
+            const current = transport
+            if (current) void greet(current)
         },
         onMessage: (msg) => {
+            if (mine !== null && transport !== mine) return
+            lastFrameAt = Date.now()
+            // Any frame, not only a pong, proves the socket alive.
+            if (probe !== null) clearPongDeadline()
             if (msg.t === "hello.ok") afterHello()
             settleModeration(msg)
             set(applyMessage(state, msg))
@@ -794,26 +971,8 @@ async function connect(): Promise<void> {
             }
         },
         onClose: () => {
-            helloOk = false
-            joinedRoomId = undefined
-            // `leavingRoomId`/`leavingRetainers` deliberately survive the drop:
-            // they record an explicit `room.leave` this tab is still owed an
-            // ordered `room.left` for. Wiping them here used to let a
-            // reconnect's own `applyDesired` immediately re-`room.join` the
-            // very room we just asked to leave — the server had already
-            // deleted it (last human out), so the rejoin came back
-            // `ROOM_NOT_FOUND` and surfaced as a spurious red toast on an
-            // intentional exit. `afterHello` resolves the leave properly
-            // (via `finishLeave`) once the new connection is greeted.
-            lobbySubscribed = false
-            transport = null
-            // Losing the socket while seated is exactly what starts the
-            // server's seat hold, so start the client's countdown from here.
-            if (state.yourSeat !== null && state.holdUntil === null) {
-                set({ ...state, holdUntil: Date.now() + DEFAULTS.reconnectGraceMs })
-            }
-            setStatus("closed")
-            scheduleReconnect()
+            if (mine !== null && transport !== mine) return
+            handleClosed()
         },
     }
 
@@ -825,6 +984,7 @@ async function connect(): Promise<void> {
         } else {
             transport = createWebSocketTransport(handlers)
         }
+        mine = transport
     } catch {
         setStatus("closed")
         scheduleReconnect()
@@ -833,9 +993,42 @@ async function connect(): Promise<void> {
 
     if (pingTimer === null) {
         pingTimer = setInterval(() => {
-            if (helloOk) transport?.send({ t: "ping" })
+            // A probe already in flight (a wake probe, or the previous
+            // keepalive still waiting) is left to finish rather than
+            // re-armed with a later `sentAt` and a different patience.
+            if (helloOk && transport !== null && probe === null) {
+                transport.send({ t: "ping" })
+                armPongDeadline(PONG_TIMEOUT_MS)
+            }
         }, PING_MS)
     }
+}
+
+/** What losing the socket means for this module's state — shared by the
+ *  transport's own close and `dropSocket`. */
+function handleClosed(): void {
+    helloOk = false
+    joinedRoomId = undefined
+    // `leavingRoomId`/`leavingRetainers` deliberately survive the drop:
+    // they record an explicit `room.leave` this tab is still owed an
+    // ordered `room.left` for. Wiping them here used to let a
+    // reconnect's own `applyDesired` immediately re-`room.join` the
+    // very room we just asked to leave — the server had already
+    // deleted it (last human out), so the rejoin came back
+    // `ROOM_NOT_FOUND` and surfaced as a spurious red toast on an
+    // intentional exit. `afterHello` resolves the leave properly
+    // (via `finishLeave`) once the new connection is greeted.
+    lobbySubscribed = false
+    transport = null
+    clearPongDeadline()
+    failPendingModeration()
+    // Losing the socket while seated is exactly what starts the
+    // server's seat hold, so start the client's countdown from here.
+    if (state.yourSeat !== null && state.holdUntil === null) {
+        set({ ...state, holdUntil: Date.now() + DEFAULTS.reconnectGraceMs })
+    }
+    setStatus("closed")
+    scheduleReconnect()
 }
 
 /** The one place that decides whether a socket should exist right now. */
@@ -891,6 +1084,8 @@ type ModerationKind = "player.report" | "player.block" | "player.unblock"
 
 interface PendingModeration {
     kind: ModerationKind
+    /** The player the request is about. */
+    uid: string
     resolve: () => void
     reject: (error: GameError) => void
     timer: ReturnType<typeof setTimeout>
@@ -912,10 +1107,36 @@ function settleModeration(msg: ServerMessage): void {
     if (msg.t === "player.reported") {
         takePending((k) => k === "player.report")?.resolve()
     } else if (msg.t === "player.blocks") {
-        takePending((k) => k === "player.block" || k === "player.unblock")?.resolve()
+        // The server also sends this frame unasked (after every `hello`, and
+        // when another tab changes the list), so it only answers a request
+        // whose player is now on the side of the list that was asked for.
+        const blocked = new Set(msg.blocked.map((b) => b.uid))
+        for (const p of [...pendingModeration]) {
+            const done = p.kind === "player.block" ? blocked.has(p.uid)
+                : p.kind === "player.unblock" ? !blocked.has(p.uid)
+                : false
+            if (!done) continue
+            pendingModeration.splice(pendingModeration.indexOf(p), 1)
+            clearTimeout(p.timer)
+            p.resolve()
+        }
     } else if (msg.t === "error" && (msg.ref === "player.report" || msg.ref === "player.block" || msg.ref === "player.unblock")) {
         const ref = msg.ref
         takePending((k) => k === ref)?.reject({ code: msg.code, message: msg.message, ref })
+    }
+}
+
+/**
+ * The socket is gone, so no answer to a pending request can arrive on it:
+ * fail them now instead of letting the next connection's greeting be taken
+ * for one. Frames still waiting in the outbox go too — a request the player
+ * was told failed must not be applied after the reconnect.
+ */
+function failPendingModeration(): void {
+    outbox = outbox.filter((m) => m.t !== "player.report" && m.t !== "player.block" && m.t !== "player.unblock")
+    for (const p of pendingModeration.splice(0)) {
+        clearTimeout(p.timer)
+        p.reject({ code: "BAD_REQUEST", message: "timeout", ref: p.kind } satisfies GameError)
     }
 }
 
@@ -924,6 +1145,7 @@ function moderationRequest(msg: Extract<ClientMessage, { t: ModerationKind }>): 
     return new Promise((resolve, reject) => {
         const entry: PendingModeration = {
             kind: msg.t,
+            uid: msg.uid,
             resolve,
             reject,
             timer: setTimeout(() => {

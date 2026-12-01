@@ -47,6 +47,12 @@ import type { Bot } from "./bots.js"
 // module runs in every server and must not pull the name corpus into memory on
 // one started without the flag.
 import { DEMO_TEMPO_CEILING_MS, DEMO_TEMPO_HEADROOM_MS } from "./demo/types.js"
+import type { DemoTempo } from "./demo/types.js"
+
+/** A fake person's "no thinking needed" throw, ms (`demoThinkMs`). */
+const DEMO_SNAP_MS: readonly [number, number] = [350, 950]
+/** How often a fake person with real options throws without visible thought. */
+const DEMO_SNAP_CHANCE = 0.3
 import { newSeed } from "./ids.js"
 import { randomUUID } from "node:crypto"
 import { reportGameAbandoned, reportGameCompleted, reportGameStarted } from "./analyticsReporter.js"
@@ -367,10 +373,67 @@ export class GameRoom {
     private delayFor(seat: Seat): number {
         const slot = this.room.slotAt(seat)
         if (slot?.kind !== "DEMO") return thinkDelay(this.t.botThinkMinMs, this.t.botThinkMaxMs)
-        const tempo = slot.identity.tempo
-        const band = Math.random() < tempo.slowChance ? tempo.slowMs : tempo.fastMs
-        const drawn = thinkDelay(band[0], band[1])
+        const drawn = this.demoThinkMs(seat, slot.identity.tempo)
         return Math.max(0, Math.min(drawn, DEMO_TEMPO_CEILING_MS, this.t.turnTimeoutMs - DEMO_TEMPO_HEADROOM_MS))
+    }
+
+    /**
+     * A fake person's think time depends on WHAT they are looking at, the way
+     * a real player's does (2026-10-30, owner: "da igraju prirodnije i
+     * ponekad brže"). The identity's `DemoTempo` is still the baseline; the
+     * situation bends it:
+     *
+     *   • one legal card, or the last card in hand — it plays itself:
+     *     `DEMO_SNAP_MS`, no thinking to show;
+     *   • two legal cards — a glance, the fast band shrunk;
+     *   • following a trick with real options — a human often throws at
+     *     once when the card is obvious (`DEMO_SNAP_CHANCE` of the time),
+     *     otherwise the usual fast/slow draw;
+     *   • leading a trick — the one moment a plan is being made, a touch
+     *     longer than the baseline;
+     *   • bidding — "dalje" comes quickly more often than a call does.
+     *
+     * On top of that each seat carries a `rhythm` that drifts a little every
+     * move, so one person plays a brisk stretch and then slows down instead
+     * of every move being an independent coin — four independent coins is
+     * its own tell (DEMO-LOBBY.md §3). Ordinary `BOT` seats never come here:
+     * their flow stays the configured band on purpose.
+     */
+    private demoThinkMs(seat: Seat, tempo: DemoTempo): number {
+        const st = this.state
+        const rhythm = this.driftRhythm(seat)
+        const scale = (ms: number) => Math.round(ms * rhythm)
+        const draw = (band: readonly [number, number], k = 1) =>
+            scale(thinkDelay(Math.round(band[0] * k), Math.round(band[1] * k)))
+        const snap = () => scale(thinkDelay(DEMO_SNAP_MS[0], DEMO_SNAP_MS[1]))
+
+        if (st.phase === "PLAYING") {
+            const legal = legalMoves(st, seat)
+            const inHand = st.hands[seat]?.length ?? 0
+            if (legal.length <= 1 || inHand <= 1) return snap()
+            if (legal.length === 2) return draw(tempo.fastMs, 0.6)
+            const leading = st.trick.cards.length === 0
+            if (!leading && Math.random() < DEMO_SNAP_CHANCE) return snap()
+            if (Math.random() < tempo.slowChance) return draw(tempo.slowMs)
+            return draw(tempo.fastMs, leading ? 1.15 : 1)
+        }
+        if (st.phase === "BIDDING") {
+            if (Math.random() < DEMO_SNAP_CHANCE) return draw(tempo.fastMs, 0.5)
+            if (Math.random() < tempo.slowChance) return draw(tempo.slowMs)
+            return draw(tempo.fastMs)
+        }
+        const band = Math.random() < tempo.slowChance ? tempo.slowMs : tempo.fastMs
+        return draw(band)
+    }
+
+    /** Per-seat tempo drift, a random walk pinned to [0.75, 1.3] (see
+     *  `demoThinkMs`). Reset with the room, never with the deal. */
+    private readonly rhythm = new Map<Seat, number>()
+    private driftRhythm(seat: Seat): number {
+        const prev = this.rhythm.get(seat) ?? 1
+        const next = Math.max(0.75, Math.min(1.3, prev + (Math.random() - 0.5) * 0.18))
+        this.rhythm.set(seat, next)
+        return next
     }
 
     private clearTimers(): void {

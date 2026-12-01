@@ -24,7 +24,7 @@ public record RegisterPushDeviceRequest(
         @Size(max = 4096, message = "validation.push.device.token.max")
         String token,
 
-        /** {@code ios} or {@code android}; validated for real in PushDeviceService. */
+        /** {@code ios}, {@code android} or {@code huawei}; validated for real in PushDeviceService. */
         @NotBlank(message = "validation.push.device.platform.required")
         @Size(max = 16, message = "validation.push.device.platform.max")
         String platform,
@@ -35,5 +35,14 @@ public record RegisterPushDeviceRequest(
 
         /** Shell build that registered. Optional, diagnostics only. */
         @Size(max = 32, message = "validation.push.device.appVersion.max")
-        String appVersion
+        String appVersion,
+
+        /**
+         * Package name of the shell ({@code games.bela.app} /
+         * {@code com.belaturniri.app}), Capacitor's {@code App.getInfo().id}.
+         * Optional: older shells do not send it, and only the Huawei sender
+         * reads it (to build the tap intent, docs/HUAWEI.md §5).
+         */
+        @Size(max = 64, message = "validation.push.device.appId.max")
+        String appId
 ) {}

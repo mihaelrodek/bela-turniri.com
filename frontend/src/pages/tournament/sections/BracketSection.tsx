@@ -37,7 +37,10 @@ import {
     FiX,
 } from "react-icons/fi"
 
+import { useQuery } from "@tanstack/react-query"
 import ConfirmDialog from "../../../components/ConfirmDialog"
+import { fetchTournamentCjenik } from "../../../api/cjenik"
+import { qk } from "../../../queryClient"
 import MatchRow from "../bracket/MatchRow"
 import FullscreenRoundBoard from "../bracket/FullscreenRoundBoard"
 import { FS_SIZE_STORAGE_KEY, type FsSize, readStoredFsSize } from "../bracket/fullscreenSize"
@@ -46,6 +49,8 @@ import { canFinish, type MatchLocal, type RoundLocal } from "../../../utils/tour
 import type { OrganiserBlokLink } from "../../../api/blokLink"
 import type { PairShort } from "../../../types/pairs"
 import type { TournamentDetails } from "../../../types/tournaments"
+import { TABLET } from "../../../utils/tablet"
+import { TABLET_DIALOG } from "../tabletCss"
 
 export type BracketSectionProps = {
     t: TournamentDetails
@@ -235,6 +240,15 @@ export default function BracketSection(props: BracketSectionProps) {
     const activeRoundId = rounds.find((r) => r.status !== "COMPLETED")?.id
     const tournamentFinished = t.status === "FINISHED"
     const tournamentRef = t.uuid ?? t.slug ?? ""
+    /* No price list, no per-table bills (2026-11-03, owner). One request for
+       the whole bracket; until it answers — or if it fails — the bill
+       controls stay as they were. */
+    const cjenik = useQuery({
+        queryKey: qk.cjenik(tournamentRef),
+        queryFn: () => fetchTournamentCjenik(tournamentRef),
+        enabled: tournamentRef !== "",
+    })
+    const billsEnabled = cjenik.data === undefined || cjenik.data.length > 0
 
     /* ===== Pre-start ===== */
     // The ždrijeb gets a single friendly "Turnir još nije započeo" card. The
@@ -518,7 +532,9 @@ export default function BracketSection(props: BracketSectionProps) {
                 be ~430px each, which cannot hold a match row (table chip, two
                 pair names, two score boxes, the action slot) without truncating
                 the names to nothing. */}
-            <VStack align="stretch" gap="4" maxW="56rem">
+            {/* 2026-10-29, owner: on a tablet the cap goes and the match
+                cards below sit two (or more) abreast instead. */}
+            <VStack align="stretch" gap="4" maxW="56rem" css={{ [TABLET]: { maxW: "none" } }}>
                 {/* ===== Toolbar ===== */}
                 {showToolbar && (
                     ownerToolbar ? (
@@ -783,7 +799,21 @@ export default function BracketSection(props: BracketSectionProps) {
                                                     </Text>
                                                 </Box>
                                             ) : (
-                                                <VStack align="stretch" gap="2">
+                                                <VStack
+                                                    align="stretch"
+                                                    gap="2"
+                                                    // 2026-10-29, owner: tablet = a grid of
+                                                    // phone-style match cards (MatchRow
+                                                    // switches layout); 300px is the card's
+                                                    // floor, so a wider column gets a third.
+                                                    css={{
+                                                        [TABLET]: {
+                                                            display: "grid",
+                                                            gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))",
+                                                            alignItems: "start",
+                                                        },
+                                                    }}
+                                                >
                                                     {(sortedMatchesByRound.get(r.id) ?? r.matches).map((m) => (
                                                         <MatchRow
                                                             key={m.id}
@@ -796,6 +826,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                                             canEdit={canEditTournament}
                                                             viewerUid={viewerUid}
                                                             autoOpenBillId={autoOpenBillId}
+                                                            billsEnabled={billsEnabled}
                                                             savingMatchId={savingMatchId}
                                                             onSaveMatch={onSaveMatch}
                                                             onSaveEditedMatch={onSaveEditedMatch}
@@ -1018,7 +1049,7 @@ export default function BracketSection(props: BracketSectionProps) {
             >
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW="sm">
+                    <Dialog.Content maxW="sm" css={TABLET_DIALOG}>
                         <Dialog.Header>{tr("tournament.unpaid.title")}</Dialog.Header>
                         <Dialog.Body>
                             <Text>

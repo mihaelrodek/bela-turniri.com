@@ -23,5 +23,5 @@
          `android:windowBackground` in values/styles.xml — see the comment
          there for why the OS night mode, not the app's stored colour mode,
          picks between them. -->
-    <color name="app_window_bg">#DAE7DE</color>
+    <color name="app_window_bg">#F7F2E9</color>
 </resources>

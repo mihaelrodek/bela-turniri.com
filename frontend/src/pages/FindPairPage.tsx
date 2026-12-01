@@ -53,6 +53,7 @@ import { formatDateTime } from "../utils/format"
 import { hasMapCoordinates, mapLinkFor } from "../utils/mapLink"
 import { joinPhone, PHONE_COUNTRIES, sanitizePhone, splitPhone } from "../utils/phone"
 import { useTranslation, usePlural } from "../i18n"
+import { TABLET } from "../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    FindPairPage — the "tražim para" board.
@@ -575,7 +576,8 @@ export default function FindPairPage() {
     }
 
     return (
-        <VStack align="stretch" gap="4">
+        // Tablet (2026-10-29, owner): use the width.
+        <VStack align="stretch" gap="4" css={{ [TABLET]: { maxW: "1100px" } }}>
             {/* ── Header band: what the board holds, and the one way to add to
                 it. The count chip is the "0 zahtjeva" line of text promoted to
                 the thing it always was. At 390px the chips and the button

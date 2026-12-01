@@ -194,6 +194,17 @@ Connect / Play Console's reviewer-notes fields (not committed to the repo).
 
 ## 8. No technical age gate despite a stated 16+ minimum in the ToS
 
+> **RESOLVED 2026-10-30 (owner decision): ToS wording changed, still no age gate.**
+> Novi tekst uvjeta (hr): "Sadržaj usluge prikladan je za sve uzraste (4+).
+> Račun smiju samostalno otvoriti osobe od 16 godina; mlađi račun otvaraju uz
+> privolu roditelja ili skrbnika. Igranje kao gost, bez računa, nema dobnog
+> ograničenja." Posljedice za store: Apple dobna oznaka **4+** (upitnik
+> odgovoren iskreno; "Made for Kids" ostaje **No**); Google Play IARC upitnik
+> (očekivano PEGI 3 / Everyone); Play ciljne dobne skupine: preporuka ostaviti
+> **samo 13+ i starije** (označavanje skupina ispod 13 uključuje Families
+> program) — odluka vlasnika. Starija "16–17 i 18+" rješenja iz dolje navedene
+> odluke od 2026-10-12 time su zamijenjena. Tekst ispod ostaje kao povijest.
+
 > **RESOLVED (owner decision 2026-10-12): no age gate will be added.** The
 > 16+ line stays a Terms-of-Service statement (with parental consent below
 > 16), not a technical check. Store answers stay consistent with it: no
@@ -243,6 +254,16 @@ store submission.
 
 ## 11. Public profile phone-number exposure to any signed-in user
 
+> **DONE (code) 2026-10-30.** Telefon na javnom profilu sada je skriven zadano.
+> Nova postavka `phonePublic` (zadano: **isključeno**) u "Uredi profil"
+> (`frontend/src/pages/profile/EditProfileDialog.tsx`, oznaka "Prikaži broj na
+> javnom profilu"). Kad je uključena, broj vide prijavljeni posjetitelji; anonimni
+> posjetitelji ga i dalje nikada ne vide (redigirano, uz `hasPhone`). Pohrana:
+> `UserProfile.phonePublic`, changeset `2026-10-30-user-profiles-phone-public`;
+> redakcija u `backend/.../services/PublicProfileService.java`. Store odgovori za
+> "telefonski broj" ostaju "neobavezno, korisnik unosi", uz dodatak da je
+> dijeljenje s drugima **opt-in** (samo ako korisnik uključi postavku).
+
 > **Status 2026-10-12: OPEN — owner decision, unchanged.**
 > `backend/src/main/java/hr/mrodek/apps/bela_turniri/services/PublicProfileService.java:194-195` still redacts the phone
 > only for anonymous callers. Blocking now hides the profile both ways.
@@ -255,3 +276,18 @@ intentional product decision (the code comment says "profiles are publicly
 visible… deliberately exposed"), but it is worth the owner explicitly
 re-confirming before the store disclosures go live, since it is broader
 sharing than a reviewer might assume from "contact info for the organiser."
+
+## 12. AppGallery (Huawei)
+
+> **Status: planirano 2026-10-29, kod u grani.**
+> HMS put (Push Kit, skriveni Google gumb bez GMS-a) je u kodu; provjera samo na pravom uređaju.
+
+Vlasnik mora napraviti (koraci u `docs/HUAWEI.md §6`):
+- Huawei Developer račun (uz verifikaciju identiteta) i AGC projekt za `games.bela.app`
+- `agconnect-services.json` u `frontend/android-games/app/` (tajna, gitignored)
+- `HMS_CLIENT_ID` / `HMS_CLIENT_SECRET` u `.env.prod`
+- Cloud Debugging test (AGC → Quality): jedini način da se vidi HMS put, emulator nema HMS Core
+
+Neprovjereno: `@capacitor-firebase/authentication` pri initu gradi Google
+handler; nije potvrđeno da na uređaju bez GMS-a ne baca (`docs/HUAWEI.md §7`).
+Prvo to provjeriti na Cloud Debugging uređaju.

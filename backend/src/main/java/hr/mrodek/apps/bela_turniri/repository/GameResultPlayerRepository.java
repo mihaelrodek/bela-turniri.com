@@ -3,9 +3,13 @@ package hr.mrodek.apps.bela_turniri.repository;
 import hr.mrodek.apps.bela_turniri.model.GameResultPlayer;
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +31,207 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
     }
 
     /**
+     * "A normal game" for the profile (2026-10-28, owner): §8.1's eligible
+     * games, PLUS games whose other seats were demo people. A demo seat
+     * (`player_kind = 'DEMO'`, stored with `is_bot = true`) is a fake PERSON
+     * to whoever played against it, so here it counts as a human: a game is
+     * normal when each team holds a human or a demo seat. Only games against
+     * real bots are left out — they are the "Protiv botova" practice record.
+     * Karma keeps §8.1's plain `eligible` rule; this is the record only.
+     *
+     * <p>A NULL verdict never counts as normal (2026-09-22 rule, re-asserted
+     * 2026-11-09): {@code eligible} is nullable because an older game server
+     * may omit it, and the changeset backfilled every pre-column row to TRUE,
+     * so a NULL is a game nobody vouched for.
+     *
+     * <p>The demo branch therefore requires an explicit {@code eligible = false}
+     * (2026-11-10 review fix): it exists for exactly one case — the game server
+     * judges a table whose other seats are demo people ineligible, because a
+     * demo seat travels as {@code is_bot = true} — and before this fix it also
+     * let a NULL verdict in whenever each team had a human or a demo seat.
+     */
+    static final String NORMAL_GAME = """
+            (g.eligible = true
+             or (g.eligible = false
+                 and exists (select 1 from GameResultPlayer a where a.gameResult = g and a.team = 'A'
+                         and (a.bot = false or a.playerKind = 'DEMO'))
+                 and exists (select 1 from GameResultPlayer b where b.gameResult = g and b.team = 'B'
+                         and (b.bot = false or b.playerKind = 'DEMO'))))""";
+
+    /** One normal game in the detailed stats' recent form or as the biggest win. */
+    public record RecentGame(boolean won, int targetScore, int ourScore, int theirScore,
+                             OffsetDateTime playedAt) {}
+
+    /** Normal games on one Europe/Zagreb calendar day. */
+    public record DayCount(LocalDate date, int games) {}
+
+    /**
+     * Everything the profile's detailed statistics show, already aggregated.
+     *
+     * @param recentForm newest first, at most the requested size
+     * @param biggestWin NULL when there is no normal win
+     * @param activity   oldest first, days without a normal game omitted
+     */
+    public record DetailsSummary(long normalGames, long normalWins, long botGames, long botWins,
+                                 long dealsPlayed, int currentStreak, int bestStreak,
+                                 List<RecentGame> recentForm, RecentGame biggestWin,
+                                 List<DayCount> activity) {}
+
+    /**
+     * The detailed statistics in ONE native statement (2026-11-10 review fix;
+     * it replaced a 10,000-row read with two correlated EXISTS per row that
+     * was folded in Java). One statement means one snapshot, so the totals,
+     * streaks and activity cannot disagree under a concurrent insert.
+     *
+     * <p>{@code normal} is {@link #NORMAL_GAME} rewritten as a grouped
+     * semi-join: only the account's {@code eligible = false} games are looked
+     * up, once each, through the unique {@code (game_result_id, seat)} index.
+     * {@code IS TRUE} / {@code IS FALSE} keep a NULL verdict out of the normal
+     * games; like every other non-normal game it lands in the bot bucket.
+     *
+     * <p>Streaks are gaps-and-islands over the normal games in play order
+     * ({@code played_at}, then id): a win's island is the number of losses up
+     * to it, the best streak is the largest island and the current streak is
+     * the island after the last loss. Ties on the biggest margin go to the
+     * oldest game, as the old in-memory fold did.
+     *
+     * <p>Every row of the UNION carries a {@code kind}: T totals, S streaks,
+     * D one activity day, F one recent-form game, W the biggest win.
+     */
+    private static final String DETAILS_SQL = """
+            with mine as (
+                select g.id as id, g.played_at as played_at, g.target_score as target_score,
+                       g.eligible as eligible, coalesce(g.deals_count, 0) as deals, p.won as won,
+                       case when p.team = 'A' then g.score_a else g.score_b end as our_score,
+                       case when p.team = 'A' then g.score_b else g.score_a end as their_score
+                from game_result_players p
+                join game_results g on g.id = p.game_result_id
+                where p.uid = :uid
+            ),
+            with_people as (
+                select o.game_result_id as id
+                from game_result_players o
+                where o.game_result_id in (select m.id from mine m where m.eligible = false)
+                  and (o.is_bot = false or o.player_kind = 'DEMO')
+                group by o.game_result_id
+                having count(distinct o.team) = 2
+            ),
+            classified as (
+                select m.id, m.played_at, m.target_score, m.deals, m.won, m.our_score, m.their_score,
+                       (m.eligible is true or (m.eligible is false and w.id is not null)) as is_normal
+                from mine m
+                left join with_people w on w.id = m.id
+            ),
+            normal_games as (
+                select c.id, c.played_at, c.target_score, c.won, c.our_score, c.their_score,
+                       row_number() over (order by c.played_at, c.id) as seq,
+                       count(*) filter (where not c.won)
+                           over (order by c.played_at, c.id rows between unbounded preceding and current row)
+                           as losses_so_far
+                from classified c
+                where c.is_normal
+            ),
+            runs as (
+                select n.losses_so_far as run_id, count(*) as len
+                from normal_games n
+                where n.won
+                group by n.losses_so_far
+            )
+            select 'T' as kind, cast(null as text) as day_key, cast(null as timestamptz) as played,
+                   count(*) filter (where c.is_normal) as n1,
+                   count(*) filter (where c.is_normal and c.won) as n2,
+                   count(*) filter (where not c.is_normal) as n3,
+                   count(*) filter (where not c.is_normal and c.won) as n4,
+                   coalesce(sum(c.deals) filter (where c.is_normal), 0) as n5
+            from classified c
+            union all
+            select 'S', null, null,
+                   coalesce((select max(r.len) from runs r), 0),
+                   coalesce((select r.len from runs r
+                             where r.run_id = (select count(*) from normal_games n where not n.won)), 0),
+                   null, null, null
+            union all
+            select 'D', to_char(n.played_at at time zone 'Europe/Zagreb', 'YYYY-MM-DD'), null,
+                   count(*), null, null, null, null
+            from normal_games n
+            group by to_char(n.played_at at time zone 'Europe/Zagreb', 'YYYY-MM-DD')
+            union all
+            (select 'F', null, n.played_at, n.seq, case when n.won then 1 else 0 end,
+                    n.target_score, n.our_score, n.their_score
+             from normal_games n
+             order by n.seq desc
+             limit :formSize)
+            union all
+            (select 'W', null, n.played_at, n.seq, 1, n.target_score, n.our_score, n.their_score
+             from normal_games n
+             where n.won
+             order by n.our_score - n.their_score desc, n.seq
+             limit 1)
+            """;
+
+    /** See {@link #DETAILS_SQL}. */
+    public DetailsSummary detailsSummary(String uid, int recentFormSize) {
+        List<?> rows = getEntityManager().createNativeQuery(DETAILS_SQL)
+                .setParameter("uid", uid)
+                .setParameter("formSize", recentFormSize)
+                .getResultList();
+
+        long normalGames = 0, normalWins = 0, botGames = 0, botWins = 0, deals = 0;
+        int current = 0, best = 0;
+        RecentGame biggest = null;
+        record Ranked(long seq, RecentGame game) {}
+        List<Ranked> formRows = new ArrayList<>();
+        List<DayCount> activity = new ArrayList<>();
+
+        for (Object raw : rows) {
+            Object[] r = (Object[]) raw;
+            switch (String.valueOf(r[0])) {
+                case "T" -> {
+                    normalGames = asLong(r[3]);
+                    normalWins = asLong(r[4]);
+                    botGames = asLong(r[5]);
+                    botWins = asLong(r[6]);
+                    deals = asLong(r[7]);
+                }
+                case "S" -> {
+                    best = (int) asLong(r[3]);
+                    current = (int) asLong(r[4]);
+                }
+                case "D" -> activity.add(new DayCount(LocalDate.parse(String.valueOf(r[1])), (int) asLong(r[3])));
+                case "F" -> formRows.add(new Ranked(asLong(r[3]), recentGame(r)));
+                case "W" -> biggest = recentGame(r);
+                default -> throw new IllegalStateException("Unexpected details row kind: " + r[0]);
+            }
+        }
+
+        // UNION ALL promises no row order: newest first by play order here,
+        // oldest day first below.
+        formRows.sort(Comparator.comparingLong(Ranked::seq).reversed());
+        List<RecentGame> form = new ArrayList<>(formRows.size());
+        for (Ranked entry : formRows) form.add(entry.game());
+        activity.sort(Comparator.comparing(DayCount::date));
+
+        return new DetailsSummary(normalGames, normalWins, botGames, botWins, deals,
+                current, best, form, biggest, activity);
+    }
+
+    /** An F or W row of {@link #DETAILS_SQL}: played, seq, won, target, ours, theirs. */
+    private static RecentGame recentGame(Object[] r) {
+        return new RecentGame(asLong(r[4]) == 1, (int) asLong(r[5]), (int) asLong(r[6]), (int) asLong(r[7]),
+                timestamp(r[2]));
+    }
+
+    /** timestamptz from a native query: the JDBC driver/Hibernate version decides the Java type. */
+    private static OffsetDateTime timestamp(Object value) {
+        if (value == null) return null;
+        if (value instanceof OffsetDateTime t) return t;
+        if (value instanceof Instant t) return t.atOffset(ZoneOffset.UTC);
+        if (value instanceof java.sql.Timestamp t) return t.toInstant().atOffset(ZoneOffset.UTC);
+        if (value instanceof java.time.ZonedDateTime t) return t.toOffsetDateTime();
+        throw new IllegalStateException("Unexpected timestamp type: " + value.getClass());
+    }
+
+    /**
      * Per-category game/win counts for one Firebase UID.
      *
      * <p>Deliberately ONE query for the whole statistics endpoint: the global
@@ -42,31 +247,45 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
      * <p>Bot seats have a NULL uid and can never match a real UID, so no
      * explicit {@code is_bot} filter is needed here.
      *
-     * <p>ELIGIBLE ONLY (2026-09-22). This is the personal, competitive record
-     * — the one shown on the profile — so it keeps counting exactly the games
-     * §8.1 always let it count. Since that date the reporter also sends the
-     * ineligible ones (a person with three bots, a demo-lobby table) for the
-     * admin analytics, and {@code g.eligible = true} is what stops them from
-     * silently inflating anybody's win/loss record. A NULL never matches, and
-     * the changeset backfilled every pre-existing row to TRUE.
+     * <p>{@link #NORMAL_GAME} written as the same grouped semi-join as
+     * {@link #DETAILS_SQL} (2026-11-11 review fix): the JPQL form ran two
+     * correlated EXISTS per {@code eligible = false} row, so an account with
+     * many bot/demo games paid for them on every profile and lobby load.
+     * {@code with_people} holds one row per game at most (grouped by id), so
+     * the LEFT JOIN cannot multiply the player rows being counted.
      */
+    private static final String TALLY_SQL = """
+            with mine as (
+                select g.id as id, g.target_score as target_score, g.eligible as eligible, p.won as won
+                from game_result_players p
+                join game_results g on g.id = p.game_result_id
+                where p.uid = :uid
+            ),
+            with_people as (
+                select o.game_result_id as id
+                from game_result_players o
+                where o.game_result_id in (select m.id from mine m where m.eligible = false)
+                  and (o.is_bot = false or o.player_kind = 'DEMO')
+                group by o.game_result_id
+                having count(distinct o.team) = 2
+            )
+            select m.target_score, count(*), sum(case when m.won then 1 else 0 end)
+            from mine m
+            left join with_people w on w.id = m.id
+            where m.eligible is true or (m.eligible is false and w.id is not null)
+            group by m.target_score
+            order by m.target_score
+            """;
+
+    /** See {@link #TALLY_SQL}. */
     public List<TargetScoreTally> tallyByTargetScore(String uid) {
-        List<Object[]> rows = getEntityManager().createQuery("""
-                        select g.targetScore,
-                               count(p),
-                               sum(case when p.won = true then 1 else 0 end)
-                        from GameResultPlayer p
-                        join p.gameResult g
-                        where p.uid = :uid
-                          and g.eligible = true
-                        group by g.targetScore
-                        order by g.targetScore
-                        """, Object[].class)
+        List<?> rows = getEntityManager().createNativeQuery(TALLY_SQL)
                 .setParameter("uid", uid)
                 .getResultList();
 
         List<TargetScoreTally> out = new ArrayList<>(rows.size());
-        for (Object[] row : rows) {
+        for (Object raw : rows) {
+            Object[] row = (Object[]) raw;
             // Widths vary by dialect/provider (smallint -> Short, sum -> Long
             // or BigInteger), so normalise through Number rather than casting.
             out.add(new TargetScoreTally(

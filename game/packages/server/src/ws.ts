@@ -83,12 +83,21 @@ function take(b: Bucket, now: number): boolean {
 
 /* ───────────────────────── connection ───────────────────────── */
 
+/** How long a connection waits before re-reading its blocks after a failed read. */
+const BLOCKS_RETRY_MS = 10_000
+
 class Conn implements Connection {
     readonly id: string
     user: UserInfo | null
     roomId: string | null
     lobbySubscribed: boolean
     missedPongs: number
+    /** This player's blocks were read from the backend on this connection. */
+    blocksLoaded: boolean
+    /** The read in flight, so a join can wait for it instead of starting another. */
+    blocksLoading: Promise<void> | null
+    /** After a failed read: no new attempt before this instant (epoch ms). */
+    blocksRetryAt: number
 
     private readonly socket: WebSocket
     private readonly messages: Bucket
@@ -102,6 +111,9 @@ class Conn implements Connection {
         this.roomId = null
         this.lobbySubscribed = false
         this.missedPongs = 0
+        this.blocksLoaded = false
+        this.blocksLoading = null
+        this.blocksRetryAt = 0
         this.messages = makeBucket(rates.messagesPerSecond)
         this.lastReactionAt = null
         this.closed = false
@@ -199,6 +211,8 @@ export class Hub {
     private readonly moderation: ModerationClient
     /** Who has blocked whom, for everyone who said `hello` (moderation.ts). */
     readonly blocks: BlockGraph
+    /** Finished block/unblock writes per uid — lets a slower read notice it is stale. */
+    private readonly blockWrites: Map<string, number>
 
     constructor(deps: HubDeps) {
         this.deps = deps
@@ -206,6 +220,7 @@ export class Hub {
         this.heartbeat = null
         this.moderation = deps.moderation ?? NO_MODERATION
         this.blocks = new BlockGraph()
+        this.blockWrites = new Map()
         // A table where somebody and the viewer have blocked one another is
         // not listed for that viewer (their own table excepted, in lobby.ts).
         deps.lobby.setRoomVisibilityFilter((uid, room) => this.blocks.conflictsWith(uid, room.memberUids()))
@@ -350,14 +365,41 @@ export class Hub {
         }
         this.deps.lobby.sendActiveSeat(conn)
         // After the greeting, never before it: "a read never blocks a login".
-        // Until the backend answers, this player simply has no known blocks.
-        void this.loadBlocks(conn, user.uid)
+        // A JOIN does wait for it (`ensureBlocks`), or a block would not hold
+        // for the first seconds of a connection — or at all after a restart.
+        void this.ensureBlocks(conn, user.uid)
+    }
+
+    /**
+     * Resolves once this connection's blocks are known, or the read failed.
+     * Awaited before a newcomer is let into a room. A failed read is tried
+     * again on the next join (not more often than `BLOCKS_RETRY_MS`); if the
+     * backend stays down the join goes ahead — a read never locks anyone out.
+     */
+    private ensureBlocks(conn: Conn, uid: string): Promise<void> {
+        if (conn.blocksLoaded) return Promise.resolve()
+        if (conn.blocksLoading) return conn.blocksLoading
+        if (Date.now() < conn.blocksRetryAt) return Promise.resolve()
+        const loading = this.loadBlocks(conn, uid)
+            .catch((e: unknown) => log.warn("moderation.load.failed", { uid, err: String(e) }))
+            .finally(() => {
+                conn.blocksLoading = null
+                if (!conn.blocksLoaded) conn.blocksRetryAt = Date.now() + BLOCKS_RETRY_MS
+            })
+        conn.blocksLoading = loading
+        return loading
     }
 
     /** Read `uid`'s blocks both ways, fold them into the graph, tell the client. */
     private async loadBlocks(conn: Conn, uid: string): Promise<void> {
+        const writesBefore = this.blockWrites.get(uid) ?? 0
         const rel = await this.moderation.relations(uid)
         if (!rel) return
+        conn.blocksLoaded = true
+        // A `player.block` / `player.unblock` of this player finished while
+        // the read was in flight: its answer is newer and is already in the
+        // graph and on the client, so this one must not overwrite it.
+        if ((this.blockWrites.get(uid) ?? 0) !== writesBefore) return
         this.applyBlocks(uid, rel)
         if (!conn.isClosed()) conn.send({ t: "player.blocks", blocked: rel.blocked })
     }
@@ -467,6 +509,9 @@ export class Hub {
                 if (typeof msg.roomId !== "string" || msg.roomId.length === 0) {
                     throw new ProtocolError("BAD_REQUEST", "Nedostaje oznaka sobe.")
                 }
+                // Before anything is read from the room: it may change while we wait.
+                if (conn.user) await this.ensureBlocks(conn, conn.user.uid)
+                if (conn.isClosed()) return
                 const room = this.deps.lobby.require(msg.roomId)
                 room.assertCanJoin(conn, false)
                 this.assertNotBlockedFrom(room, conn)
@@ -485,6 +530,9 @@ export class Hub {
                 if (typeof msg.code !== "string" || msg.code.length === 0) {
                     throw new ProtocolError("BAD_REQUEST", "Nedostaje šifra sobe.")
                 }
+                // Before anything is read from the room: it may change while we wait.
+                if (conn.user) await this.ensureBlocks(conn, conn.user.uid)
+                if (conn.isClosed()) return
                 const room = this.deps.lobby.findByCode(msg.code)
                 room.assertCanJoin(conn, true)
                 this.assertNotBlockedFrom(room, conn)
@@ -789,6 +837,8 @@ export class Hub {
                     ? await this.moderation.block(me, msg.uid)
                     : await this.moderation.unblock(me, msg.uid)
                 if (!result.ok) throw this.moderationFailure(result.error)
+                // Any `relations` read still in flight for me is now stale.
+                this.blockWrites.set(me, (this.blockWrites.get(me) ?? 0) + 1)
                 this.applyBlocks(me, result.value)
                 // Every tab of this player hides the same photos.
                 for (const c of this.conns) {

@@ -1,181 +1,340 @@
-import { useState, type ComponentType } from "react"
+import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { Box, Button, Flex, HStack, Heading, Text, VStack, useBreakpointValue } from "@chakra-ui/react"
-import { FiArrowLeft, FiArrowRight, FiPlay, FiX } from "react-icons/fi"
+import { Box, Button, Flex, HStack, Heading, IconButton, Text, VStack, chakra, useBreakpointValue } from "@chakra-ui/react"
+import { FiArrowLeft, FiArrowRight, FiCheck, FiChevronLeft, FiChevronRight, FiPlay, FiX } from "react-icons/fi"
+import { useAuth } from "../../auth/authContextValue"
 import { useDocumentHead } from "../../hooks/useDocumentHead"
-import { useTranslation } from "../../i18n"
+import { usePlural, useTranslation } from "../../i18n"
+import { CONTENT_TOP, NAVBAR_SAFE_TOP } from "../../components/navChrome"
 import { gameLobbyPath } from "../../site"
-import BiddingLesson from "./lessons/BiddingLesson"
-import DeclarationsLesson from "./lessons/DeclarationsLesson"
-import FollowLesson from "./lessons/FollowLesson"
-import PlainStrengthLesson from "./lessons/PlainStrengthLesson"
-import ScoringLesson from "./lessons/ScoringLesson"
-import SuitsLesson from "./lessons/SuitsLesson"
-import TrickLesson from "./lessons/TrickLesson"
-import TrumpStrengthLesson from "./lessons/TrumpStrengthLesson"
-import type { LessonProps } from "./lessons/types"
+import { TABLET } from "../../utils/tablet"
+import { FOLD_WIDE } from "../../utils/formFactor"
+import { BASICS } from "./chapters/basics"
+import { BIDDING } from "./chapters/bidding"
+import { DECLARATIONS } from "./chapters/declarations"
+import { SCORING } from "./chapters/scoring"
+import type { Chapter } from "./chapters/types"
+import { learnIdentity, markChapterDone, readChaptersDone } from "./learnStorage"
 import { RISE, useLearnReducedMotion } from "./motion"
 import PracticeGame from "./PracticeGame"
 
 /* ──────────────────────────────────────────────────────────────────────────
-   GameLearnPage (/igra/ucenje) — "Nauči kartati belu" (2026-09-29, owner
-   request).
+   GameLearnPage (/igra/ucenje) — "Nauči kartati belu".
 
-   Eight short lessons, one screen each, then one practice game against
-   three bots. Reached from the first-run question in the lobby
-   (`LearnPromptDialog`) and from "Nauči kartati belu" in the game settings.
+   Reworked 2026-10-28 (owner: "jednostavniji, intuitivniji — prvo osnove,
+   onda zvanja pa ostalo"). The first version (2026-09-29) was eight lessons,
+   each with its own run of examples and then its own run of tasks, every
+   run with its own buttons and counter: three levels of "next" on one
+   screen. Now:
 
-   Everything runs in the browser: no socket is opened, no room is created
-   and nothing is recorded — the page works with the game server down, and
-   offline once its chunk is cached. That is also why it sits behind the
-   game's kill switch (`GameFeatureGate`) but NOT behind the identity gate:
-   there is nobody to identify to.
+     SADRŽAJ     four chapters and the practice game, with a tick on what is
+                 done. Everything can be opened directly.
+     KARTICE     a chapter is a row of slides — one idea or one question per
+                 screen — behind ONE pair of buttons, Natrag / Dalje. The
+                 progress bar is the chapter's slides.
+     PARTIJA     the practice game, unchanged (PracticeGame).
 
-   EVERY LESSON SHOWS BEFORE IT ASKS (owner's rule, 2026-09-29): worked
-   examples first (`Examples`), tasks only after the last of them (`Tasks`),
-   and never a question about something not yet shown. Text stays at one or
-   two short sentences. "Dalje" is always available — nobody is
-   held on a lesson they already know — and turns solid once the lesson's
-   last task is answered. "Preskoči na partiju" goes straight to the table.
+   Order: Osnove (stol, boje, jačina, štih, što smiješ) → Zvanja → Zvanje
+   aduta → Bodovanje. Each chapter needs only the ones before it.
+
+   Still true from the first version: everything runs in the browser, no
+   socket, nothing recorded; the page sits behind the game's kill switch but
+   not behind the identity gate; a question never comes before the thing it
+   asks about; "Dalje" is never withheld, it only turns solid once a question
+   is answered.
    ────────────────────────────────────────────────────────────────────── */
 
-const LESSONS: readonly { id: string; Lesson: ComponentType<LessonProps> }[] = [
-    { id: "suits", Lesson: SuitsLesson },
-    { id: "plain", Lesson: PlainStrengthLesson },
-    { id: "trump", Lesson: TrumpStrengthLesson },
-    { id: "trick", Lesson: TrickLesson },
-    { id: "follow", Lesson: FollowLesson },
-    { id: "bid", Lesson: BiddingLesson },
-    { id: "decl", Lesson: DeclarationsLesson },
-    { id: "score", Lesson: ScoringLesson },
-]
+const CHAPTERS: readonly Chapter[] = [BASICS, DECLARATIONS, BIDDING, SCORING]
+
+type View = { kind: "contents" } | { kind: "slide"; chapter: number; slide: number } | { kind: "practice" }
 
 export default function GameLearnPage() {
     const { t } = useTranslation()
+    const plural = usePlural()
+    const { user } = useAuth()
     const reducedMotion = useLearnReducedMotion()
     const cardSize = useBreakpointValue<"sm" | "md">({ base: "sm", md: "md" }) ?? "sm"
-    const [step, setStep] = useState(0)
-    const [practice, setPractice] = useState(false)
+    const identity = learnIdentity(user?.uid)
+
+    const [view, setView] = useState<View>({ kind: "contents" })
+    const [done, setDone] = useState<readonly string[]>(() => readChaptersDone(identity))
+    // The route renders before auth resolves, so `done` was first read under the guest key. Re-read when the
+    // identity flips to the account key (2026-11-09); not a key on the component, which would reset `view` mid-slide.
+    useEffect(() => { setDone(readChaptersDone(identity)) }, [identity])
+    /** Slide ids answered in this visit. */
     const [solved, setSolved] = useState<readonly string[]>([])
-    /** Bumped to restart the lessons from a clean slate. */
+    /** Bumped when a chapter is (re)opened, so its slides start clean. */
     const [run, setRun] = useState(0)
 
     useDocumentHead({ title: t("game.learn.metaTitle"), description: t("game.learn.metaDescription") })
 
-    const current = LESSONS[step] ?? LESSONS[0]
-    const isSolved = solved.includes(current.id)
-    const isLast = step === LESSONS.length - 1
-    const Lesson = current.Lesson
-
-    const startPractice = () => {
-        setPractice(true)
+    const go = (next: View) => {
+        setView(next)
         window.scrollTo({ top: 0 })
     }
-    const go = (to: number) => {
-        setStep(to)
-        window.scrollTo({ top: 0 })
+    const openChapter = (index: number) => {
+        setRun((n) => n + 1)
+        go({ kind: "slide", chapter: index, slide: 0 })
+    }
+    const finishChapter = (index: number) => {
+        const chapter = CHAPTERS[index]
+        if (chapter === undefined) return
+        markChapterDone(identity, chapter.id)
+        setDone((cur) => (cur.includes(chapter.id) ? cur : [...cur, chapter.id]))
     }
 
-    /* The practice game is a table, not a page: it sizes itself to the
-       viewport and brings its own way out (see `PracticeGame`). */
-    if (practice) {
+    if (view.kind === "practice") {
+        return <PracticeGame reducedMotion={reducedMotion} onLessons={() => go({ kind: "contents" })} />
+    }
+
+    if (view.kind === "contents") {
+        const firstOpen = CHAPTERS.findIndex((c) => !done.includes(c.id))
         return (
-            <PracticeGame
-                reducedMotion={reducedMotion}
-                onLessons={() => {
-                    setPractice(false)
-                    setSolved([])
-                    setRun((n) => n + 1)
-                    go(0)
-                }}
-            />
+            <Box maxW="640px" mx="auto" css={{ paddingBottom: "calc(16px + var(--safe-bottom))", [TABLET]: { maxW: "900px" }, [FOLD_WIDE]: { maxW: "900px" } }}>
+                <VStack gap="4" align="stretch">
+                    <HStack justify="space-between" align="start" gap="2">
+                        <Box>
+                            <Heading as="h1" size={{ base: "xl", md: "2xl" }} fontFamily="heading" css={{ [TABLET]: { fontSize: "3xl" }, [FOLD_WIDE]: { fontSize: "3xl" } }}>{t("game.learn.title")}</Heading>
+                            <Text color="fg.muted" mt="1" css={{ [TABLET]: { fontSize: "lg" }, [FOLD_WIDE]: { fontSize: "lg" } }}>{t("game.learn.contents.subtitle")}</Text>
+                        </Box>
+                        <IconButton asChild variant="ghost" size="sm" aria-label={t("game.learn.exit")} rounded="full">
+                            <Link to={gameLobbyPath}><FiX /></Link>
+                        </IconButton>
+                    </HStack>
+
+                    {/* 2026-10-29, owner: tablet = 2x2 chapters, practice full width. */}
+                    <VStack
+                        gap="2"
+                        align="stretch"
+                        css={{ [TABLET]: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "4" }, [FOLD_WIDE]: { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "4" } }}
+                    >
+                        {CHAPTERS.map((chapter, index) => {
+                            const finished = done.includes(chapter.id)
+                            return (
+                                <chakra.button
+                                    key={chapter.id}
+                                    type="button"
+                                    onClick={() => openChapter(index)}
+                                    textAlign="start"
+                                    rounded="l3"
+                                    bg="bg.panel"
+                                    borderWidth="1px"
+                                    borderColor={finished ? "brand.emphasized" : "border.subtle"}
+                                    shadow="card"
+                                    p="4"
+                                    cursor="pointer"
+                                    _hover={{ borderColor: "brand.solid" }}
+                                    _focusVisible={{ outline: "2px solid", outlineColor: "brand.solid", outlineOffset: "2px" }}
+                                >
+                                    <HStack gap="3" align="center">
+                                        <Flex
+                                            w="9"
+                                            h="9"
+                                            rounded="full"
+                                            align="center"
+                                            justify="center"
+                                            flexShrink={0}
+                                            bg={finished ? "brand.solid" : "bg.subtle"}
+                                            color={finished ? "brand.contrast" : "fg.muted"}
+                                            fontWeight="bold"
+                                            fontFamily="mono"
+                                        >
+                                            {finished ? <FiCheck /> : index + 1}
+                                        </Flex>
+                                        <Box flex="1" minW="0">
+                                            <Text fontWeight="semibold" lineHeight="1.3" css={{ [TABLET]: { fontSize: "lg" }, [FOLD_WIDE]: { fontSize: "lg" } }}>{t(chapter.title)}</Text>
+                                            <Text fontSize="sm" color="fg.muted">{t(chapter.blurb)}</Text>
+                                        </Box>
+                                        <Text fontSize="xs" color="fg.subtle" flexShrink={0}>
+                                            {plural("game.learn.contents.steps", chapter.slides.length)}
+                                        </Text>
+                                        <Box color="fg.muted" flexShrink={0}><FiChevronRight /></Box>
+                                    </HStack>
+                                </chakra.button>
+                            )
+                        })}
+
+                        <chakra.button
+                            type="button"
+                            onClick={() => go({ kind: "practice" })}
+                            textAlign="start"
+                            rounded="l3"
+                            bg="brand.subtle"
+                            borderWidth="1px"
+                            borderColor="brand.muted"
+                            p="4"
+                            cursor="pointer"
+                            css={{ [TABLET]: { gridColumn: "1 / -1" }, [FOLD_WIDE]: { gridColumn: "1 / -1" } }}
+                            _hover={{ borderColor: "brand.solid" }}
+                            _focusVisible={{ outline: "2px solid", outlineColor: "brand.solid", outlineOffset: "2px" }}
+                        >
+                            <HStack gap="3" align="center">
+                                <Flex w="9" h="9" rounded="full" align="center" justify="center" flexShrink={0} bg="brand.solid" color="brand.contrast" fontSize="lg">
+                                    <FiPlay />
+                                </Flex>
+                                <Box flex="1" minW="0">
+                                    <Text fontWeight="semibold" lineHeight="1.3">{t("game.learn.practice.title")}</Text>
+                                    <Text fontSize="sm" color="fg.muted">{t("game.learn.contents.practiceBlurb")}</Text>
+                                </Box>
+                                <Box color="fg.muted" flexShrink={0}><FiChevronRight /></Box>
+                            </HStack>
+                        </chakra.button>
+                    </VStack>
+
+                    <Button
+                        colorPalette="brand"
+                        size="lg"
+                        onClick={() => (firstOpen === -1 ? go({ kind: "practice" }) : openChapter(firstOpen))}
+                    >
+                        {firstOpen === -1
+                            ? t("game.learn.toPractice")
+                            : firstOpen === 0
+                              ? t("game.learn.contents.start")
+                              : t("game.learn.contents.continue")}
+                        <FiArrowRight />
+                    </Button>
+                </VStack>
+            </Box>
         )
     }
 
+    const chapter = CHAPTERS[view.chapter] ?? BASICS
+    const slide = chapter.slides[view.slide] ?? chapter.slides[0]
+    if (slide === undefined) return null
+    const isFirst = view.slide === 0
+    const isLast = view.slide === chapter.slides.length - 1
+    const lastChapter = view.chapter === CHAPTERS.length - 1
+    const answered = !slide.asks || solved.includes(`${run}:${slide.id}`)
+    const Body = slide.Body
+
+    const next = () => {
+        if (!isLast) {
+            go({ kind: "slide", chapter: view.chapter, slide: view.slide + 1 })
+            return
+        }
+        finishChapter(view.chapter)
+        if (lastChapter) go({ kind: "practice" })
+        else openChapter(view.chapter + 1)
+    }
+    const back = () => {
+        if (isFirst) go({ kind: "contents" })
+        else go({ kind: "slide", chapter: view.chapter, slide: view.slide - 1 })
+    }
+
     return (
-        // No tab bar on this route (MobileTabBar hides), so only the safe
-        // area is left to clear at the bottom.
-        <Box maxW="820px" mx="auto" css={{ paddingBottom: "calc(16px + var(--safe-bottom))" }}>
-            <VStack gap="3" align="stretch">
-                <HStack justify="space-between" gap="2">
-                    <Heading as="h1" size={{ base: "md", md: "lg" }} fontFamily="heading" minW="0" lineClamp={1}>
-                        {t("game.learn.title")}
-                    </Heading>
-                    <HStack gap="1" flexShrink={0}>
-                        <Button size="sm" variant="ghost" onClick={startPractice}>
-                            <FiPlay /> {t("game.learn.skipToPractice")}
-                        </Button>
-                        <Button asChild size="sm" variant="ghost" aria-label={t("game.learn.exit")} title={t("game.learn.exit")} px="2">
-                            <Link to={gameLobbyPath}><FiX /></Link>
-                        </Button>
-                    </HStack>
-                </HStack>
+        // One screen, no page scroll on a phone (2026-10-28, owner): the
+        // column is the viewport minus the navbar, like the practice table.
+        // Header, progress and the buttons keep their height; the card takes
+        // the rest and, only if a slide is still too tall for a small phone,
+        // scrolls on its own — the buttons never leave the screen. From `md`
+        // up the card is content-sized and the page may scroll as usual.
+        <Flex
+            direction="column"
+            maxW="820px"
+            mx="auto"
+            mt={{ base: "-24px", md: "0" }}
+            mb="-24px"
+            pt={{ base: "2", md: "0" }}
+            h={{ base: `calc(100dvh - ${NAVBAR_SAFE_TOP.base})`, md: "auto" }}
+            minH={{ md: `calc(100dvh - ${CONTENT_TOP.md})` }}
+            gap="2"
+        >
+            <HStack justify="space-between" gap="2">
+                <IconButton variant="ghost" size="sm" rounded="full" aria-label={t("game.learn.contents.title")} onClick={() => go({ kind: "contents" })}>
+                    <FiChevronLeft />
+                </IconButton>
+                <Text fontSize="xs" fontWeight="bold" textTransform="uppercase" letterSpacing="wider" color="fg.muted" textAlign="center" minW="0" lineClamp={1}>
+                    {view.chapter + 1} · {t(chapter.title)}
+                </Text>
+                <IconButton asChild variant="ghost" size="sm" rounded="full" aria-label={t("game.learn.exit")}>
+                    <Link to={gameLobbyPath}><FiX /></Link>
+                </IconButton>
+            </HStack>
 
-                <>
-                        {/* Progress: one segment per lesson. A number says
-                            where you are, the segments say how far it is. */}
-                        <Box>
-                            <HStack
-                                gap="1"
-                                role="progressbar"
-                                aria-valuemin={1}
-                                aria-valuemax={LESSONS.length}
-                                aria-valuenow={step + 1}
-                                aria-label={t("game.learn.progress", { n: step + 1, total: LESSONS.length })}
-                            >
-                                {LESSONS.map((lesson, i) => (
-                                    <Box
-                                        key={lesson.id}
-                                        flex="1"
-                                        h="6px"
-                                        rounded="full"
-                                        bg={i < step || solved.includes(lesson.id) ? "brand.solid" : i === step ? "brand.emphasized" : "bg.muted"}
-                                        transition={reducedMotion ? "none" : "background 240ms ease"}
-                                    />
-                                ))}
-                            </HStack>
-                            <Text mt="1" fontSize="xs" color="fg.muted">
-                                {t("game.learn.progress", { n: step + 1, total: LESSONS.length })}
-                            </Text>
-                        </Box>
+            <HStack
+                gap="1"
+                role="progressbar"
+                aria-valuemin={1}
+                aria-valuemax={chapter.slides.length}
+                aria-valuenow={view.slide + 1}
+                aria-label={t("game.learn.progress", { n: view.slide + 1, total: chapter.slides.length })}
+            >
+                {chapter.slides.map((s, i) => (
+                    <Box
+                        key={s.id}
+                        flex="1"
+                        h="5px"
+                        rounded="full"
+                        bg={i < view.slide ? "brand.solid" : i === view.slide ? "brand.emphasized" : "bg.muted"}
+                        transition={reducedMotion ? "none" : "background 240ms ease"}
+                    />
+                ))}
+            </HStack>
 
-                        <Box
-                            // A new lesson is a new subtree: its tasks start
-                            // over, and the panel rises in.
-                            key={`${run}-${current.id}`}
-                            rounded="l3"
-                            bg="bg.panel"
-                            borderWidth="1px"
-                            borderColor="border.subtle"
-                            shadow="card"
-                            px={{ base: "3", md: "6" }}
-                            py={{ base: "4", md: "5" }}
-                            css={reducedMotion ? undefined : { animation: `${RISE} 260ms ease-out` }}
-                        >
-                            <Heading as="h2" size={{ base: "lg", md: "xl" }} fontFamily="heading" textAlign="center" mb="3">
-                                {t(`game.learn.${current.id}.title`)}
-                            </Heading>
-                            <Lesson
-                                reducedMotion={reducedMotion}
-                                cardSize={cardSize}
-                                onSolved={() => setSolved((cur) => (cur.includes(current.id) ? cur : [...cur, current.id]))}
-                            />
-                        </Box>
+            <Box
+                // A new slide is a new subtree: its question starts over,
+                // and the panel rises in.
+                key={`${run}-${slide.id}`}
+                flex={{ base: "1", md: "0 0 auto" }}
+                minH="0"
+                overflowY={{ base: "auto", md: "visible" }}
+                rounded="l3"
+                bg="bg.panel"
+                borderWidth="1px"
+                borderColor="border.subtle"
+                shadow="card"
+                px={{ base: "3", md: "6" }}
+                py={{ base: "3", md: "5" }}
+                css={reducedMotion ? undefined : { animation: `${RISE} 260ms ease-out` }}
+            >
+                <Heading as="h2" size={{ base: "md", md: "xl" }} fontFamily="heading" textAlign="center" mb={{ base: "2", md: "3" }}>
+                    {t(slide.title)}
+                </Heading>
+                <Body
+                    reducedMotion={reducedMotion}
+                    cardSize={cardSize}
+                    onDone={() => setSolved((cur) => (cur.includes(`${run}:${slide.id}`) ? cur : [...cur, `${run}:${slide.id}`]))}
+                />
+            </Box>
 
-                        <Flex justify="space-between" gap="2">
-                            <Button variant="outline" disabled={step === 0} onClick={() => go(step - 1)}>
-                                <FiArrowLeft /> {t("game.learn.back")}
-                            </Button>
-                            <Button
-                                colorPalette="brand"
-                                variant={isSolved ? "solid" : "outline"}
-                                onClick={() => (isLast ? startPractice() : go(step + 1))}
-                            >
-                                {isLast ? t("game.learn.toPractice") : t("game.learn.next")} <FiArrowRight />
-                            </Button>
-                        </Flex>
-                </>
-            </VStack>
-        </Box>
+            {/* Natrag · Preskoči · Dalje — always on screen (2026-10-28,
+                owner): the last row of the viewport-high column, paying the
+                home-indicator inset itself. */}
+            <Box
+                flexShrink={0}
+                display="grid"
+                // The skip sits between Back and Next; from `md` up, where
+                // there is room, on the page's centre line whatever the two
+                // measure (on a phone "Sljedeće poglavlje" is too wide for
+                // an equal split).
+                gridTemplateColumns={{ base: "auto 1fr auto", md: "1fr auto 1fr" }}
+                alignItems="center"
+                gap="2"
+                pt="1"
+                pb="calc(8px + var(--safe-bottom))"
+                // From `md` the page scrolls, so the row sticks to the bottom
+                // edge on the page's own background instead.
+                position={{ md: "sticky" }}
+                bottom="0"
+                bg={{ md: "bg.canvas" }}
+            >
+                {/* Three buttons in 358 px: on a phone Back is its arrow
+                    alone and the skip is just "Preskoči", so "Sljedeće
+                    poglavlje" still fits beside them. */}
+                <Button size={{ base: "sm", md: "md" }} variant="outline" justifySelf="start" onClick={back} aria-label={t("game.learn.back")} px={{ base: "3", md: "4" }}>
+                    <FiArrowLeft />
+                    <Box as="span" display={{ base: "none", md: "inline" }}>{t("game.learn.back")}</Box>
+                </Button>
+                <Button size={{ base: "sm", md: "md" }} variant="outline" color="fg.muted" minW="0" justifySelf="center" onClick={() => go({ kind: "practice" })}>
+                    <FiPlay />
+                    <Box as="span" display={{ base: "inline", md: "none" }}>{t("game.learn.skipShort")}</Box>
+                    <Box as="span" display={{ base: "none", md: "inline" }}>{t("game.learn.skipToPractice")}</Box>
+                </Button>
+                <Button size={{ base: "sm", md: "md" }} colorPalette="brand" variant={answered ? "solid" : "outline"} justifySelf="end" onClick={next}>
+                    {isLast ? (lastChapter ? t("game.learn.toPractice") : t("game.learn.nextChapter")) : t("game.learn.next")}
+                    <FiArrowRight />
+                </Button>
+            </Box>
+        </Flex>
     )
 }

@@ -76,3 +76,11 @@ backend/uploads/
 # push protection caught it (2026-09-11).
 pat.rtf
 *.pat
+
+# Firebase per-app config (2026-11-03): API keys + OAuth client ids for the
+# native shells. Downloaded from the Firebase console into each project by
+# hand (docs/BELA-GAMES-NATIVE.md §1) — never committed, for any of the four.
+frontend/ios/App/App/GoogleService-Info.plist
+frontend/ios-games/App/App/GoogleService-Info.plist
+frontend/android/app/google-services.json
+frontend/android-games/app/google-services.json

@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# store screenshot pipeline output (scripts/store-shots)
+/store-shots/raw/
+/store-shots/out/
+/store-shots/.chrome-profile/

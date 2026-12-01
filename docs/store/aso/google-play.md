@@ -498,9 +498,12 @@ Kategorija: **Game** (igra). Odgovori:
 Očekivano: **PEGI 3 / ESRB Everyone / USK 0** s opisnikom *Users Interact*.
 
 ### Target audience and content (App content)
-- Ciljne dobne skupine: **16–17** i **18+** (u skladu s Uvjetima korištenja,
-  koji traže 16+ ili privolu roditelja). **Ne** označavaj skupine ispod 13 —
-  to uključuje Families politiku i dodatne zahtjeve koje aplikacija ne cilja.
+- Ciljne dobne skupine: **13–15**, **16–17** i **18+** — samo skupine od 13
+  godina naviše (preporuka 2026-10-30, odluka vlasnika; zamjenjuje raniji
+  "16–17 i 18+"). Uvjeti korištenja: račun od 16 godina ili uz privolu roditelja;
+  igranje kao gost bez dobnog ograničenja. **Ne** označavaj skupine ispod 13
+  (6–8, 9–12 …) — to pokreće Families politiku i dodatne zahtjeve pregleda,
+  a aplikacija je ne cilja.
 - "Appeals to children?": **No**.
 - Ads: **No**. Government app: No. Financial features: None. Health: No.
 - News app: No.
@@ -539,7 +542,7 @@ koji rade u ime aplikacije — Play ih izričito ne smatra "dijeljenjem".
 |---|---|---|---|---|
 | Personal info → **Name** | Yes | Optional (gost može igrati bez računa; ime za igru je obavezno samo za sjedanje za stol) | App functionality, Account management | `UserProfile.displayName`, `GameNameService` (ime za igru, 16 zn.), `guestIdentity.ts` |
 | Personal info → **Email address** | Yes | Optional (samo za račun / kontakt obrazac) | Account management, Developer communications (odgovor na kontakt) | Firebase Auth, `ContactMessage.email` |
-| Personal info → **Phone number** | Yes | Optional | App functionality (prikaz na vlastitom profilu po izboru korisnika) | `UserProfile.phone` |
+| Personal info → **Phone number** | Yes | Optional | App functionality (prikaz na vlastitom profilu; drugim korisnicima prikazuje se samo ako korisnik uključi "Prikaži broj na javnom profilu", zadano isključeno — dijeljenje je opt-in) | `UserProfile.phone`, `UserProfile.phonePublic` |
 | Personal info → **User IDs** | Yes | Optional (samo uz račun) | App functionality, Account management | Firebase UID |
 | Photos and videos → **Photos** | Yes | Optional | App functionality (profilna slika) | `StorageService`, `UserMeController.uploadAvatar` |
 | App activity → **Other actions** (odigrane partije: rezultat, potezi, zvanja) | Yes | Required za online igru | App functionality (statistika, karma), **Analytics** (zapisi partija za poboljšanje botova) | `game/packages/server/src/statsReporter.ts`, `replay.ts`, `GameResultPlayer` |

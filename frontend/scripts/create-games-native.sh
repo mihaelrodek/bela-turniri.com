@@ -491,6 +491,13 @@ if [ "$DO_ANDROID" = "1" ]; then
         rm -f android-games/app/google-services.json
         say "removed the copied google-services.json"
     fi
+    #    Same for Huawei's AppGallery Connect config: it carries the OTHER
+    #    app's app_id and the Push Kit OAuth client_secret. The AGC plugin is
+    #    soft-applied too, so the copy builds without it (no HMS push).
+    if [ -f android-games/app/agconnect-services.json ]; then
+        rm -f android-games/app/agconnect-services.json
+        say "removed the copied agconnect-services.json"
+    fi
 
     step "stripping location from the games manifest"
     # The full app declares ACCESS_COARSE_LOCATION for "turniri u blizini";
@@ -626,9 +633,13 @@ cat <<EOF
   1. Drop in the NEW Firebase config files (see docs/BELA-GAMES-NATIVE.md §1):
        ios-games/App/App/GoogleService-Info.plist
        android-games/app/google-services.json
+       android-games/app/agconnect-services.json  (the games app's OWN, from
+         AppGallery Connect — see docs/HUAWEI.md §6; gitignored, holds the
+         Push Kit client secret)
      Until they exist, push and native Google sign-in are dead: AppDelegate
      skips FirebaseApp.configure(), and app/build.gradle skips the
-     google-services plugin. The app still launches — that is deliberate.
+     google-services / agconnect plugins. The app still launches — that is
+     deliberate.
   2. ios-games/App/App/Info.plist — paste the REVERSED_CLIENT_ID out of the
      new GoogleService-Info.plist over the placeholder URL scheme.
   3. Icons and splash: ios-games/App/App/Assets.xcassets and

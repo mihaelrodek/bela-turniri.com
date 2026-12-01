@@ -454,7 +454,7 @@ export const tournament: TournamentDict = {
     "start.button": "Start tournament",
     "start.startTitle": "Start tournament",
     "start.needTwoPaid": "Needs at least 2 paid pairs to start",
-    "start.unpaidPairs": "Unpaid entry fees: {{count}}. Mark them before starting the tournament.",
+    "start.unpaidPairs": "Unpaid entry fees: {count}. Mark them before starting the tournament.",
     "start.notStartedTitle": "Tournament not started",
     "start.cannotStartTitle": "Tournament can't be started",
     "start.insufficientPairs": "At least 2 paid pairs are needed to start the tournament.",

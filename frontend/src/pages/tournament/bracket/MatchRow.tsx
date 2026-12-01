@@ -21,6 +21,7 @@ import {
 } from "../../../utils/tournamentMatch"
 import type { OrganiserBlokLink } from "../../../api/blokLink"
 import type { PairShort } from "../../../types/pairs"
+import { useTablet } from "../../../utils/tablet"
 
 /** Motif 1 on the phone layout: the score column sits behind one vertical
  *  rule shared by both rows, like the paper blok's MI | ONI line. */
@@ -46,6 +47,8 @@ export type MatchRowProps = {
     viewerUid?: string | null
     /** `?bill=` deep link: MatchBillButton auto-opens when this is its id. */
     autoOpenBillId: number | null
+    /** False when the tournament has no price list: no per-table bill then. */
+    billsEnabled?: boolean
     savingMatchId: number | null
     onSaveMatch: (roundId: number, m: MatchLocal) => void
     onSaveEditedMatch: (roundId: number, m: MatchLocal) => void
@@ -79,6 +82,7 @@ function MatchRow({
     canEdit,
     viewerUid,
     autoOpenBillId,
+    billsEnabled = true,
     savingMatchId,
     onSaveMatch,
     onSaveEditedMatch,
@@ -90,6 +94,10 @@ function MatchRow({
     onEndBlokLink,
 }: MatchRowProps) {
     const { t: tr } = useTranslation()
+    /* 2026-10-29, owner: a tablet lays the round out as a grid of cards, so
+       every row takes the phone scoreboard shell (44px controls, wrapping
+       names) whatever the breakpoint says. */
+    const tablet = useTablet()
 
     const a = m.pair1Name ?? (m.pair1Id ? pairById.get(m.pair1Id)?.name : undefined) ?? "—"
     const b = m.pair2Name ?? (m.pair2Id ? pairById.get(m.pair2Id)?.name : undefined) ?? (m.pair2Id ? "—" : "-")
@@ -153,12 +161,12 @@ function MatchRow({
                 <Text
                     fontWeight="semibold"
                     fontSize="sm"
-                    lineHeight={{ base: "1.25", md: "normal" }}
+                    lineHeight={tablet ? "1.25" : { base: "1.25", md: "normal" }}
                     flex="1"
                     minW="0"
-                    overflow={{ base: "visible", md: "hidden" }}
+                    overflow={tablet ? "visible" : { base: "visible", md: "hidden" }}
                     textOverflow="ellipsis"
-                    whiteSpace={{ base: "normal", md: "nowrap" }}
+                    whiteSpace={tablet ? "normal" : { base: "normal", md: "nowrap" }}
                     wordBreak="break-word"
                 >
                     {a}
@@ -185,8 +193,10 @@ function MatchRow({
        controls are pressed at the table, one-handed, and an xs icon button is
        a ~24px target — under every tap-target guideline there is. The desktop
        grid keeps the dense original. */
-    const tapSize: { base: "md"; md: "xs" } = { base: "md", md: "xs" }
-    const tapBox = { minW: { base: "44px", md: "auto" }, minH: { base: "44px", md: "auto" } }
+    const tapSize: "md" | { base: "md"; md: "xs" } = tablet ? "md" : { base: "md", md: "xs" }
+    const tapBox = tablet
+        ? { minW: "44px", minH: "44px" }
+        : { minW: { base: "44px", md: "auto" }, minH: { base: "44px", md: "auto" } }
 
     const actionEl = (
         canEdit && editing ? (
@@ -273,6 +283,10 @@ function MatchRow({
             tournamentRef={tournamentRef}
             matchId={m.id}
             isBye={!m.pair2Id}
+            // No cjenik, no new bill (2026-11-03, owner) — but a table that
+            // already has drinks or a paid stamp keeps its control, so an
+            // unpaid bill can still be opened and settled.
+            suppressed={!billsEnabled && !m.hasDrinks && !m.paidAt}
             isFinished={isFinished}
             paidAt={m.paidAt}
             canEdit={canEdit}
@@ -287,7 +301,7 @@ function MatchRow({
        the round whatever state each row is in. */
     const actionSlot = (
         <Box
-            w={{ base: actionColWPhone, md: actionColW }}
+            w={tablet ? actionColWPhone : { base: actionColWPhone, md: actionColW }}
             flexShrink={0}
             display="flex"
             alignItems="center"
@@ -350,10 +364,10 @@ function MatchRow({
                 fontWeight={isWinner ? "semibold" : "normal"}
                 color={isWinner ? "fg.ink" : "fg.soft"}
                 fontSize="sm"
-                lineHeight={{ base: "1.25", md: "normal" }}
-                overflow={{ base: "visible", md: "hidden" }}
+                lineHeight={tablet ? "1.25" : { base: "1.25", md: "normal" }}
+                overflow={tablet ? "visible" : { base: "visible", md: "hidden" }}
                 textOverflow="ellipsis"
-                whiteSpace={{ base: "normal", md: "nowrap" }}
+                whiteSpace={tablet ? "normal" : { base: "normal", md: "nowrap" }}
                 wordBreak="break-word"
                 textAlign={align === "end" ? "right" : "left"}
                 minW="0"
@@ -431,7 +445,7 @@ function MatchRow({
                 The 44px action controls are deliberately NOT shrunk: they are
                 the ones actually pressed, at speed, while a round is being
                 entered. */}
-            <Box display={{ base: "flex", md: "none" }} flexDirection="column" gap="1">
+            <Box display={tablet ? "flex" : { base: "flex", md: "none" }} flexDirection="column" gap="1">
                 <HStack justify="space-between" align="center">
                     {tableBadge}
                     {actionSlot}
@@ -458,7 +472,7 @@ function MatchRow({
                 on every row of the round — a row with a saved result and a row
                 still waiting for one are the same shape. */}
             <Box
-                display={{ base: "none", md: "grid" }}
+                display={tablet ? "none" : { base: "none", md: "grid" }}
                 gridTemplateColumns={`${MATCH_TABLE_COL_W} minmax(0, 1fr) ${MATCH_SCORE_COL_W} minmax(0, 1fr) ${actionColW}`}
                 alignItems="center"
                 gap="2"

@@ -1,4 +1,4 @@
-# Priprema za AppStore i Google Play
+# Priprema za AppStore, Google Play i AppGallery
 
 > **Naziv aplikacije (2026-10-12): Belot Games** (`games.bela.app`, web
 > bela.games / belot.games). Raniji radni naziv "Bela Online" više se ne
@@ -51,7 +51,7 @@ To see **Report / Block**: create a table, then open it from a second device or 
 | Smjernica | Tema | Odgovor / Dokaz | Status |
 |-----------|------|-----------------|--------|
 | 1.2 | Korisnici u nadzoru | Korisnički generirani sadržaj ograničen na filtrirano ime profila (maks 16 znakova) i sliku profila. Fiksne emoji reakcije samo, bez slobodnog teksta. **Prijava** („Prijavi igrača": razlog + napomena → administratorski red „Prijave") i **blokada** („Blokiraj": skriva reakcije i fotografiju, sobe blokiranog i sprječava zajednički stol) u ⋮ izborniku uz svakog drugog igrača u sobi, i za goste (2026-10-12); profil se prijavljuje/blokira i na stranici profila. Uvjeti korištenja zabranjuju neprimjeren sadržaj; kontakt /kontakt. | ☐ |
-| 2.1 | Sigurnost korisnika (djeca) | Korisnici se moraju registrirati (16+ po Uvjetima korištenja). Fiksne emoji reakcije, bez slobodnog teksta. | ☐ |
+| 2.1 | Sigurnost korisnika (djeca) | Račun otvara samostalno osoba od 16 godina, mlađi uz privolu roditelja ili skrbnika (Uvjeti korištenja); igranje kao gost bez dobnog ograničenja; sadržaj 4+. Fiksne emoji reakcije, bez slobodnog teksta. | ☐ |
 | 2.3 | Preciznost podataka | Sve informacije o igri su točne. Belot je tradicionalna kartaška igra. | ☐ |
 | 2.5.1 | Privatnost — prikupljanje podataka | Prikupljamo: e-mail, ime, user ID, sliku profila, token za push. Samo za funkcionalnost aplikacije. | ☐ |
 | 2.5.2 | Privatnost — korištenje podataka | Podaci se ne koriste za praćenje. Dostupna je Politika privatnosti: https://bela.games/privatnost | ☐ |
@@ -124,6 +124,28 @@ Zamijenjeno paketom `store/aso/`:
 3. **Brisanje računa nije dostupno** — Dostupna je javna stranica i opcija u aplikaciji.
 4. **Chat ili UGC rizik** — Nema chat-a, samo fiksne emoji reakcije, imena profila (filtrirana za nametljive nazive) i profilne slike. Svakog drugog igrača u sobi može se prijaviti i blokirati (⋮ uz red sjedala, i kao gost); prijave dolaze u administratorski red.
 5. **Niskokvalitetni screenshot-i ili opis** — Trebaju biti professionalni i detaljni, bez marketinškog praznog teksta.
+
+## 7. Huawei AppGallery
+
+Za Huawei telefone bez Google servisa (od 2019., EMUI 12–15). Isti APK/AAB
+ide i na Google Play i na AppGallery (bez product flavora); HMS SDK je u
+paketu, a runtime bira Push Kit kad GMS nije dostupan. Koraci za vlasnika
+su u `docs/HUAWEI.md §6`:
+
+1. Huawei Developer račun + verifikacija identiteta
+2. AGC projekt i aplikacija (`games.bela.app`)
+3. SHA-256 upload ključa i lokacija obrade podataka: Njemačka
+4. `agconnect-services.json` u `frontend/android-games/app/` (tajna, gitignored)
+5. OAuth client ID i secret u `.env.prod` kao `HMS_CLIENT_ID` / `HMS_CLIENT_SECRET`
+6. Push Kit: Enable now
+7. `assembleRelease` APK za AppGallery
+8. Drugi SHA-256 (upload ključ) u `ops/well-known-games/assetlinks.json`
+9. Cloud Debugging test na pravom uređaju
+10. Listing: ikona 216×216, screenshotovi, opis, privacy policy URL
+
+Rizici pri recenziji: aplikacija ne smije srušiti na uređaju bez GMS-a (Google
+gumb se na njemu ne prikazuje), a privacy policy URL mora biti dostupan
+(`https://bela.games/privatnost`).
 
 ---
 

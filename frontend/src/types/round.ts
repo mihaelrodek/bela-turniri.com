@@ -12,6 +12,8 @@ export type MatchDto = {
     status: "SCHEDULED" | "FINISHED"
     /** ISO timestamp set when the bartender marks the drinks bill paid. */
     paidAt?: string | null
+    /** True when the table has drinks on its bill (null/absent: unknown). */
+    hasDrinks?: boolean | null
 }
 
 export type RoundDto = {

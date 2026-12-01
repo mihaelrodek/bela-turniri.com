@@ -384,7 +384,7 @@ export const tournament: TournamentDict = {
     "start.button": "Pokreni turnir",
     "start.startTitle": "Pokreni turnir",
     "start.needTwoPaid": "Potrebna su najmanje 2 plaćena para za start",
-    "start.unpaidPairs": "Neplaćene kotizacije: {{count}}. Označi ih pre pokretanja turnira.",
+    "start.unpaidPairs": "Neplaćene kotizacije: {count}. Označi ih pre pokretanja turnira.",
     "start.notStartedTitle": "Turnir nije pokrenut",
     "start.cannotStartTitle": "Turnir ne može da se pokrene",
     "start.insufficientPairs": "Potrebna su najmanje 2 plaćena para da bi turnir mogao da se pokrene.",

@@ -9,6 +9,7 @@ import { SEATS, positionOf, positionVector, teamOf, type TablePosition } from ".
 import { REDUCED_FADE_MS } from "../util/spring"
 import PlayingCard from "./PlayingCard"
 import { SHORT, TEAM, WIDE, type TeamSide } from "./tableStyles"
+import { TABLET } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    DeclarationsOnTable — the declared cards lying on the felt (2026-10-11,
@@ -477,6 +478,12 @@ export default function DeclarationsOnTable({
                     "--decl-k": "0.86",
                     [WIDE]: { "--decl-k": "1" },
                     [SHORT]: { "--decl-k": "0.72" },
+                    // A portrait tablet (2026-10-29, owner: "i kad se na
+                    // stolu prikazuju zvanja"): ~73 px cards, about `md`.
+                    // The fit (`--decl-fit`) still shrinks a seat's rows
+                    // that would not clear the seats; the trick is empty
+                    // for the whole window, so it is not in the way.
+                    [TABLET]: { "--decl-k": "1.9" }, // ≈ the hand's 101 px cards (2026-10-29, owner: "još malo mala" at 1.3)
                 }}
         >
             {SEATS.map((seat) => {

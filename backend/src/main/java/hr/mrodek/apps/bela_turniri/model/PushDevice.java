@@ -32,6 +32,14 @@ public class PushDevice {
     /** {@code android} — the value the Android shell registers with. */
     public static final String PLATFORM_ANDROID = "android";
 
+    /**
+     * {@code huawei} — an Android shell on a phone WITHOUT Google services,
+     * registered with a Huawei Push Kit token instead of an FCM one. Same
+     * table, different transport: {@link hr.mrodek.apps.bela_turniri.services.HmsSender}
+     * delivers these rows, {@code FcmSender} never sees them (docs/HUAWEI.md D3).
+     */
+    public static final String PLATFORM_HUAWEI = "huawei";
+
     @Id
     @SequenceGenerator(name = "push_devices_seq", sequenceName = "push_devices_id_seq", allocationSize = 1)
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -40,7 +48,7 @@ public class PushDevice {
     @Column(name = "user_uid", nullable = false, length = 128)
     private String userUid;
 
-    /** {@link #PLATFORM_IOS} or {@link #PLATFORM_ANDROID}; validated at the edge. */
+    /** {@link #PLATFORM_IOS}, {@link #PLATFORM_ANDROID} or {@link #PLATFORM_HUAWEI}; validated at the edge. */
     @Column(nullable = false, length = 16)
     private String platform;
 
@@ -59,6 +67,15 @@ public class PushDevice {
     /** Shell build that registered, for diagnosing "only version 1.2 misses pushes". */
     @Column(name = "app_version", length = 32)
     private String appVersion;
+
+    /**
+     * Package name of the shell that holds the token ({@code games.bela.app}
+     * or {@code com.belaturniri.app}). Both apps share one backend, and a
+     * Huawei tap intent must name the right package — FCM does not need it,
+     * which is why it is nullable and older rows simply lack it.
+     */
+    @Column(name = "app_id", length = 64)
+    private String appId;
 
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();

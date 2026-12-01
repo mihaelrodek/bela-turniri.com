@@ -1350,6 +1350,24 @@ nije kritičan, partija za igrače nije pogođena.
 Prikaz: nova kartica na profilu (`frontend/src/pages/profile/`), uz postojeće
 `TournamentsCard`/`MyPairsCard` uzorak. hr + sl i18n, obavezno.
 
+**Detaljna statistika (2026-10-28, vlasnik, po uzoru na bela.fun).**
+`GET /user/me/game-stats/details` (`GameStatsDetailsDto`), uz — ne umjesto —
+gornjeg odgovora, jer `GameStatsDto` game server prosljeđuje i na stol.
+Dvije populacije se ne miješaju (vlasnik, 2026-10-28):
+- **Normalna partija** = svaki tim ima čovjeka (račun ili gost) ILI **demo
+  lutku**. Demo lutka je lažna OSOBA, pa se za igrača koji je igrao protiv
+  nje partija računa baš kao normalna, iako je Node javlja s
+  `eligible: false` (`GameResultPlayerRepository.NORMAL_GAME`). Normalne
+  partije čine omjer pobjeda (`GET /user/me/game-stats` i `vsHumans`),
+  nizove, formu zadnjih 10, najveću pobjedu, broj dijeljenja i aktivnost.
+- **Protiv botova** (`vsBots`) su partije u kojima jedan tim nema ni čovjeka
+  ni demo lutku — vježba; vode se kao zasebna statistika i ne ulaze ni u što
+  drugo.
+- **Karma se ne mijenja:** i dalje broji samo `eligible` partije (§8.6).
+Jedan ograničen upit (najnovijih 10 000 partija), presavijen u memoriji;
+pokrivaju ga `GameStatsDetailsTest` (čisti) i `GameStatsNormalGamesTest` (na bazi: ljudi, demo, botovi). Prikaz: `pages/profile/GameStatsDetails.tsx`
+unutar `GameStatsCard`.
+
 ### 8.6 Karma (pouzdanost) — NORMATIVNO (2026-09-21 redizajn)
 Karma je **mali cijeli broj 0..10** i prikazuje se uvijek kao `x/10`. Formula
 je namjerno takva da je igrač može ispričati u jednoj rečenici:

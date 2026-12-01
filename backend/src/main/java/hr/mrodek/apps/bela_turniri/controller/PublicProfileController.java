@@ -19,9 +19,10 @@ import jakarta.ws.rs.core.MediaType;
  * that profile *pages* are publicly visible (so people can share a link to
  * their tournament history).
  *
- * <p>Phone numbers, however, are redacted for unauthenticated callers so the
- * endpoint can't be used as an anonymous PII scraper. Logged-in users see
- * the full profile.
+ * <p>Phone numbers, however, are private unless the owner opted in
+ * ({@code UserProfile.phonePublic}, owner decision 2026-10-30), and even an
+ * opted-in number is redacted for unauthenticated callers so the endpoint
+ * can't be used as an anonymous PII scraper.
  *
  * Routes:
  *   GET /public/users/{slug}                              — profile + pairs + tournaments
@@ -46,8 +47,8 @@ public class PublicProfileController {
      * endpoint without {@code @Authenticated} even when a valid bearer token
      * was sent, and this endpoint has none.
      *
-     * <p>The viewer matters twice here: it un-redacts phone numbers for a
-     * signed-in caller, and it is what the block check
+     * <p>The viewer matters twice here: it un-redacts an opted-in phone
+     * number for a signed-in caller, and it is what the block check
      * ({@code UserBlockRepository.existsEitherWay}) is run against.
      */
     @Inject CurrentUser currentUser;

@@ -43,12 +43,19 @@ import { usePrefersReducedMotion } from "../../game/hooks/usePrefersReducedMotio
    0.1–1 from the release velocity), so a flick leaves fast and a slow drag
    eases out. Reduced motion — the OS setting OR the game's own "Smanji
    animacije" — is a 150 ms cross-fade, not a cut (motion-review F7).
+
+   A THIRD HOST, NO FRAME AT ALL (2026-10-28, owner — the blok's tablet entry
+   panel, BLOK.md §3.1): under `<SheetInline>` the parts are the same plain
+   elements they are inside a `BottomSheet`, with the same slot styles, and
+   the title is a plain `h2`. Nothing needs a dialog machine, so there is no
+   Escape, no backdrop and no close trigger — the content is in the flow of
+   the page and the call site renders its own way out (Odustani).
    ────────────────────────────────────────────────────────────────────── */
 
 type SheetKind = "dialog" | "drawer"
 
 type SheetContext =
-    | { sheet: true; styles: Record<string, SystemStyleObject> }
+    | { sheet: true; styles: Record<string, SystemStyleObject>; inline?: boolean }
     | { sheet: false; kind: SheetKind }
 
 const Ctx = createContext<SheetContext>({ sheet: false, kind: "dialog" })
@@ -82,6 +89,26 @@ export function SheetFallback({ kind, children }: { kind: SheetKind; children: R
     return <Ctx.Provider value={{ sheet: false, kind }}>{children}</Ctx.Provider>
 }
 
+/** The slot styles the ≥ sm frame of `kind` would give its parts, read from
+ *  the theme so a recipe change in system.ts reaches every host. */
+function useSheetStyles(kind: SheetKind): Record<string, SystemStyleObject> {
+    const recipe = useSlotRecipe({ key: kind })
+    return recipe(
+        (kind === "dialog"
+            ? { placement: "bottom", scrollBehavior: "inside" }
+            : { placement: "bottom" }) as never,
+    ) as Record<string, SystemStyleObject>
+}
+
+/** In the flow of the page, no frame (2026-10-28, owner): the parts render
+ *  as plain boxes with the recipe's slot styles, the title as a plain `h2`.
+ *  The container the call site puts around them decides the geometry — it
+ *  should be a flex column with `minH="0"` so `SheetBody` can scroll. */
+export function SheetInline({ kind = "dialog", children }: { kind?: SheetKind; children: ReactNode }) {
+    const styles = useSheetStyles(kind)
+    return <Ctx.Provider value={{ sheet: true, inline: true, styles }}>{children}</Ctx.Provider>
+}
+
 export interface BottomSheetProps {
     open: boolean
     onOpenChange: (open: boolean) => void
@@ -109,12 +136,7 @@ export function BottomSheet({
     contentDraggable = true,
     contentProps,
 }: BottomSheetProps) {
-    const recipe = useSlotRecipe({ key: kind })
-    const styles = recipe(
-        (kind === "dialog"
-            ? { placement: "bottom", scrollBehavior: "inside" }
-            : { placement: "bottom" }) as never,
-    ) as Record<string, SystemStyleObject>
+    const styles = useSheetStyles(kind)
     const [prefs] = useGamePrefs()
     const reduced = usePrefersReducedMotion() || prefs.reduceMotion
     const strength = "var(--drawer-swipe-strength, 1)"
@@ -231,8 +253,10 @@ export function SheetHeader(props: PartProps) {
     const ctx = useContext(Ctx)
     if (ctx.sheet) {
         // The grabber already sits above: the header's top padding shrinks
-        // by its height so the title does not drift down the sheet.
-        return <chakra.div data-part="header" {...props} css={mergeCss({ ...ctx.styles.header, pt: "2" }, props.css)} />
+        // by its height so the title does not drift down the sheet. Inline
+        // there is no grabber, so the recipe's own padding stands.
+        const base = ctx.inline ? ctx.styles.header : { ...ctx.styles.header, pt: "2" }
+        return <chakra.div data-part="header" {...props} css={mergeCss(base, props.css)} />
     }
     return ctx.kind === "drawer" ? <Drawer.Header {...props} /> : <Dialog.Header {...props} />
 }
@@ -259,14 +283,20 @@ export function SheetFooter(props: PartProps) {
 
 export function SheetTitle(props: HTMLChakraProps<"h2">) {
     const ctx = useContext(Ctx)
-    if (ctx.sheet) return <ArkTitle {...props} css={mergeCss(ctx.styles.title, props.css)} />
+    if (ctx.sheet) {
+        // Ark's title needs Ark's drawer around it; inline a heading is a heading.
+        if (ctx.inline) return <chakra.h2 data-part="title" {...props} css={mergeCss(ctx.styles.title, props.css)} />
+        return <ArkTitle {...props} css={mergeCss(ctx.styles.title, props.css)} />
+    }
     return ctx.kind === "drawer" ? <Drawer.Title {...props} /> : <Dialog.Title {...props} />
 }
 
 /** `asChild` only, like every call site today: wraps the given button. */
 export function SheetCloseTrigger({ children }: { children: ReactNode }) {
     const ctx = useContext(Ctx)
-    if (ctx.sheet) return <ArkDrawer.CloseTrigger asChild>{children}</ArkDrawer.CloseTrigger>
+    // Inline there is nothing to close: the button is rendered as it is and
+    // its own `onClick` (if any) is all it does.
+    if (ctx.sheet) return ctx.inline ? children : <ArkDrawer.CloseTrigger asChild>{children}</ArkDrawer.CloseTrigger>
     return ctx.kind === "drawer"
         ? <Drawer.CloseTrigger asChild>{children}</Drawer.CloseTrigger>
         : <Dialog.CloseTrigger asChild>{children}</Dialog.CloseTrigger>

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react"
 import { Box } from "@chakra-ui/react"
 import { SITE_DESIGN } from "../designFlagsSite"
 import { subscribeWallpaper, wallpaperRequested } from "./wallpaper"
+import { useWinterMode } from "../winter/winterMode"
 
 /* ──────────────────────────────────────────────────────────────────────────
    AppBackground — the faint four-suit card art behind the whole app.
@@ -49,9 +50,48 @@ import { subscribeWallpaper, wallpaperRequested } from "./wallpaper"
    ever required.
    ────────────────────────────────────────────────────────────────────── */
 
+/** Winter mode: a faint cold tint at the top and a soft snow-drift band at the
+ *  bottom. Same layer rules as the wallpaper (fixed, z 0, DOM order, no
+ *  pointer events); rendered only while winter mode is on, on every page. */
+function WinterBackdrop() {
+    return (
+        <Box
+            aria-hidden="true"
+            pointerEvents="none"
+            position="fixed"
+            inset="0"
+            css={{
+                "--wb-tint": "rgba(120,160,205,0.10)",
+                "--wb-drift": "rgba(176,204,232,0.30)",
+                _dark: { "--wb-tint": "rgba(130,170,220,0.07)", "--wb-drift": "rgba(205,225,250,0.07)" },
+                backgroundImage: [
+                    "radial-gradient(ellipse 120% 40% at 50% 0%, var(--wb-tint), transparent 70%)",
+                    "radial-gradient(ellipse 45% 100% at 12% 100%, var(--wb-drift) 0 60%, transparent 61%)",
+                    "radial-gradient(ellipse 55% 100% at 55% 100%, var(--wb-drift) 0 55%, transparent 56%)",
+                    "radial-gradient(ellipse 40% 100% at 92% 100%, var(--wb-drift) 0 60%, transparent 61%)",
+                ].join(", "),
+                backgroundSize: "100% 100%, 100% 9vh, 100% 11vh, 100% 8vh",
+                backgroundPosition: "0 0, 0 100%, 0 100%, 0 100%",
+                backgroundRepeat: "no-repeat",
+            }}
+        />
+    )
+}
+
 export default function AppBackground() {
     const requested = useSyncExternalStore(subscribeWallpaper, wallpaperRequested, wallpaperRequested)
-    if (SITE_DESIGN.wallpaperHomeOnly && !requested) return null
+    const { on: winter } = useWinterMode()
+    const wallpaper = !(SITE_DESIGN.wallpaperHomeOnly && !requested)
+    if (!wallpaper && !winter) return null
+    return (
+        <>
+            {winter && <WinterBackdrop />}
+            {wallpaper && <Wallpaper />}
+        </>
+    )
+}
+
+function Wallpaper() {
     return (
         <Box
             aria-hidden="true"

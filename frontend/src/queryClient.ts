@@ -42,7 +42,7 @@ export const queryClient = new QueryClient({
  * cached payload's SHAPE changes in a breaking way (backend DTO change, key
  * restructure) so old persisted snapshots are discarded instead of rendered.
  */
-export const CACHE_BUSTER = "v1"
+export const CACHE_BUSTER = "v2"
 
 /** localStorage key the persister writes to (main.tsx). */
 export const PERSIST_KEY = "bela-rq-cache"
@@ -133,6 +133,7 @@ export const qk = {
     myInvoices: ["myInvoices"] as const,
     /** The signed-in user's game statistics (bela online). */
     gameStats: ["gameStats"] as const,
+    gameStatsDetails: ["gameStatsDetails"] as const,
     /** The signed-in user's online-game reliability and confirmed leaves. */
     gameReliability: ["gameReliability"] as const,
     /** Organiser/admin view of "Poveži blok sa stolom" requests (BLOK-LINK.md). */
@@ -181,6 +182,7 @@ export const NON_PERSISTED_KEY_ROOTS: ReadonlySet<string> = new Set([
     "myInvoices",
     // User's game statistics — scoped to the signed-in user.
     "gameStats",
+    "gameStatsDetails",
     // Karma/abandon count, same scope and same reasoning as "gameStats"
     // (2026-09-20: it was persisted, which both leaked it across accounts on
     // a shared device and could keep showing the pre-0..10 value after the

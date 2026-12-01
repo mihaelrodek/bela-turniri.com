@@ -2,11 +2,38 @@ import { useEffect, useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import { useQueryClient } from "@tanstack/react-query"
 import { usePushSubscription } from "../hooks/usePushSubscription"
-import { isNative, platform } from "../platform"
-import { nativeMessaging } from "../platform/native"
+import { isNative } from "../platform"
+import { nativeApp, nativeHmsPush, nativeMessaging } from "../platform/native"
+import { pickPushTransport, probeMobileServices, pushPlatformFor } from "../platform/mobileServices"
 import { useAuth } from "../auth/authContextValue"
 import { getLocale } from "../i18n"
 import { registerPushDevice, unregisterPushDevice } from "../api/push"
+
+/** Application id of the installed app, sent with every native registration.
+ *  Cached; a failure just omits the field. */
+let appIdPromise: Promise<string | undefined> | null = null
+function getAppId(): Promise<string | undefined> {
+    appIdPromise ??= nativeApp()
+        .then((App) => App.getInfo())
+        .then((info) => (typeof info?.id === "string" && info.id ? info.id : undefined))
+        .catch(() => undefined)
+    return appIdPromise
+}
+
+/** The one place the `PUT /push/device` body is built, for the first
+ *  registration and for every later token refresh. */
+async function registerToken(token: string): Promise<void> {
+    const services = await probeMobileServices()
+    await registerPushDevice({
+        token,
+        platform: pushPlatformFor(pickPushTransport(services)),
+        locale: getLocale(),
+        // No build-time version constant exists yet (see vite.config.ts) —
+        // omit rather than send a made-up value.
+        appVersion: undefined,
+        appId: await getAppId(),
+    })
+}
 
 /**
  * Mounted once at the app root. Multiple responsibilities:
@@ -104,18 +131,11 @@ export default function PushBootstrap() {
 
         const register = async (token: string) => {
             lastTokenRef.current = token
-            await registerPushDevice({
-                token,
-                platform: platform as "ios" | "android",
-                locale: getLocale(),
-                // No build-time version constant exists yet (see vite.config.ts) —
-                // omit rather than send a made-up value.
-                appVersion: undefined,
-            })
+            await registerToken(token)
         }
 
-        nativeMessaging()
-            .then(async ({ FirebaseMessaging: Messaging }) => {
+        const registerFcm = () =>
+            nativeMessaging().then(async ({ FirebaseMessaging: Messaging }) => {
                 let status = await Messaging.checkPermissions()
                 if (status.receive === "prompt" || status.receive === "prompt-with-rationale") {
                     status = await Messaging.requestPermissions()
@@ -125,6 +145,27 @@ export default function PushBootstrap() {
                 const { token } = await Messaging.getToken()
                 if (cancelled || !token) return
                 await register(token)
+            })
+
+        // Android without Google Play services: Huawei Push Kit instead.
+        const registerHms = async () => {
+            const hmsPush = await nativeHmsPush()
+            let status = await hmsPush.checkPermissions()
+            if (status.notifications === "prompt" || status.notifications === "prompt-with-rationale") {
+                status = await hmsPush.requestPermissions()
+            }
+            if (cancelled || status.notifications !== "granted") return
+
+            const { token } = await hmsPush.getToken()
+            if (cancelled || !token) return
+            await register(token)
+        }
+
+        probeMobileServices()
+            .then((services) => {
+                const plugin = pickPushTransport(services)
+                if (plugin === "hms") return registerHms()
+                return plugin === "fcm" ? registerFcm() : undefined
             })
             .catch(() => {
                 // Best-effort, exactly like usePushSubscription's web flow —
@@ -145,21 +186,30 @@ export default function PushBootstrap() {
         if (!isNative) return
         let handle: { remove: () => void } | undefined
         let cancelled = false
-        nativeMessaging().then(async ({ FirebaseMessaging: Messaging }) => {
-            const h = await Messaging.addListener("tokenReceived", ({ token }) => {
-                lastTokenRef.current = token
-                registerPushDevice({
-                    token,
-                    platform: platform as "ios" | "android",
-                    locale: getLocale(),
-                    appVersion: undefined,
-                }).catch(() => {
-                    /* best-effort */
-                })
+        const onToken = (token: string) => {
+            lastTokenRef.current = token
+            registerToken(token).catch(() => {
+                /* best-effort */
             })
-            if (cancelled) h.remove()
-            else handle = h
-        })
+        }
+        probeMobileServices()
+            .then(async (services) => {
+                const plugin = pickPushTransport(services)
+                if (!plugin) return
+                let h: { remove: () => void } | undefined
+                if (plugin === "hms") {
+                    const hmsPush = await nativeHmsPush()
+                    h = await hmsPush.addListener("tokenReceived", ({ token }) => void onToken(token))
+                } else {
+                    const { FirebaseMessaging: Messaging } = await nativeMessaging()
+                    h = await Messaging.addListener("tokenReceived", ({ token }) => void onToken(token))
+                }
+                if (cancelled) h.remove()
+                else handle = h
+            })
+            .catch(() => {
+                /* best-effort */
+            })
         return () => {
             cancelled = true
             handle?.remove()

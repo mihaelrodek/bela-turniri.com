@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
-import { Badge, Box, Button, Flex, HStack, Heading, IconButton, Input, InputGroup, SimpleGrid, Skeleton, SkeletonCircle, Text, VStack, VisuallyHidden, chakra } from "@chakra-ui/react"
+import { Badge, Box, Button, Flex, HStack, Heading, IconButton, Input, InputGroup, Portal, SimpleGrid, Skeleton, SkeletonCircle, Text, VStack, VisuallyHidden, chakra } from "@chakra-ui/react"
 import { FiBookOpen, FiClock, FiLogIn, FiLogOut, FiPlus, FiSearch, FiSettings, FiUsers, FiWifiOff } from "react-icons/fi"
 import type { RoomStatus, RoomSummary, TargetScore } from "@bela/protocol"
 import type { CreateGameOptions } from "../components/CreateGameDialog"
 import EmptyState from "../../components/EmptyState"
 import { MOBILE_TABBAR_CLEARANCE, NAVBAR_TOP } from "../../components/navChrome"
 import { SHORT_LANDSCAPE } from "../../utils/shortLandscape"
+import { TABLET } from "../../utils/tablet"
+import { FOLD_WIDE } from "../../utils/formFactor"
+import { NATIVE_TAB_BAR_H, useNativeTabBarVisible } from "../../components/nativeTabBarState"
 import { useDocumentHead } from "../../hooks/useDocumentHead"
 import { useTranslation } from "../../i18n"
 import { showError } from "../../toaster"
@@ -31,6 +34,7 @@ import { gameLearnPath } from "../../site"
 import { readStickyRoomId } from "../activeRoomKey"
 import LearnPromptDialog from "../learn/LearnPromptDialog"
 import { learnIdentity, readLearnEntry, saveLearnAnswer } from "../learn/learnStorage"
+import { readPendingOnboarding } from "../hooks/onboardingPending"
 
 /* ──────────────────────────────────────────────────────────────────────────
    GameLobbyPage (/igra) — one header row (player, stats, create, settings),
@@ -390,6 +394,7 @@ export default function GameLobbyPage() {
        leave it). The client is not the boundary: the server refuses the same
        thing whatever this page does. */
     const active = socket.activeSeat
+    const tabBarVisible = useNativeTabBarVisible()
     const blocked = active !== null
 
     /* "ZNAŠ LI KARTATI BELU?" (2026-09-29, owner request) — asked once per
@@ -407,8 +412,13 @@ export default function GameLobbyPage() {
     const { user } = useAuth()
     const learnWho = learnIdentity(user?.uid)
     const [learnAnswered, setLearnAnswered] = useState<string | null>(null)
+    // A signed-in player who answered during onboarding has the answer
+    // parked (`onboardingPending`) until GameIdentityGate's effect moves it
+    // into learnStorage — after this first render. Count the parked answer
+    // as an answer so they are never asked twice (2026-11-09, review).
     const learnUnasked = useMemo(
-        () => learnAnswered !== learnWho && readLearnEntry(learnWho) === null,
+        () => learnAnswered !== learnWho && readLearnEntry(learnWho) === null
+            && (learnWho === learnIdentity(null) || readPendingOnboarding()?.learn == null),
         [learnWho, learnAnswered],
     )
     const [learnReady, setLearnReady] = useState(false)
@@ -431,7 +441,14 @@ export default function GameLobbyPage() {
         <Box maxW="1040px" mx="auto" pb={{ base: `calc(${MOBILE_TABBAR_CLEARANCE} + 96px)`, md: "8" }}
             // Phone held sideways (2026-10-12, owner): no tab bar to clear,
             // only the (shorter) "Nova igra" dock below.
-            css={{ [SHORT_LANDSCAPE]: { pb: "calc(72px + var(--safe-bottom))" } }}>
+            // Tablet (2026-10-28, owner): the dock is back at the bottom
+            // (see it below), so the page keeps the phone's clearance under
+            // the last row of rooms.
+            css={{
+                [SHORT_LANDSCAPE]: { pb: "calc(72px + var(--safe-bottom))" },
+                [TABLET]: { pb: `calc(${MOBILE_TABBAR_CLEARANCE} + 96px)` },
+                [FOLD_WIDE]: { pb: `calc(${MOBILE_TABBAR_CLEARANCE} + 96px)` }, // 2026-10-29, owner
+            }}>
             <VStack gap="6" align="stretch">
                 {/* Points bela-turniri.com visitors at bela.games — the
                     dedicated site for THIS SAME lobby (2026-09-23, owner
@@ -472,7 +489,9 @@ export default function GameLobbyPage() {
                     py="2"
                     // On a phone held sideways a 72 px row pinned over ~350 px
                     // of room list costs more than it gives: it scrolls away.
-                    css={{ [SHORT_LANDSCAPE]: { position: "static" } }}
+                    // A tablet has the height for a little more air
+                    // (2026-10-28, owner).
+                    css={{ [SHORT_LANDSCAPE]: { position: "static" }, [TABLET]: { py: "3" }, [FOLD_WIDE]: { py: "3" } }}
                 >
                     <HStack gap={{ base: "2", sm: "3" }} minW="0" flex="1">
                         {/* Until the server's `hello` names us, the same
@@ -506,6 +525,10 @@ export default function GameLobbyPage() {
                     </Box>
                     <Button
                         display={{ base: "none", md: "inline-flex" }}
+                        // On a tablet "Nova igra" lives in the bottom dock,
+                        // under the thumb, not up here (2026-10-28, owner:
+                        // "da je dolje negdje, intuitivniji").
+                        css={{ [TABLET]: { display: "none" }, [FOLD_WIDE]: { display: "none" } }}
                         flexShrink={0}
                         size="lg"
                         colorPalette="brand"
@@ -698,6 +721,14 @@ export default function GameLobbyPage() {
                 foldable, and there is no centred element here any more. The
                 page's own `pb` reserves this bar's height plus the tab-bar
                 clearance, so the last card clears it. */}
+            {/* Portalled to <body> (2026-10-29, owner: "na Android tabletu se ne
+                vidi gumb"): `.app-page-container` is a size container, and a
+                WebView before ~128 still treats that as layout containment —
+                a `position: fixed` descendant is then placed at the bottom of
+                the PAGE, off-screen on a long lobby. Outside the page box the
+                `--safe-bottom` that App.tsx widens for the native tab bar does
+                not reach it, so the bar's height is added here by hand. */}
+            <Portal>
             <Box
                 display={{ base: "block", md: "none" }}
                 position="fixed"
@@ -707,9 +738,16 @@ export default function GameLobbyPage() {
                 zIndex="910"
                 px="4"
                 pt="8"
-                pb={`calc(${MOBILE_TABBAR_CLEARANCE} + 12px)`}
+                pb={`calc(${MOBILE_TABBAR_CLEARANCE} + ${tabBarVisible ? NATIVE_TAB_BAR_H : 0}px + 12px)`}
                 // Sideways there is no tab bar under it (2026-10-12, owner).
-                css={{ [SHORT_LANDSCAPE]: { pt: "4", pb: "calc(8px + var(--safe-bottom))" } }}
+                // A tablet gets this same dock, centred at 420 px, instead
+                // of the header button (2026-10-28, owner); the clearance
+                // already includes the native tab bar on the games site.
+                css={{
+                    [SHORT_LANDSCAPE]: { pt: "4", pb: "calc(8px + var(--safe-bottom))" },
+                    [TABLET]: { display: "block" },
+                    [FOLD_WIDE]: { display: "block" },
+                }}
                 pointerEvents="none"
                 backgroundImage="linear-gradient(to bottom, transparent, var(--chakra-colors-bg-canvas) 45%)"
             >
@@ -734,6 +772,7 @@ export default function GameLobbyPage() {
                     {t("game.lobby.newGame")}<FiPlus />
                 </Button>
             </Box>
+            </Portal>
 
             {createOpen && <CreateGameDialog
                 open={createOpen}

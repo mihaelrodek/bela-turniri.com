@@ -1,3 +1,4 @@
+import { awaitablePlugin } from "./awaitablePlugin"
 /**
  * Lazy loaders for the Capacitor plugins behind the native share sheet, the
  * app-local filesystem, the software keyboard and the network status.
@@ -15,7 +16,7 @@
  */
 
 export async function nativeShare() {
-    return (await import("@capacitor/share")).Share
+    return awaitablePlugin((await import("@capacitor/share")).Share)
 }
 
 /** Returns the plugin plus the two enums callers need to address a written
@@ -27,9 +28,9 @@ export async function nativeFilesystem() {
 }
 
 export async function nativeKeyboard() {
-    return (await import("@capacitor/keyboard")).Keyboard
+    return awaitablePlugin((await import("@capacitor/keyboard")).Keyboard)
 }
 
 export async function nativeNetwork() {
-    return (await import("@capacitor/network")).Network
+    return awaitablePlugin((await import("@capacitor/network")).Network)
 }

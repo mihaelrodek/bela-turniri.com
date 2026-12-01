@@ -280,6 +280,47 @@ prozor, očišćeni podaci): `try/catch`, pa prazno stanje — nikad bijeli ekra
 > pa „1001” uvijek stane u svoj stupac. Sheet za upis podjele na položenom
 > mobitelu ima dva okna: lijevo tko je zvao / kartice / zvanja i adut, desno
 > tipkovnica i Odustani / Spremi.
+>
+> **TABLET (2026-10-28, vlasnik — „s jedne strane rezultati, s druge trenutni
+> upis runde”).** iPad i Android tablet, uspravno ili položeno (`useTablet()`,
+> `utils/tablet.ts`: `(min-width: 48em) and (min-height: 640px) and (hover:
+> none)`, dev-prekidač `localStorage["bela:tablet"]`), dobivaju treći
+> dvostupčani raspored: **lijevo rezultati** — kartica s rezultatom, ispod nje
+> popis podjela koji ispunjava ostatak i skrolja se sam (nakon pobjede umjesto
+> popisa presudak) — a **desno upis podjele, stalno otvoren**: traka „Sljedeći
+> dijeli”, pa `components/EntryPanel.tsx`, neprozirna kartica (`bg.panel`,
+> `l3`, bez stakla) u kojoj je **isti `EntryForm`** koji telefon vidi u listu
+> (§3.2; forma je od tog dana u `components/EntryForm.tsx`, a koraci veličine
+> i razredi položenog mobitela u `entryLayout.ts`). Forma se ne mijenja — dijelovi
+> `SheetHeader/Body/Footer/Title` pod `SheetInline` iz `AdaptiveSheet` crtaju
+> obične kutije umjesto dijelova ladice, pa nema pozadine, Escapea ni
+> povlačenja; „Odustani” je jedini izlaz. Desni stupac je `minmax(24rem,
+> min(30rem, 45%))` — na 834 px kartici ostaje ~400 px, na 1376 px povijest
+> samo dobije više mjesta — a ploča zadržava točnu visinu. Veličina tipki
+> bira se iz **izmjerene** visine panela (`STEP_VARS`, pragovi niži od
+> listovih jer tu nema toolbara koji bi još upao): na iPadu u oba smjera
+> tipke su 56 px.
+>
+> Ponašanje: gumbi `MI +` / `VI +` **ne postoje** na tabletu — čipovi „Zvao”
+> na vrhu forme su taj izbor, a forma unaprijed označi stranu koja je na
+> redu zvati (igrač iza djelitelja; samo dok je traka „Sljedeći dijeli”
+> uključena, inače MI). **Dodir na redak** popisa učita podjelu u panel s
+> naslovom „Uredi podjelu” (`round.edit`), kantom i „Odustani”, koji vraća
+> praznu novu podjelu. Nakon „Spremi” i „Odustani” forma je **svježa**: ključ
+> `<mode>:<id podjele | new>:<epoha>`, a stranica podiže epohu pri svakom
+> spremanju, odustajanju i brisanju; ključ namjerno ne nosi zadanog zvača, da
+> ispravak djelitelja usred unosa ne obriše upisane bodove. Podjela koju
+> netko obriše dugim pritiskom dok je u panelu vraća panel na novu podjelu.
+> Nakon pobjede panela nema (gotovoj partiji se ne dodaju podjele); par
+> „Poništi zadnju rundu” / „Sljedeća partija” stoji gdje je bio panel, a
+> strelica na dnu presudka je na tabletu sakrivena jer bi pokazivala u
+> prazno. Slušač tipkovnice forme (`keydown` za znamenke) od tada pušta samo
+> pritiske iz **vlastitog sloja** — na telefonu iz ladice, na tabletu sa
+> stranice — pa znamenka u dijalogu preimenovanja, postavki ili djelitelja
+> više ne ulazi u blok. Čestitka za belot i dalje ide iz `onEntrySave`.
+> Dvoekranski uređaj koji je ujedno tablet zadržava stupac šarke iz
+> `foldable.css`, s tabletskim područjima (`"head . entry" "list . entry"`).
+> Telefon, desktop (`md+` s mišem) i položeni mobitel ostaju piksel isti.
 
 Odozgo prema dolje:
 1. **Zaglavlje**: **mali broj dobivenih partija iznad**, veliki zbroj po strani,
@@ -326,6 +367,19 @@ Odozgo prema dolje:
    sakrivena, pa rezerviranje njenog prostora samo gura gumbe više nego treba).
    Donji `padding` popisa podjela odgovara točno toj rezervi, da zadnji redak
    nikad ne završi ispod gumba.
+
+**Preklopni uređaji (2026-10-29, vlasnik; `docs/FOLDABLES.md`).** *Fold-wide*
+(`html[data-fold-wide]`, rasklopljeni Fold ~707 px): dvostupčani `md` raspored
+(rail + povijest) od 640 px — predlošci mreže u JS-u (`foldWide`), `md`
+vrijednosti djece kao `[FOLD_WIDE]` blokovi; upis ostaje modalni list.
+*Tabletop* (šarka vodoravno, napola otvoren; `usePosture()`): jedan stupac s
+retcima `kartica / 12 px / popis podjela (skrola) / --fold-height / donji
+segment` — donji redak je `100dvh − --fold-segment-end-top − donji padding
+kontejnera`, pa gornji završava točno na šarki. Dolje je traka (DealerTracker
++ `MI +` / `VI +`) u toku, centrirana, umjesto `position: fixed`; ako je donji
+segment ≥ 480 px a uređaj tablet ili fold-wide, ondje je inline `EntryPanel`.
+`RoundEntrySheet` se tada otvara u donjem segmentu (`platform/foldable.css`:
+positioner s `data-step` sadržajem dobiva `top: --fold-segment-end-top`).
 
 #### 3.1.1 Duga imena strana — ISPRAVAK 2026-09-08
 

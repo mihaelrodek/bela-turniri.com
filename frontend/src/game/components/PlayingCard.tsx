@@ -22,6 +22,8 @@ import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion"
 import { MadjaricaCard } from "../cards/madjarice"
 import { MOTION } from "../util/spring"
 import DeckSuitIcon from "./DeckSuitIcon"
+import { useWinterMode } from "../../winter/winterMode"
+import WinterCardLayer from "../../winter/cards"
 
 /* ──────────────────────────────────────────────────────────────────────────
    PlayingCard — one card, in whichever deck the player picked.
@@ -167,6 +169,15 @@ export default function PlayingCard({
             filter={[hungarian ? CARD_SHADOW : null, dimmed ? "saturate(0.4)" : null]
                 .filter(Boolean)
                 .join(" ") || undefined}
+            // Its own compositing layer (2026-10-30, owner: cards "vibrate" on
+            // the iPad). WebKit paints a filtered element in software and
+            // re-rasterises it on every partial repaint of its tile — the
+            // turn countdown bar under the hand, the seat ring ticking at
+            // 4 Hz — each time with a different sub-pixel offset, so a card
+            // above them shimmered a frame at a time (measured: ~1 pop/s on
+            // the affected slots, ~0 once promoted). With a layer of its own
+            // the drop-shadow is a CoreAnimation filter rendered once.
+            willChange={hungarian ? "transform" : undefined}
             cursor={interactive ? "pointer" : "default"}
             transform={raised ? "translateY(-10px)" : pending && !reducedMotion ? `scale(${PRESS_SCALE})` : undefined}
             // The press answers in 100 ms, ease-out (skill §1); the hover
@@ -306,6 +317,7 @@ function FrenchFace({ suit, rankLabel, size }: { suit: Suit; rankLabel: string; 
 export function CardBack({ size = "md", deck = DEFAULT_DECK }: { size?: CardSize; deck?: DeckStyle }) {
     const metrics = CARD_METRICS[size]
     const hungarian = isHungarianDeck(deck)
+    const winter = useWinterMode().on
     return (
         <Box
             aria-hidden="true"
@@ -318,6 +330,9 @@ export function CardBack({ size = "md", deck = DEFAULT_DECK }: { size?: CardSize
             borderWidth="0"
             boxShadow="none"
             filter={hungarian ? CARD_SHADOW : undefined}
+            // Same layer promotion as the face above: the two talon backs
+            // shimmered through the whole bidding (2026-10-30, owner).
+            willChange={hungarian ? "transform" : undefined}
             position="relative"
             overflow="hidden"
         >
@@ -346,6 +361,8 @@ export function CardBack({ size = "md", deck = DEFAULT_DECK }: { size?: CardSize
                 borderWidth="1px"
                 borderColor="whiteAlpha.400"
             />
+            {/* Winter mode: one quiet flake on the lattice. Nothing when off. */}
+            {winter && <WinterCardLayer kind="back" />}
         </Box>
     )
 }

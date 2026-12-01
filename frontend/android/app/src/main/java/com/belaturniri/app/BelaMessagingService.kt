@@ -2,7 +2,6 @@ package com.belaturniri.app
 
 import com.google.firebase.messaging.RemoteMessage
 import io.capawesome.capacitorjs.plugins.firebase.messaging.MessagingService
-import org.json.JSONObject
 
 /**
  * N4.4 — background/killed-app half of the live game update contract.
@@ -32,25 +31,8 @@ class BelaMessagingService : MessagingService() {
         val data = remoteMessage.data
         if (data["type"] != "bela_live_update") return
 
-        val state = data["state"]?.let { stateJson ->
-            try {
-                LiveGameState.fromJson(JSONObject(stateJson))
-            } catch (e: Exception) {
-                null
-            }
-        }
-
-        if (data["event"] == "end") {
-            // A remote "end" may legitimately carry no state (the server just
-            // wants the ongoing notification gone). end() cancels by roomId in
-            // that case rather than returning and leaving it stuck.
-            LiveGameNotification.end(applicationContext, state, data["roomId"])
-            return
-        }
-
-        // A non-end push with no usable state is simply nothing to draw.
-        // fromForeground stays false: this can arrive with the app killed,
-        // and starting a background service there throws on API 26+.
-        LiveGameNotification.render(applicationContext, state ?: return)
+        // Rendering (state parse, end vs update) is shared with the HMS twin,
+        // BelaHmsMessageService, so both transports draw the same notification.
+        LiveUpdateMessages.handle(applicationContext, data)
     }
 }

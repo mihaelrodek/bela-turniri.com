@@ -73,23 +73,32 @@ public record UserProfileDto(
          * so the client never has to decide which of the two to draw.
          */
         @Size(max = 32, message = "validation.profile.avatarPreset.max")
-        String avatarPreset
+        String avatarPreset,
+
+        /**
+         * Whether the phone is shown on the user's public profile (owner
+         * decision 2026-10-30, default {@code false}). Always set on the way
+         * OUT. On {@code PUT /user/me/profile} {@code null} means "unchanged"
+         * — older clients and language-only PUTs must not flip it — while
+         * {@code true}/{@code false} sets it.
+         */
+        Boolean phonePublic
 ) {
     /** Two-arg convenience for callers that only manage phone fields. */
     public UserProfileDto(String phoneCountry, String phone) {
-        this(phoneCountry, phone, null, null, null, null, null, null, null);
+        this(phoneCountry, phone, null, null, null, null, null, null, null, null);
     }
 
     public UserProfileDto(String phoneCountry, String phone, String displayName, String slug) {
-        this(phoneCountry, phone, displayName, slug, null, null, null, null, null);
+        this(phoneCountry, phone, displayName, slug, null, null, null, null, null, null);
     }
 
     public UserProfileDto(String phoneCountry, String phone, String displayName, String slug, String avatarUrl) {
-        this(phoneCountry, phone, displayName, slug, avatarUrl, null, null, null, null);
+        this(phoneCountry, phone, displayName, slug, avatarUrl, null, null, null, null, null);
     }
 
     public UserProfileDto(String phoneCountry, String phone, String displayName, String slug,
                           String avatarUrl, String colorMode) {
-        this(phoneCountry, phone, displayName, slug, avatarUrl, colorMode, null, null, null);
+        this(phoneCountry, phone, displayName, slug, avatarUrl, colorMode, null, null, null, null);
     }
 }

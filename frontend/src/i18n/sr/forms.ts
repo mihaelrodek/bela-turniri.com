@@ -52,6 +52,8 @@ export const forms: FormsDict = {
     "register.subtitle": "Napravi nalog za par minuta.",
     "register.googleButton": "Registruj se preko Google-a",
     "register.appleButton": "Registruj se preko Apple-a",
+    "register.emailChoice": "Nemam nalog, registruj me imejlom",
+    "register.backToOptions": "Drugi načini registracije",
     "register.nameLabel": "Ime",
     "register.nameOptional": "(opciono)",
     "register.namePlaceholder": "npr. Marko",
@@ -89,8 +91,9 @@ export const forms: FormsDict = {
     "claimPair.submittedByLabel": "Prijavio:",
 
     // --- NotFoundPage.tsx ------------------------------------------------------
-    "notFound.heading": "Stranica nije pronađena",
-    "notFound.message": "Adresa koju si otvorio ne postoji ili je premeštena.",
+    "notFound.heading": "Ova karta nije u špilu",
+    "notFound.message": "Stranica koju tražiš ne postoji ili je premeštena. Ali sto je spreman.",
+    "notFound.play": "Zaigraj partiju",
 
     // --- ProfileRedirect.tsx ----------------------------------------------------
     "profileRedirect.opening": "Otvaram tvoj profil…",

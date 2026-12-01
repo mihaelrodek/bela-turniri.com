@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(FoldablePlugin.class);
         registerPlugin(BelaLiveActivityPlugin.class);
+        registerPlugin(HmsPushPlugin.class);
 
         // Sweep any leftover "partija uživo" notification from a PREVIOUS
         // process. Those are posted with setOngoing(true), so the user cannot

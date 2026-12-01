@@ -62,6 +62,10 @@ const NAME: Record<Seat, { left?: number; right?: number; top?: number; bottom?:
 
 const STEP_MS = 420
 
+/** `compact` on a phone: the felt drawn at this scale, the room it no
+ *  longer takes given back below it (a transform leaves layout alone). */
+const COMPACT_SCALE = 0.75
+
 export type TableMark = "right" | "wrong"
 
 export default function MiniTable({
@@ -72,6 +76,7 @@ export default function MiniTable({
     marks,
     pulse = 0,
     animate = true,
+    compact = false,
     reducedMotion,
     onPick,
 }: {
@@ -87,6 +92,9 @@ export default function MiniTable({
     pulse?: number
     /** Deal the cards in one by one. False for a table that is only context. */
     animate?: boolean
+    /** Smaller on a phone (2026-10-28, owner: a slide must fit one screen) —
+     *  for a table that shares the card with a list of rules. */
+    compact?: boolean
     reducedMotion: boolean
     /** Makes the cards tappable: "which card takes the trick?". */
     onPick?: (entry: TrickCard) => void
@@ -121,6 +129,9 @@ export default function MiniTable({
                 borderWidth="1px"
                 borderColor="border.subtle"
                 backgroundImage="radial-gradient(120% 90% at 50% 38%, var(--chakra-colors-felt), var(--chakra-colors-felt2))"
+                transformOrigin="top center"
+                transform={compact ? { base: `scale(${COMPACT_SCALE})`, md: "none" } : undefined}
+                mb={compact ? { base: `${-Math.round(FELT_H * (1 - COMPACT_SCALE))}px`, md: "0" } : undefined}
                 style={{ width: FELT_W, maxWidth: "100%", height: FELT_H }}
             >
                 {([0, 1, 2, 3] as Seat[]).map((seat) => (

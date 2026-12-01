@@ -107,6 +107,8 @@ export const gameLobbyPath: string = isGamesSite ? "/" : "/igra"
 /** "Nauči kartati belu" — the tutorial and its practice game (2026-09-29).
  *  Under /igra on every site, like the rooms, so `isGameRoute` covers it. */
 export const gameLearnPath = "/igra/ucenje"
+/** "Pravila igre" — the one-page reference (2026-10-28). */
+export const gameRulesPath = "/igra/pravila"
 /** True on any online-game page (lobby or room), on either kind of site. */
 export function isGameRoute(pathname: string): boolean {
     return pathname === "/igra"

@@ -24,6 +24,15 @@ public class UserProfile {
     @Column(name = "phone", length = 50)
     private String phone;
 
+    /**
+     * Whether {@link #phone} is shown on the PUBLIC profile page (owner
+     * decision 2026-10-30). Default false: the number is private unless the
+     * owner opts in. Even when true, anonymous callers still get it redacted
+     * — see {@code PublicProfileService}.
+     */
+    @Column(name = "phone_public", nullable = false)
+    private boolean phonePublic;
+
     /** Mirrored from Firebase on every /user/me/sync — used to label public profiles. */
     @Column(name = "display_name", length = 200)
     private String displayName;

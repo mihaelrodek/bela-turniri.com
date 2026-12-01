@@ -20,6 +20,7 @@ import { submitContactMessage } from "../api/contact"
 import { showError } from "../toaster"
 import { useTranslation } from "../i18n"
 import { homePath, isGamesSite, publicOrigin } from "../site"
+import { TABLET } from "../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    ContactPage — "Kontaktiraj nas" (/kontakt).
@@ -126,7 +127,8 @@ export default function ContactPage() {
     }
 
     return (
-        <VStack align="stretch" gap="6" maxW="640px" mx="auto" py={{ base: "2", md: "4" }}>
+        // Tablet (2026-10-29, owner): use the width.
+        <VStack align="stretch" gap="6" maxW="640px" mx="auto" py={{ base: "2", md: "4" }} css={{ [TABLET]: { maxW: "900px" } }}>
             <Box>
                 <Heading size="lg" mb="1">{t("pages.contact.title")}</Heading>
                 <Text color="fg.muted" fontSize="sm">{t("pages.contact.intro")}</Text>

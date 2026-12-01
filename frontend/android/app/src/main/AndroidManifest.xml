@@ -136,6 +136,21 @@
             </intent-filter>
         </service>
 
+        <!-- Huawei Push Kit: the HMS twin of BelaMessagingService, for phones
+             without Google services (docs/HUAWEI.md). Same live-update
+             rendering (LiveUpdateMessages); other messages are relayed to JS
+             through HmsPushPlugin. No <queries> for HMS Core here: Push Kit
+             >= 6.1 ships its own in the SDK manifest, and there is no
+             push_kit_auto_init_enabled either — JS calls getToken()
+             explicitly, and only when GMS is absent. -->
+        <service
+            android:name=".BelaHmsMessageService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.huawei.push.action.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <!-- Cancels the ongoing "partija uživo" notification when the user
              swipes the app off the recents screen. An Activity gets no
              callback for that; a started Service's onTaskRemoved() does.

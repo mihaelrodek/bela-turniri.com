@@ -28,6 +28,7 @@ import { CardBack } from "./PlayingCard"
 import type { SeatBubble } from "./reactionBubbles"
 import SuitGlyph from "./SuitGlyph"
 import { INK, INK_MUTED, SHORT, TEAM, type TeamSide } from "./tableStyles"
+import { useTablet } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    Seat — one player around the table.
@@ -79,6 +80,16 @@ export type SeatBid = { kind: "pass" } | { kind: "suit"; suit: Suit }
 /** Permanent marks pinned around the avatar. The temporary reaction is a
  *  separate speech bubble because it now carries a short phrase. */
 const MARK = 18
+/** …and on a big avatar (the tablet's 72 px seat, 2026-10-29, owner): one
+ *  step up, so the dealer coin and the trump medallion keep their weight
+ *  against the photo. Picked by `size`, so phones (42) and my docked corner
+ *  avatar (44) keep 18. */
+const MARK_BIG = 22
+const BIG_AVATAR = 60
+/** On a tablet, any seat (2026-10-30, owner: "da se jasnije vidi adut i
+ *  D"): the called trump and the dealer coin are read from across a 13"
+ *  screen, so they get a real coin's size and a glyph that fills it. */
+const MARK_TABLET = 32
 
 /** The ring's own thickness, i.e. how far the avatar's outer edge sits from
  *  the photo. Shared by `pinAt` so a mark can be placed outside it. */
@@ -287,6 +298,12 @@ export function SeatAvatar({
         : "transparent"
 
     const frame = size + RING * 2
+    const big = size >= BIG_AVATAR
+    const tablet = useTablet()
+    // My own docked corner avatar (44 px) keeps the smaller coin: a 32 px
+    // one there covered the edge of the first card in hand.
+    const bigTablet = tablet && big
+    const mark = bigTablet ? MARK_TABLET : big || tablet ? MARK_BIG : MARK
 
     return (
         <Box position="relative" w={`${frame}px`} h={`${frame}px`} flexShrink={0}>
@@ -322,7 +339,7 @@ export function SeatAvatar({
                     borderColor="border"
                     color={INK}
                     fontWeight="semibold"
-                    fontSize={size >= 40 ? "sm" : "xs"}
+                    fontSize={big ? "lg" : size >= 40 ? "sm" : "xs"}
                     opacity={disconnected ? 0.5 : 1}
                 >
                     {isAvatarId(avatarPreset) ? (
@@ -339,12 +356,13 @@ export function SeatAvatar({
 
             {callerTrump && (
                 <Mark
-                    at={pinAt(size, "tl", MARK)}
+                    at={pinAt(size, "tl", mark)}
+                    size={mark}
                     bg="brand.50"
                     color="brand.950"
                     label={t("game.seat.calledTrump", { suit: t(suitKey(callerTrump)) })}
                 >
-                    <SuitGlyph suit={callerTrump} size={11} />
+                    <SuitGlyph suit={callerTrump} size={bigTablet ? 22 : big || tablet ? 14 : 11} />
                 </Mark>
             )}
 
@@ -355,13 +373,14 @@ export function SeatAvatar({
                 status chip. */}
             {isDealer && (
                 <Mark
-                    at={pinAt(size, "tr", MARK)}
+                    at={pinAt(size, "tr", mark)}
+                    size={mark}
                     bg="linear-gradient(160deg, color-mix(in srgb, var(--chakra-colors-gold) 55%, white) 0%, var(--chakra-colors-gold) 52%, color-mix(in srgb, var(--chakra-colors-gold) 70%, black) 100%)"
                     color="brand.950"
                     label={t("game.seat.dealer")}
                     edge="color-mix(in srgb, var(--chakra-colors-gold) 40%, white)"
                 >
-                    <Box as="span" fontSize="11px" fontWeight="bold" lineHeight="1">
+                    <Box as="span" fontSize={bigTablet ? "17px" : big || tablet ? "13px" : "11px"} fontWeight="bold" lineHeight="1">
                         {t("game.seat.dealerShort")}
                     </Box>
                 </Mark>
@@ -541,6 +560,7 @@ export function ReactionBubble({
  *  separates a mark from an avatar photo of any colour. */
 function Mark({
     at,
+    size = MARK,
     bg,
     color,
     label,
@@ -548,6 +568,8 @@ function Mark({
     children,
 }: {
     at: CSSProperties
+    /** The disc's edge, px (`MARK`, or `MARK_BIG` on a big avatar). */
+    size?: number
     /** A token, or any raw CSS background — the dealer's coin is a gradient. */
     bg: string
     color: string
@@ -561,8 +583,8 @@ function Mark({
         <Flex
             position="absolute"
             style={at}
-            w={`${MARK}px`}
-            h={`${MARK}px`}
+            w={`${size}px`}
+            h={`${size}px`}
             align="center"
             justify="center"
             rounded="full"
@@ -636,12 +658,21 @@ export default function Seat({
     const moderated = occupant?.kind === "PLAYER" && !isMe && occupant.user.uid !== myUid
         ? occupant.user
         : null
+    // A tablet's seat (2026-10-28, owner: seats further apart, bigger): a 72
+    // px avatar and a 15 px name in a 156 × 138 block (2026-10-29, owner:
+    // "korisnički avatari bi mogli biti veći"; was 52 / 13) — `--seat-w` /
+    // `--seat-h` in tableStyles' TABLET block and `TABLET_SEAT_*` in
+    // landscapeGeometry grow with it. The corner marks are computed off
+    // `size` (`pinAt`, 22 px from 60 px up), and their overhang above the
+    // frame SHRINKS as the avatar grows (~8 px at 72 with the 22 px mark), so `pt="10px"`
+    // still holds.
+    const tablet = useTablet()
 
     const avatar = (
         <SeatAvatar
             occupant={occupant}
             name={name}
-            size={42}
+            size={tablet ? 72 : 42}
             isTurn={isTurn}
             isDealer={isDealer}
             callerTrump={callerTrump}
@@ -737,7 +768,7 @@ export default function Seat({
                     textAlign="center"
                     bg="transparent"
                     color={INK}
-                    fontSize={{ base: "11px", md: "12px" }}
+                    fontSize={tablet ? "15px" : { base: "11px", md: "12px" }}
                     // Constant weight (2026-09-20, user report): this used to
                     // go bold on turn/me, which changes the text's metrics
                     // and reflows the pill (and everything below it) by a
@@ -828,6 +859,9 @@ function SeatCardFan({ count, placement }: { count: number; placement: FanPlacem
     return (
         <Box
             aria-hidden="true"
+            // `Table` measures this box: a thrown card starts its flight
+            // from the owner's backs (2026-10-29, owner).
+            data-seat-fan=""
             position="absolute"
             style={where}
             w={`${column ? FAN_BACK_H : length}px`}

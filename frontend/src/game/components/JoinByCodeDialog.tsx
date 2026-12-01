@@ -11,6 +11,7 @@ import type { GameError } from "../types"
 import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
 import { BottomSheet, SheetBody, SheetCloseTrigger, SheetHeader, SheetTitle } from "../../components/sheet/AdaptiveSheet"
 import { usePhoneSheet } from "../../components/sheet/usePhoneSheet"
+import { TABLET } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    JoinByCodeDialog — "Pridruži se šifrom" (game/DESIGN.md §1 "Lobby").
@@ -356,7 +357,8 @@ export default function JoinByCodeDialog({
                         roundedTop={{ base: "2xl", sm: "2xl" }}
                         roundedBottom={{ base: "0", sm: "2xl" }}
                         pb={{ base: "calc(14px + var(--safe-bottom))", sm: "5" }}
-                        css={DIALOG_SHORT_LANDSCAPE}
+                        // Tablet (2026-10-29, owner): roomier centred card.
+                        css={{ ...DIALOG_SHORT_LANDSCAPE, [TABLET]: { maxW: "460px", w: "460px", pb: "6" } }}
                     >
                         {parts}
                     </Dialog.Content>

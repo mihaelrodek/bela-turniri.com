@@ -26,9 +26,11 @@ import type { GameError } from "../types"
 
 const selectBlocked = () => getSnapshot().blockedPlayers
 
-function gameErrorText(err: unknown, fallback: string): string | undefined {
-    const message = (err as GameError | null)?.message
-    return message && message !== "timeout" ? message : fallback
+/** The game server's `message` is Croatian prose for its own log and never
+ *  shown: the toast is built from the `code` alone, in the player's language. */
+function showModerationError(err: unknown, t: ReturnType<typeof useTranslation>["t"]): void {
+    const code = (err as GameError | null)?.code
+    showError(t("game.moderation.failed"), code === "RATE_LIMITED" ? t("game.moderation.rateLimited") : undefined)
 }
 
 export default function PlayerModerationMenu({ uid, name, size = "xs", children }: {
@@ -56,7 +58,7 @@ export default function PlayerModerationMenu({ uid, name, size = "xs", children 
             showSuccess(t("game.moderation.blocked", { name }))
             setBlockOpen(false)
         } catch (err) {
-            showError(t("game.moderation.failed"), gameErrorText(err, t("game.moderation.failed")))
+            showModerationError(err, t)
         } finally {
             setBusy(false)
         }
@@ -67,7 +69,7 @@ export default function PlayerModerationMenu({ uid, name, size = "xs", children 
             await unblockPlayer(uid)
             showSuccess(t("game.moderation.unblocked"))
         } catch (err) {
-            showError(t("game.moderation.failed"), gameErrorText(err, t("game.moderation.failed")))
+            showModerationError(err, t)
         }
     }
 
@@ -139,7 +141,7 @@ export function BlockedPlayersList({ showEmpty = true }: { showEmpty?: boolean }
             await unblockPlayer(uid)
             showSuccess(t("game.moderation.unblocked"))
         } catch (err) {
-            showError(t("game.moderation.failed"), gameErrorText(err, t("game.moderation.failed")))
+            showModerationError(err, t)
         } finally {
             setPending(null)
         }
@@ -149,11 +151,12 @@ export function BlockedPlayersList({ showEmpty = true }: { showEmpty?: boolean }
     return (
         <BlockedList blocked={blocked} pending={pending} onUnblock={(uid) => void onUnblock(uid)}
             heading={t("game.moderation.blockedHeading")} hint={t("game.moderation.blockedHint")}
-            empty={t("game.moderation.blockedEmpty")} unblockLabel={t("game.moderation.unblock")} />
+            empty={t("game.moderation.blockedEmpty")} unblockLabel={t("game.moderation.unblock")}
+            guestLabel={t("game.moderation.guest")} />
     )
 }
 
-function BlockedList({ blocked, pending, onUnblock, heading, hint, empty, unblockLabel }: {
+function BlockedList({ blocked, pending, onUnblock, heading, hint, empty, unblockLabel, guestLabel }: {
     blocked: BlockedPlayer[]
     pending: string | null
     onUnblock: (uid: string) => void
@@ -161,6 +164,8 @@ function BlockedList({ blocked, pending, onUnblock, heading, hint, empty, unbloc
     hint: string
     empty: string
     unblockLabel: string
+    /** Shown for a player with no name: a guest who never set one. */
+    guestLabel: string
 }) {
     return (
         <Stack gap="2">
@@ -172,7 +177,7 @@ function BlockedList({ blocked, pending, onUnblock, heading, hint, empty, unbloc
                 <Text fontSize="sm" color="fg.muted">{empty}</Text>
             ) : blocked.map((b) => (
                 <HStack key={b.uid} justify="space-between" gap="2">
-                    <Text fontSize="sm" truncate>{b.name}</Text>
+                    <Text fontSize="sm" truncate>{b.name || guestLabel}</Text>
                     <Button size="xs" variant="outline" loading={pending === b.uid} onClick={() => onUnblock(b.uid)}>
                         {unblockLabel}
                     </Button>

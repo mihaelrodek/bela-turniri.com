@@ -24,7 +24,14 @@ const OPTIONS: { value: ColorModePreference; key: string; icon: typeof FiSun }[]
     { value: "dark", key: "common.nav.themeDark", icon: FiMoon },
 ]
 
-export default function ThemeChoice({ size = "sm" }: { size?: "xs" | "sm" }) {
+export default function ThemeChoice({ size = "sm", iconOnly = false, fill = false }: {
+    size?: "xs" | "sm"
+    /** The three share the whole row (game settings sheet, 2026-11-03). */
+    fill?: boolean
+    /** Icons only, each with its name as the accessible label — for tight
+     *  rows like the game's first-run flow. */
+    iconOnly?: boolean
+}) {
     const { t } = useTranslation()
     const { preference, setColorMode } = useColorMode()
     const { user } = useAuth()
@@ -43,21 +50,25 @@ export default function ThemeChoice({ size = "sm" }: { size?: "xs" | "sm" }) {
     }
 
     return (
-        <HStack gap="1.5" role="group" aria-label={t("common.nav.themeLabel")} wrap="wrap">
+        <HStack gap="1.5" role="group" aria-label={t("common.nav.themeLabel")} wrap={fill ? "nowrap" : "wrap"} w={fill ? "full" : undefined}>
             {OPTIONS.map(({ value, key, icon: Icon }) => {
                 const selected = preference === value
                 return (
                     <Button
                         key={value}
                         size={size}
-                        minH="32px"
+                        minH={fill ? "40px" : "32px"}
+                        flex={fill ? "1" : undefined}
+                        minW={fill ? "0" : iconOnly ? "36px" : undefined}
                         variant={selected ? "solid" : "outline"}
                         colorPalette={selected ? "brand" : "gray"}
                         aria-pressed={selected}
-                        title={value === "system" ? t("common.nav.themeSystemHint") : undefined}
+                        title={value === "system" ? t("common.nav.themeSystemHint") : iconOnly ? t(key) : undefined}
+                        aria-label={iconOnly ? t(key) : undefined}
+                        px={iconOnly ? "0" : undefined}
                         onClick={() => { void apply(value) }}
                     >
-                        <Icon /> {t(key)}
+                        <Icon />{iconOnly ? null : <> {t(key)}</>}
                     </Button>
                 )
             })}

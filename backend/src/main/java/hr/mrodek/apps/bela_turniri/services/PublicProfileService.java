@@ -186,13 +186,25 @@ public class PublicProfileService {
         // Most-played pair first so the UI default selection is the strongest signal.
         pairs.sort((a, b) -> Integer.compare(b.tournamentCount(), a.tournamentCount()));
 
-        // Phone is hidden from anonymous callers so this endpoint can't be
-        // used as a one-click PII scraper. Logged-in users get the real
-        // value; anonymous callers see nulls AND a hasPhone=true flag so the
-        // SPA can render a blurred placeholder that links to /login.
-        boolean hasPhone = profile.getPhone() != null && !profile.getPhone().isBlank();
-        String phoneCountry = anonymous ? null : profile.getPhoneCountry();
-        String phone = anonymous ? null : profile.getPhone();
+        // Phone is private by default (owner decision 2026-10-30): a number
+        // given for tournament registration is not consent to publish it.
+        // Three cases:
+        //  - the owner always gets their own stored number back (2026-11-09),
+        //    opt-in or not, so MyDataCard shows it with the "Samo ti ga
+        //    vidiš" label instead of "Nije upisano";
+        //  - everyone else gets it only when the owner opted in via
+        //    UserProfile.phonePublic; without it hasPhone is false too, so
+        //    the SPA renders nothing rather than a "sign in to see" prompt
+        //    that would lead nowhere;
+        //  - anonymous + opt-in: nulls AND hasPhone=true (blurred placeholder
+        //    linking to /login), so the endpoint still can't be a one-click
+        //    PII scraper. The owner is always authenticated, so that gate
+        //    never touches them.
+        boolean hasStoredPhone = profile.getPhone() != null && !profile.getPhone().isBlank();
+        boolean shareable = hasStoredPhone && (profile.isPhonePublic() || viewerIsOwner);
+        boolean hasPhone = shareable;
+        String phoneCountry = (shareable && !anonymous) ? profile.getPhoneCountry() : null;
+        String phone = (shareable && !anonymous) ? profile.getPhone() : null;
 
         // Avatar — proxied URL pattern, same as posters. Public per product
         // decision (the page itself is anonymous-readable). Touching the

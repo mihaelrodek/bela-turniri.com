@@ -41,10 +41,10 @@ import { intlTag } from "../utils/format"
 import { useDocumentHead } from "../hooks/useDocumentHead"
 import { useSearchHotkey } from "../hooks/useSearchHotkey"
 import { SHORT_LANDSCAPE } from "../utils/shortLandscape"
+import { TABLET } from "../utils/tablet"
 import { showError } from "../toaster"
 import { useTranslation, usePlural } from "../i18n"
 import EmptyState from "../components/EmptyState"
-import { SuitRow } from "../components/SuitMark"
 import { useHomeWallpaper } from "../components/wallpaper"
 import { SITE_DESIGN } from "../designFlagsSite"
 import ListingCard, { ListingCardSkeleton } from "../components/ListingCard"
@@ -845,35 +845,13 @@ export default function TournamentsPage() {
     const sortLabel = tt(SORT_LABEL_KEY[sortMode])
 
     return (
-        <VStack align="stretch" gap="8">
+        // Tablet (2026-10-29, owner): use the width.
+        <VStack align="stretch" gap="8" css={{ [TABLET]: { maxW: "1100px" } }}>
             {/* ===================== Upcoming ===================== */}
             <Box>
-                {/* Page title (2026-10-14, art-director pass, critique P5):
-                    the listing opened on a search toolbar with no h1 while
-                    "Završeni turniri" below it shouted at `lg`. One line, no
-                    hero — suit-mark eyebrow with the upcoming count, then the
-                    `title` style. Flag off = no header, as before. */}
-                {SITE_DESIGN.typeScale && (
-                    <Box as="header" mb="4" css={{ [SHORT_LANDSCAPE]: { mb: "3" } }}>
-                        <HStack gap="2" color="fg.muted" mb="1">
-                            <SuitRow size={10} />
-                            <Text as="span" textStyle="caption">
-                                {tt("pages.tournaments.badge.upcoming")}
-                                {!loading && (
-                                    <>
-                                        {" · "}
-                                        <Text as="span" fontFamily="mono" fontVariantNumeric="tabular-nums">
-                                            {filteredUpcoming.length}
-                                        </Text>
-                                    </>
-                                )}
-                            </Text>
-                        </HStack>
-                        <Heading as="h1" textStyle="title" color="fg.ink">
-                            {tt("pages.tournaments.homeTitle")}
-                        </Heading>
-                    </Box>
-                )}
+                {/* The page title ("Nadolazeći · N" eyebrow, suit marks,
+                    "Turniri bele") was removed 2026-11-03 (owner): the
+                    listing opens straight on the toolbar again. */}
                 {/* Toolbar — rendered as soon as the initial fetch settles,
                     regardless of list size. Gating it on `upcoming.length > 0`
                     used to hide it entirely on a deploy with no tournaments

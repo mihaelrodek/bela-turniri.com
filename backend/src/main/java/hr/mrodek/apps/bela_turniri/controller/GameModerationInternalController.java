@@ -10,6 +10,9 @@ import hr.mrodek.apps.bela_turniri.services.InternalTokenGuard;
 import hr.mrodek.apps.bela_turniri.services.UserBlockService;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -60,25 +63,30 @@ public class GameModerationInternalController {
      * @param reporterUid the uid the game server authenticated
      * @param targetUid   the reported player's game uid
      * @param reason      one of {@link ReportReason}
-     * @param message     optional free text, ≤ 1000 chars
+     * @param message     optional free text, ≤ 1000 chars (longer is a 400, as on the REST path)
      */
-    public record GameReportRequest(String reporterUid, String targetUid, ReportReason reason, String message) {}
+    public record GameReportRequest(
+            String reporterUid,
+            String targetUid,
+            @NotNull(message = "validation.report.reason.required") ReportReason reason,
+            @Size(max = 1000, message = "validation.report.message.max") String message) {}
 
     @POST
     @Path("/reports")
     @Consumes(MediaType.APPLICATION_JSON)
     @Transactional
-    public Response report(@HeaderParam(InternalTokenGuard.TOKEN_HEADER) String token, GameReportRequest body) {
+    public Response report(@HeaderParam(InternalTokenGuard.TOKEN_HEADER) String token,
+                           @Valid GameReportRequest body) {
         guard.require(token);
-        if (body == null || body.reason() == null
+        // The uids keep their own check: `isValidUid` is stricter than any
+        // annotation (exact guest / account shapes).
+        if (body == null
                 || !GameNameService.isValidUid(body.reporterUid())
                 || !GameNameService.isValidUid(body.targetUid())) {
             throw ApiCodes.badRequest("BAD_REQUEST");
         }
-        String message = body.message();
-        if (message != null && message.length() > 1000) message = message.substring(0, 1000);
         var saved = reports.create(body.reporterUid(),
-                new CreateReportRequest(ReportTargetType.GAME_PLAYER, body.targetUid(), body.reason(), message));
+                new CreateReportRequest(ReportTargetType.GAME_PLAYER, body.targetUid(), body.reason(), body.message()));
         return Response.status(Response.Status.CREATED).entity(Map.of("id", saved.getId())).build();
     }
 

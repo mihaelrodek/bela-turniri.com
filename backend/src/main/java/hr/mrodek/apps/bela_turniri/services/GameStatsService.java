@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import hr.mrodek.apps.bela_turniri.dtos.AdminGamePlayersDto;
 import hr.mrodek.apps.bela_turniri.dtos.GameReliabilityDto;
 import hr.mrodek.apps.bela_turniri.dtos.GameResultReportRequest;
+import hr.mrodek.apps.bela_turniri.dtos.GameStatsDetailsDto;
 import hr.mrodek.apps.bela_turniri.dtos.GameStatsDto;
 import hr.mrodek.apps.bela_turniri.model.GameReplay;
 import hr.mrodek.apps.bela_turniri.model.GameResult;
@@ -206,10 +207,12 @@ public class GameStatsService {
      * per-category tallies rather than a second unfiltered query, so the parts
      * always add up to the whole even if a game lands between them.
      *
-     * <p>ELIGIBLE GAMES ONLY (§8.1), enforced in the query. This is the
-     * competitive record shown on the profile, and it means exactly what it
-     * meant before 2026-09-22 — a game against three bots is recorded for the
-     * admin analytics and appears nowhere here.
+     * <p>NORMAL GAMES ONLY, enforced in the query: §8.1's eligible games plus
+     * games against demo people, who count as humans here (owner, 2026-10-28;
+     * {@code GameResultPlayerRepository.NORMAL_GAME}). A game against real
+     * bots is recorded for the analytics and the "Protiv botova" practice
+     * record, and appears nowhere here. Karma is unaffected: it keeps the
+     * plain eligible rule.
      */
     public GameStatsDto statsFor(String uid) {
         var tallies = playerRepo.tallyByTargetScore(uid);
@@ -233,6 +236,45 @@ public class GameStatsService {
         }
 
         return new GameStatsDto(GameStatsDto.Bucket.of(totalGames, totalWins), buckets);
+    }
+
+    private static final int RECENT_FORM_SIZE = 10;
+
+    /**
+     * The profile's detailed statistics (2026-10-28) — see
+     * {@link GameStatsDetailsDto} for which number counts which games.
+     *
+     * <p>Aggregated in the database in one statement
+     * ({@code GameResultPlayerRepository.detailsSummary}, 2026-11-10): totals,
+     * streaks, the per-day activity, the last {@value #RECENT_FORM_SIZE}
+     * results and the biggest win come back already folded, so the cost no
+     * longer grows with rows shipped to the JVM. Unlike the old in-memory fold
+     * there is no 10,000-game cap, so {@code vsHumans} now always agrees with
+     * {@link #statsFor}.
+     */
+    public GameStatsDetailsDto detailsFor(String uid) {
+        var s = playerRepo.detailsSummary(uid, RECENT_FORM_SIZE);
+
+        List<GameStatsDetailsDto.FormEntry> form = new ArrayList<>(s.recentForm().size());
+        for (var g : s.recentForm()) {
+            form.add(new GameStatsDetailsDto.FormEntry(g.won(), g.targetScore(), g.playedAt()));
+        }
+
+        List<GameStatsDetailsDto.ActivityDay> activity = new ArrayList<>(s.activity().size());
+        for (var day : s.activity()) {
+            activity.add(new GameStatsDetailsDto.ActivityDay(day.date(), day.games()));
+        }
+
+        var biggest = s.biggestWin();
+        GameStatsDetailsDto.BiggestWin biggestWin = biggest == null ? null
+                : new GameStatsDetailsDto.BiggestWin(biggest.ourScore(), biggest.theirScore(),
+                        biggest.targetScore(), biggest.playedAt());
+
+        return new GameStatsDetailsDto(
+                GameStatsDto.Bucket.of(s.normalGames(), s.normalWins()),
+                GameStatsDto.Bucket.of(s.botGames(), s.botWins()),
+                s.currentStreak(), s.bestStreak(), form, biggestWin, s.dealsPlayed(),
+                activity);
     }
 
     /**

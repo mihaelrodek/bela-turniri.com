@@ -97,6 +97,11 @@ type Props = {
     matchId: number
     /** True if this is a BYE match (pair2 missing) — we skip rendering. */
     isBye: boolean
+    /**
+     * Hide the control although the match is playable (empty price list and
+     * nothing recorded on this table). Distinct from `isBye`.
+     */
+    suppressed?: boolean
     /** True if match status is FINISHED. Drives 'Loser pays' label. */
     isFinished: boolean
     /** Already-known paidAt from MatchDto so we don't always fetch the bill. */
@@ -138,6 +143,7 @@ export default function MatchBillButton({
     tournamentRef,
     matchId,
     isBye,
+    suppressed = false,
     isFinished,
     paidAt,
     canEdit,
@@ -227,13 +233,13 @@ export default function MatchBillButton({
         if (autoOpenBillId == null || autoOpenBillId !== matchId) return
         // Same gating the trigger uses — don't waste a fetch on a match
         // the current user wouldn't be allowed to see anyway.
-        if (isBye) return
+        if (isBye || suppressed) return
         if (!canEdit && !isParticipant) return
         autoOpenedRef.current = true
         // Run the same handler the click would run.
         setOpen(true)
         void refresh()
-    }, [autoOpenBillId, matchId, canEdit, isBye, isParticipant, refresh])
+    }, [autoOpenBillId, matchId, canEdit, isBye, suppressed, isParticipant, refresh])
 
     // `onChange` is usually an inline arrow from the parent row, so it would
     // re-subscribe on every render of the round list. Mirror it instead.
@@ -273,7 +279,7 @@ export default function MatchBillButton({
     }, [matchId, tournamentRef, refresh])
 
     // BYE matches have no opponent — there's no shared table to settle.
-    if (isBye) return null
+    if (isBye || suppressed) return null
 
     // Privacy: only owner/bartender and players who were AT this table see
     // anything about the bill. Everyone else gets no badge, no button,

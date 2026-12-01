@@ -125,7 +125,7 @@ export const legal = {
 
     "privacy.children.heading": "Djeca",
     "privacy.children.body":
-        "Usluga nije namijenjena osobama mlađima od 16 godina. Ako ste mlađi od 16 godina, stranicu i aplikacije smijete koristiti isključivo uz privolu i nadzor roditelja ili skrbnika.",
+        "Sadržaj usluge prikladan je za sve uzraste (4+). Račun smiju samostalno otvoriti osobe od 16 godina; mlađi račun otvaraju uz privolu roditelja ili skrbnika. Igranje kao gost, bez računa, nema dobnog ograničenja.",
 
     "privacy.changes.heading": "Izmjene pravila privatnosti",
     "privacy.changes.body":

@@ -67,6 +67,8 @@ export const forms = {
     "register.subtitle": "Kreiraj račun za par minuta.",
     "register.googleButton": "Registriraj se s Googleom",
     "register.appleButton": "Registriraj se s Appleom",
+    "register.emailChoice": "Nemam račun, registriraj me e-mailom",
+    "register.backToOptions": "Drugi načini registracije",
     "register.nameLabel": "Ime",
     "register.nameOptional": "(opcionalno)",
     "register.namePlaceholder": "npr. Marko",
@@ -107,8 +109,9 @@ export const forms = {
     "claimPair.submittedByLabel": "Prijavio:",
 
     // --- NotFoundPage.tsx ------------------------------------------------------
-    "notFound.heading": "Stranica nije pronađena",
-    "notFound.message": "Adresa koju si otvorio ne postoji ili je premještena.",
+    "notFound.heading": "Ova karta nije u špilu",
+    "notFound.message": "Stranica koju tražiš ne postoji ili je premještena. Ali stol je spreman.",
+    "notFound.play": "Zaigraj partiju",
 
     // --- ProfileRedirect.tsx ----------------------------------------------------
     "profileRedirect.opening": "Otvaram tvoj profil…",

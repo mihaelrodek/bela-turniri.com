@@ -8,6 +8,7 @@ import type { ClientMessage, GameEndRule, TargetScore, TrickReview, WinRateRequi
 import { useTranslation } from "../../i18n"
 import GameOption from "./GameOption"
 import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
+import { TABLET } from "../../utils/tablet"
 
 export type CreateGameOptions = Omit<Extract<ClientMessage, { t: "room.create" }>, "t">
 const TARGETS: readonly TargetScore[] = [163, 501, 701, 1001]
@@ -87,11 +88,18 @@ export default function CreateGameDialog({ open, onOpenChange, onCreate, busy = 
                                                 <Text fontSize="sm" fontWeight="semibold">
                                                     {t(quick ? "game.create.quick.title" : "game.create.standard.title")}
                                                 </Text>
-                                                <Text fontSize="sm" lineHeight="1.45" color="fg">
-                                                    {quick
+                                                {/* One rule per line (2026-11-03, owner): the
+                                                    dictionaries keep the points `\n`-separated
+                                                    and they render as a dotted list. */}
+                                                <Box as="ul" fontSize="sm" lineHeight="1.45" color="fg" ps="4.5" m="0"
+                                                    css={{ listStyleType: "disc", "& li::marker": { color: "var(--chakra-colors-fg-muted)" } }}>
+                                                    {(quick
                                                         ? t("game.create.quick.description")
-                                                        : t("game.create.standard.description", { target: quickGame ? 1001 : targetScore })}
-                                                </Text>
+                                                        : t("game.create.standard.description", { target: quickGame ? 1001 : targetScore })
+                                                    ).split("\n").map((line, i) => (
+                                                        <Box as="li" key={i}>{line}</Box>
+                                                    ))}
+                                                </Box>
                                             </VStack>
                                         ))}
                                     </Box>
@@ -238,7 +246,8 @@ export default function CreateGameDialog({ open, onOpenChange, onCreate, busy = 
                         roundedTop={sheet ? "2xl" : undefined} roundedBottom={sheet ? "0" : undefined}
                         pb={sheet ? "var(--safe-bottom, 0px)" : undefined}
                         maxH={sheet ? "calc(100dvh - 3rem)" : undefined}
-                        css={DIALOG_SHORT_LANDSCAPE}>
+                        // Tablet (2026-10-29, owner): roomier centred card.
+                        css={{ ...DIALOG_SHORT_LANDSCAPE, [TABLET]: { maxW: "560px" } }}>
                         {parts}
                     </Dialog.Content>
                 </Dialog.Positioner>

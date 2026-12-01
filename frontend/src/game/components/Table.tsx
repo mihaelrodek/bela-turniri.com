@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react"
+import { useCallback, useRef, type CSSProperties, type ReactNode } from "react"
 import { Box } from "@chakra-ui/react"
 import type { Card as CardId, PlayerView, RoomState, Seat as SeatId } from "@bela/protocol"
 import type { TrickCard } from "@bela/engine"
@@ -10,6 +10,7 @@ import SeatView, { type SeatBid } from "./Seat"
 import TrickArea, { type PileSize } from "./TrickArea"
 import type { FanPlacement } from "./landscapeGeometry"
 import { tableGeometry } from "./tableStyles"
+import { WINTER } from "../../winter/winterMode"
 
 /** The seats' turn ring drains itself (2026-10-14, motion review: one WAAPI
  *  animation per deadline in `Seat.tsx`'s `TurnRing`), so with
@@ -127,8 +128,29 @@ export default function Table({
     // and the layout agree about who is partnered with whom.
     const myTeam = teamOf(mySeat ?? 0)
 
+    /* Where a seat's thrown card starts (2026-10-29, owner: in landscape
+       the backs are drawn, so a card that materialised 170 px from the
+       centre "nije prirodno"): the centre of that seat's row of backs,
+       measured when the card mounts, as the pile's own px — the anchor is
+       scaled by `--pile-k`, so screen distances are divided by it. Only
+       when backs are drawn (`seatCards`); the portrait table keeps its
+       fixed fly-in. */
+    const rootRef = useRef<HTMLDivElement | null>(null)
+    const flyFrom = useCallback((position: TablePosition) => {
+        const root = rootRef.current
+        if (!root || seatCards === null) return null
+        const fan = root.querySelector<HTMLElement>(`[data-table-seat="${position}"] [data-seat-fan]`)
+        const anchor = root.querySelector<HTMLElement>("[data-trick-anchor]")
+        if (!fan || !anchor) return null
+        const f = fan.getBoundingClientRect()
+        const a = anchor.getBoundingClientRect()
+        const k = Number.parseFloat(getComputedStyle(anchor).getPropertyValue("--pile-k")) || 1
+        return { x: (f.left + f.width / 2 - a.left) / k, y: (f.top + f.height / 2 - a.top) / k }
+    }, [seatCards])
+
     return (
         <Box
+            ref={rootRef}
             className="fold-game-table"
             position="relative"
             w="100%"
@@ -137,7 +159,32 @@ export default function Table({
             px="2"
             // Height, the seat gaps and the centre's offset, in one block.
             // A spectator gets a bottom seat and therefore a taller box.
-            css={geometry ?? tableGeometry(mySeat === null)}
+            css={[
+                geometry ?? tableGeometry(mySeat === null),
+                // Winter mode: a faint snowy rim around the stadium the seats
+                // sit on. Behind every child (first in DOM order), no input.
+                {
+                    [WINTER]: {
+                        "&::before": {
+                            content: '""',
+                            position: "absolute",
+                            left: "50%",
+                            top: "var(--table-cy)",
+                            width: "var(--table-w)",
+                            height: "var(--table-h)",
+                            transform: "translate(-50%, -50%)",
+                            borderRadius: "999px",
+                            pointerEvents: "none",
+                            border: "2px solid rgba(120,160,205,0.30)",
+                            boxShadow: "inset 0 0 18px rgba(150,190,230,0.14)",
+                            _dark: {
+                                border: "2px solid rgba(225,238,255,0.20)",
+                                boxShadow: "inset 0 0 18px rgba(225,238,255,0.08)",
+                            },
+                        },
+                    },
+                },
+            ]}
         >
             {corner && (
                 <Box position="absolute" top="1" insetStart="2" zIndex={7}>
@@ -154,6 +201,7 @@ export default function Table({
                 reducedMotion={reducedMotion}
                 size={pileSize}
                 flat={pileFlat}
+                flyFrom={seatCards === null ? undefined : flyFrom}
             />
 
             {declarations}

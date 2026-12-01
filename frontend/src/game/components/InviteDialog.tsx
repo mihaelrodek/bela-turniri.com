@@ -9,6 +9,7 @@ import { siteName } from "../../site"
 import { showError, showSuccess } from "../../toaster"
 import { inviteUrl, openExternal, viberShareUrl, whatsappShareUrl } from "../util/invite"
 import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
+import { TABLET } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    InviteDialog — "Pozovi prijatelje" (2026-10-12).
@@ -89,7 +90,9 @@ export default function InviteDialog({ open, room, onClose }: {
             <Portal>
                 <Dialog.Backdrop />
                 <Dialog.Positioner>
-                    <Dialog.Content maxW={{ base: "92%", sm: "400px" }} rounded="2xl" css={DIALOG_SHORT_LANDSCAPE}>
+                    <Dialog.Content maxW={{ base: "92%", sm: "400px" }} rounded="2xl"
+                        // Tablet (2026-10-29, owner): roomier centred card.
+                        css={{ ...DIALOG_SHORT_LANDSCAPE, [TABLET]: { maxW: "520px" } }}>
                         <Dialog.Header pb="1">
                             <Dialog.Title fontFamily="heading">{t("game.invite.title")}</Dialog.Title>
                         </Dialog.Header>

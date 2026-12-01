@@ -773,6 +773,43 @@ extension itself (task N4.1). If a future downgrade drops the method, the
 backend logs `LiveActivity: firebase-admin on the classpath lacks ...` once and
 the iOS branch becomes a no-op; `LiveActivitySenderTest` fails first.
 
+## Native push (Huawei Push Kit)
+
+Huawei phones sold since 2019 (P40, Mate 30+, nova/Pura) run Android without
+Google services, so FCM cannot reach them. On those devices the Android shell
+registers a Huawei Push Kit token on the same `PUT /push/device` with
+`platform: "huawei"`, and `HmsSender` delivers it over Push Kit REST v1
+(OAuth2 client credentials, plain JDK `HttpClient`, no new dependency). Every
+other row still goes through FCM; nothing changes for Google-services phones.
+
+```
+# Bela Turniri (com.belaturniri.app)
+HMS_CLIENT_ID=<OAuth 2.0 client ID>
+HMS_CLIENT_SECRET=<client secret>
+# Belot Games (games.bela.app)
+HMS_GAMES_CLIENT_ID=<OAuth 2.0 client ID>
+HMS_GAMES_CLIENT_SECRET=<client secret>
+```
+
+Each pair comes from that app's AppGallery Connect page -> Project settings ->
+General information (the OAuth 2.0 client ID is **not** the `app_id`). A Push
+Kit token only works with the credentials of the app that issued it, so the
+backend picks the pair by the device row's `app_id` (rows without one use
+`HMS_CLIENT_*`). Never put the games app's pair into `HMS_CLIENT_*`. The client
+secret is the same value as `client/client_secret` in that app's
+`agconnect-services.json`, so treat that file as a secret too (it is gitignored).
+
+With a pair unset, HMS is **disabled** for that app, not broken: its huawei
+tokens are still accepted and stored (never deleted), nothing is sent to them,
+and there is deliberately no `StartupSanityCheck` warning (HMS is optional).
+Verify after deploy:
+`docker compose -f docker-compose.prod.yaml logs backend | grep 'Push:'` shows
+`Push: Huawei Push Kit configured, HMS push enabled (Bela Turniri: yes, Belot Games: yes).` or
+`Push: Huawei Push Kit not configured — HMS push disabled.` Send failures log
+`Push: HMS send failed` with Huawei's `code`, `requestId` and HTTP status (never
+the token). Live Updates over HMS are best-effort. Design, AppGallery steps and
+the tap-intent rules: `docs/HUAWEI.md`.
+
 ## Google Places / map tiles
 
 Build-time frontend variables (`frontend/.env.example`, mirrored empty in

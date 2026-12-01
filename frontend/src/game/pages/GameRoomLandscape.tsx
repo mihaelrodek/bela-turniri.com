@@ -8,7 +8,7 @@ import { useTranslation, usePlural } from "../../i18n"
 import BiddingPanel from "../components/BiddingPanel"
 import Hand from "../components/Hand"
 import LayoutToggleButton from "../components/LayoutToggleButton"
-import { LANDSCAPE_FAN_PLACEMENT, LANDSCAPE_RAIL, LANDSCAPE_SEAT_ANCHORS } from "../components/landscapeGeometry"
+import { LANDSCAPE_FAN_PLACEMENT, LANDSCAPE_RAIL, LANDSCAPE_SEAT_ANCHORS, TABLET_SEAT_GUTTER, TABLET_SEAT_H, TABLET_SEAT_W, SEAT_FAN_DEPTH } from "../components/landscapeGeometry"
 import ReactionsBar from "../components/ReactionsBar"
 import type { SeatBubble } from "../components/reactionBubbles"
 import { ReactionBubble, type SeatBid } from "../components/Seat"
@@ -23,6 +23,7 @@ import { useFanRect } from "../hooks/useFanRect"
 import type { TurnCountdown } from "../hooks/useTurnCountdown"
 import { useSettledScore } from "../hooks/useSettledScore"
 import { occupantName, otherTeam, teamOf } from "../util/seats"
+import { useTablet } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    GameRoomLandscape — the table on a phone held sideways (2026-10-12,
@@ -76,6 +77,11 @@ import { occupantName, otherTeam, teamOf } from "../util/seats"
    SAFE AREAS: the rail and the corner column pay `--safe-left` /
    `--safe-right` (the landscape cutout) themselves; the fan pays
    `--safe-bottom` (the home indicator). The felt itself runs to every edge.
+
+   A sideways TABLET gets this too (2026-10-29, owner; `TABLET_LANDSCAPE_
+   QUERY`): under `useTablet()` the seats sit wider apart and a step bigger
+   (`TABLET_GEOMETRY`), the corner HUD 24 px in with bigger text and 44 px
+   buttons; a phone's values are untouched.
 
    Forced DARK (`Theme appearance="dark"`): the felt is dark green in both
    colour modes, so the ink, the glass and the hairlines inside it take their
@@ -172,6 +178,33 @@ export interface GameRoomLandscapeProps {
 }
 
 const GEOMETRY = landscapeTableGeometry()
+/* A sideways TABLET (2026-10-29, owner): the flanks further in from the
+   rail and the seat block as `Seat.tsx` draws it there (`TABLET_SEAT_*` in
+   landscapeGeometry, read by `computeLandscapeScale` too). Picked with
+   `useTablet()`, like the seat's own 52 px avatar, so the two never differ. */
+const TABLET_GEOMETRY = {
+    ...GEOMETRY,
+    "--seat-gutter": `${TABLET_SEAT_GUTTER}px`,
+    "--seat-w": `${TABLET_SEAT_W}px`,
+    "--seat-h": `${TABLET_SEAT_H}px`,
+    // The trick in the MIDDLE of the felt that is free (2026-10-29, owner:
+    // "karte krivo padaju, protivnici nisu centrirani"): a phone parks the
+    // pile just above the fan (`100% − cy-free`) because it has no room
+    // to spare; a tablet has 300+ px of empty felt above it. The free felt
+    // runs from under the partner's block + backs (4 + seat-h + fan depth
+    // + 4 = 198 px) to the box's bottom; the pile is 88·k above its centre
+    // and 100·k below, so the centre sits 6·k above the middle. The flank
+    // seats hang off `--table-cy` and move up with it. Never lower than
+    // the phone's position.
+    "--table-cy": `min(calc(100% - var(--cy-free)), calc(50% + ${Math.round((4 + TABLET_SEAT_H + SEAT_FAN_DEPTH + 4) / 2)}px - var(--pile-k, 1) * 6px))`,
+} as const
+/** The corner HUD on a tablet (2026-10-29, owner): 24 px from the edges
+ *  (6–8 on a phone; `computeLandscapeScale`'s `LT_CORNER_INSET`), the turn
+ *  block as wide as `LT_CORNER_MAX`, 44 px tap targets. */
+const TABLET_INSET = 24
+const TABLET_TOP = `max(${TABLET_INSET}px, calc(var(--safe-top) + 8px))`
+const TABLET_TURN_W = 220
+const TABLET_BUTTON = 52
 
 /* ── everything at the fan's edges is placed against the MEASURED fan ──────
    (sixth pass, 2026-10-12, owner: the formula-derived placements of the
@@ -193,7 +226,7 @@ const DECLARE_MIN_W = 170
 /** The turn block: its width, and the narrowest corner it will take. */
 const TURN_W = 180
 const TURN_MIN_W = 120
-/** The reactions button's diameter. */
+/** The reactions button's diameter (tablet: `TABLET_BUTTON`). */
 const SMILE_SIZE = 38
 /** A block's `bottom` when lifted above the fan (felt-root coordinates). */
 const ABOVE_FAN = `calc(100% - var(--fan-top) + ${ABOVE_GAP}px)`
@@ -216,6 +249,12 @@ export default function GameRoomLandscape({
 }: GameRoomLandscapeProps) {
     const { t } = useTranslation()
     const plural = usePlural()
+    const tablet = useTablet()
+    // Phone values unchanged; a tablet's are bigger (2026-10-29, owner).
+    const inset = tablet ? TABLET_INSET : 6
+    const turnW = tablet ? TABLET_TURN_W : TURN_W
+    const smileSize = tablet ? TABLET_BUTTON : SMILE_SIZE
+    const buttonSize = tablet ? TABLET_BUTTON : 36
     const [reactionsOpen, setReactionsOpen] = useState(false)
     const reactionsRef = useRef<HTMLDivElement | null>(null)
     // The popover never outlives the offer: a reveal or a disconnect that
@@ -254,7 +293,7 @@ export default function GameRoomLandscape({
     } as CSSProperties)
     const turnInCorner = fan === null || fan.left - fan.cornerLeft - CORNER_GAP >= TURN_MIN_W
     const declareInCorner = fan === null || fan.cornerRight - fan.right - CORNER_GAP >= DECLARE_MIN_W
-    const smileInCorner = fan === null || fan.cornerRight - SMILE_SIZE - fan.right >= CORNER_GAP
+    const smileInCorner = fan === null || fan.cornerRight - smileSize - fan.right >= CORNER_GAP
 
     return (
         <Theme
@@ -276,8 +315,8 @@ export default function GameRoomLandscape({
             {/* The two bottom corners' inner edges, for `useFanRect`: zero-
                 size probes at exactly where a corner block starts, so the
                 safe areas are measured, never re-derived. */}
-            <Box ref={fanBox.leftProbeRef} aria-hidden="true" position="absolute" bottom="0" left="max(6px, var(--safe-left))" w="0" h="0" pointerEvents="none" />
-            <Box ref={fanBox.rightProbeRef} aria-hidden="true" position="absolute" bottom="0" right="max(6px, var(--safe-right))" w="0" h="0" pointerEvents="none" />
+            <Box ref={fanBox.leftProbeRef} aria-hidden="true" position="absolute" bottom="0" left={`max(${inset}px, var(--safe-left))`} w="0" h="0" pointerEvents="none" />
+            <Box ref={fanBox.rightProbeRef} aria-hidden="true" position="absolute" bottom="0" right={`max(${inset}px, var(--safe-right))`} w="0" h="0" pointerEvents="none" />
 
             {/* ── top-left: the score, three rows, the tabs under it ── */}
             {/* `align="center"` (fifth pass): the score's two side columns
@@ -286,14 +325,16 @@ export default function GameRoomLandscape({
                 of the two is wider. */}
             <VStack
                 position="absolute"
-                top="1.5"
-                left="max(8px, var(--safe-left))"
+                top={tablet ? TABLET_TOP : "1.5"}
+                left={tablet ? `max(${TABLET_INSET}px, var(--safe-left))` : "max(8px, var(--safe-left))"}
                 align="center"
                 gap="1"
                 zIndex={20}
             >
-                <ScoreLine view={view} myTeam={myTeam} targetScore={room.targetScore} onOpen={actions.declarationsEnabled && actions.declarationsShown ? actions.onDeclarations : undefined} />
-                <HStack gap="1" justify="center">
+                <ScoreLine tablet={tablet} view={view} myTeam={myTeam} targetScore={room.targetScore} onOpen={actions.declarationsEnabled && actions.declarationsShown ? actions.onDeclarations : undefined} />
+                <HStack gap="1" justify="center"
+                    // Tablet: the pills one step up with the score above them.
+                    css={tablet ? { "& button": { fontSize: "14px", minHeight: "36px", height: "36px", paddingInline: "14px" } } : undefined}>
                     {actions.declarationsShown && (
                         <PillButton
                             label={t("game.declarations.title")}
@@ -323,18 +364,31 @@ export default function GameRoomLandscape({
                 above the fan's left end instead. */}
             <VStack
                 position="absolute"
-                left={turnInCorner ? "max(6px, var(--safe-left))" : "var(--fan-left)"}
-                bottom={turnInCorner ? "calc(6px + var(--safe-bottom))" : ABOVE_FAN}
+                left={turnInCorner ? `max(${inset}px, var(--safe-left))` : "var(--fan-left)"}
+                bottom={turnInCorner ? `calc(${inset}px + var(--safe-bottom))` : ABOVE_FAN}
                 align="stretch"
                 gap="1"
                 zIndex={20}
                 w={turnInCorner
-                    ? `min(${TURN_W}px, calc(var(--fan-left, 99999px) - var(--corner-left, 0px) - ${CORNER_GAP}px))`
-                    : `${TURN_W}px`}
+                    ? `min(${turnW}px, calc(var(--fan-left, 99999px) - var(--corner-left, 0px) - ${CORNER_GAP}px))`
+                    : `${turnW}px`}
                 pointerEvents="none"
             >
                 <TurnProgressBar size="lg" countdown={turn.countdown} active={turn.clockActive} reducedMotion={reducedMotion} />
-                <Box w="100%" visibility={turn.pillHidden ? "hidden" : undefined}>
+                {/* Tablet (2026-10-29, owner): the words two sizes up and
+                    centred under the bar, the countdown number with them —
+                    the pill pins its own size and line box, so they are
+                    overridden together. */}
+                <Box
+                    w="100%"
+                    visibility={turn.pillHidden ? "hidden" : undefined}
+                    css={tablet
+                        ? {
+                            "& > *": { fontSize: "lg", lineHeight: "28px", height: "28px", textAlign: "center", justifyContent: "center" },
+                            "& > * *": { fontSize: "inherit" },
+                        }
+                        : undefined}
+                >
                     <TurnPill
                         bold
                         tone={turn.tone}
@@ -354,8 +408,8 @@ export default function GameRoomLandscape({
             {declarePrompt !== null ? (
                 <Box
                     position="absolute"
-                    right={declareInCorner ? "max(6px, var(--safe-right))" : "calc(100% - var(--fan-right))"}
-                    bottom={declareInCorner ? "calc(6px + var(--safe-bottom))" : ABOVE_FAN}
+                    right={declareInCorner ? `max(${inset}px, var(--safe-right))` : "calc(100% - var(--fan-right))"}
+                    bottom={declareInCorner ? `calc(${inset}px + var(--safe-bottom))` : ABOVE_FAN}
                     w={declareInCorner
                         ? `min(${DECLARE_W}px, calc(var(--corner-right, 99999px) - var(--fan-right, 0px) - ${CORNER_GAP}px))`
                         : `${DECLARE_W}px`}
@@ -367,15 +421,15 @@ export default function GameRoomLandscape({
                 <Box
                     ref={reactionsRef}
                     position="absolute"
-                    right={smileInCorner ? "max(6px, var(--safe-right))" : "calc(100% - var(--fan-right))"}
-                    bottom={smileInCorner ? "calc(6px + var(--safe-bottom))" : ABOVE_FAN}
+                    right={smileInCorner ? `max(${inset}px, var(--safe-right))` : "calc(100% - var(--fan-right))"}
+                    bottom={smileInCorner ? `calc(${inset}px + var(--safe-bottom))` : ABOVE_FAN}
                     zIndex={25}
                 >
                     <chakra.button
                         type="button"
                         {...GLASS}
-                        w={`${SMILE_SIZE}px`}
-                        h={`${SMILE_SIZE}px`}
+                        w={`${smileSize}px`}
+                        h={`${smileSize}px`}
                         rounded="full"
                         display="flex"
                         alignItems="center"
@@ -438,8 +492,8 @@ export default function GameRoomLandscape({
             {/* ── the top-right corner ───────────────────────────────── */}
             <HStack
                 position="absolute"
-                top="1"
-                right="max(4px, var(--safe-right))"
+                top={tablet ? TABLET_TOP : "1"}
+                right={tablet ? `max(${TABLET_INSET}px, var(--safe-right))` : "max(4px, var(--safe-right))"}
                 gap="0.5"
                 zIndex={20}
             >
@@ -463,17 +517,18 @@ export default function GameRoomLandscape({
                 </Box>
                 {/* Back to the ordinary layout (2026-10-12, owner): the
                     player's own choice, remembered per device. */}
-                <LayoutToggleButton target="normal" size={36} />
+                <LayoutToggleButton target="normal" size={buttonSize} />
                 <IconButton
                     size="sm"
-                    minW="36px"
-                    minH="36px"
+                    minW={`${buttonSize}px`}
+                    minH={`${buttonSize}px`}
                     rounded="full"
                     variant="ghost"
                     color={INK}
                     _hover={{ bg: "bg.muted" }}
                     aria-label={t("game.table.settings")}
                     title={t("game.table.settings")}
+                    fontSize={tablet ? "24px" : undefined}
                     onClick={actions.onSettings}
                 >
                     <FiSettings />
@@ -481,10 +536,11 @@ export default function GameRoomLandscape({
                 <IconButton
                     asChild
                     size="sm"
-                    minW="36px"
-                    minH="36px"
+                    minW={`${buttonSize}px`}
+                    minH={`${buttonSize}px`}
                     rounded="full"
                     variant="ghost"
+                    fontSize={tablet ? "24px" : undefined}
                     color={INK}
                     _hover={{ bg: "bg.muted" }}
                     aria-label={t("game.room.leaveAria")}
@@ -503,7 +559,11 @@ export default function GameRoomLandscape({
                 pl={`calc(${LANDSCAPE_RAIL} + max(0px, var(--safe-left)))`}
                 pr={`calc(${LANDSCAPE_RAIL} + max(0px, var(--safe-right)))`}
             >
-                <Box flex="1" minH="0" position="relative" pt="1">
+                {/* The partner's seat hangs from the box's top edge, and on an
+                    iPad the status bar is drawn over it (2026-10-29, owner:
+                    "sugiraču je glava odrezana") — the box starts under the
+                    safe area there; a phone's landscape has no status bar. */}
+                <Box flex="1" minH="0" position="relative" pt={tablet ? "calc(var(--safe-top, 0px) + 4px)" : "1"}>
                     <Table
                         room={room}
                         view={view}
@@ -519,7 +579,7 @@ export default function GameRoomLandscape({
                         reactions={table.reactions}
                         declarations={table.declarations}
                         anchors={LANDSCAPE_SEAT_ANCHORS}
-                        geometry={GEOMETRY}
+                        geometry={tablet ? TABLET_GEOMETRY : GEOMETRY}
                         pileSize="md"
                         pileFlat
                         seatCards={view.handSizes}
@@ -587,8 +647,14 @@ export default function GameRoomLandscape({
  * reveal. ONE tap target: it opens the declarations read-back while there
  * is one to open.
  */
-function ScoreLine({ view, myTeam, targetScore, onOpen }: { view: PlayerView; myTeam: ReturnType<typeof teamOf>; targetScore: number; onOpen?: () => void }) {
+function ScoreLine({ view, myTeam, targetScore, onOpen, tablet = false }: { view: PlayerView; myTeam: ReturnType<typeof teamOf>; targetScore: number; onOpen?: () => void; tablet?: boolean }) {
     const { t } = useTranslation()
+    // One size up on a tablet (2026-10-29, owner); the phone's sizes as before.
+    // Tablet: big enough to read from an arm's length across a table
+    // (2026-10-29, owner: "gore lijevo i desno stavi veće, ne vidi se dobro").
+    const fs = tablet
+        ? { label: "18px", deal: "30px", bonus: "16px", total: "18px", col: 130 }
+        : { label: "12px", deal: "15px", bonus: "11px", total: "12px", col: 84 }
     const spectator = view.seat === null
     const them = otherTeam(myTeam)
     // The same end-of-deal pour as the portrait panel (2026-10-12, owner):
@@ -626,7 +692,7 @@ function ScoreLine({ view, myTeam, targetScore, onOpen }: { view: PlayerView; my
     const label = (text: string, side: "us" | "them") => (
         // 2026-10-14, HIG review: 12 px (was 10px) at `wider` tracking (was
         // widest) so the label clears 11 pt without widening the column much.
-        <Text as="span" color={TEAM[side]} fontWeight="bold" fontSize="12px" letterSpacing="wider" textAlign="center">
+        <Text as="span" color={TEAM[side]} fontWeight="bold" fontSize={fs.label} letterSpacing="wider" textAlign="center">
             {text.toUpperCase()}
         </Text>
     )
@@ -636,7 +702,7 @@ function ScoreLine({ view, myTeam, targetScore, onOpen }: { view: PlayerView; my
     // columns' minimum width below leaves room for the widest bonus.
     const deal = (side: "us" | "them", points: number, bonus: number) => (
         <Box as="span" position="relative" display="inline-block">
-            <Text as="span" color={INK} fontWeight="bold" fontSize="15px">{points}</Text>
+            <Text as="span" color={INK} fontWeight="bold" fontSize={fs.deal}>{points}</Text>
             {bonus > 0 && (
                 <Text
                     as="span"
@@ -645,7 +711,7 @@ function ScoreLine({ view, myTeam, targetScore, onOpen }: { view: PlayerView; my
                     bottom="1px"
                     color={TEAM[side]}
                     fontWeight="bold"
-                    fontSize="11px"
+                    fontSize={fs.bonus}
                     title={t("game.score.declarationBonus")}
                 >
                     +{bonus}
@@ -654,7 +720,7 @@ function ScoreLine({ view, myTeam, targetScore, onOpen }: { view: PlayerView; my
         </Box>
     )
     const total = (value: number) => (
-        <Text as="span" color={INK_MUTED} fontSize="12px" /* was 11px — 2026-10-14, HIG review */ textAlign="center">{value}</Text>
+        <Text as="span" color={INK_MUTED} fontSize={fs.total} /* was 11px — 2026-10-14, HIG review */ textAlign="center">{value}</Text>
     )
     return (
         <chakra.button
@@ -680,7 +746,7 @@ function ScoreLine({ view, myTeam, targetScore, onOpen }: { view: PlayerView; my
             {/* Equal side columns with a floor: centred 3-digit deal points
                 leave ~28 px each side, enough for "+150" plus the gap, so a
                 bonus never reaches the delimiter. */}
-            <Grid templateColumns="minmax(84px, 1fr) 1px minmax(84px, 1fr)" columnGap="3" rowGap="0" alignItems="baseline" justifyItems="center">
+            <Grid templateColumns={`minmax(${fs.col}px, 1fr) 1px minmax(${fs.col}px, 1fr)`} columnGap="3" rowGap="0" alignItems="baseline" justifyItems="center">
                 {delimiter}
                 <Box gridColumn="1" gridRow="1">{label(usLabel, "us")}</Box>
                 <Box gridColumn="3" gridRow="1">{label(themLabel, "them")}</Box>

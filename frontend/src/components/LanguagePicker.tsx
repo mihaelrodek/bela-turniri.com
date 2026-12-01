@@ -24,7 +24,9 @@ import { LOCALES, LOCALE_LABELS, setLocale, useLocale, type Locale } from "../i1
    no `useColorModeValue` round-trip.
    ────────────────────────────────────────────────────────────────────── */
 
-export default function LanguagePicker() {
+/** `fill`: the chips share the whole row (the game's settings sheet,
+ *  2026-11-03, owner: "šire"). */
+export default function LanguagePicker({ fill = false }: { fill?: boolean } = {}) {
     const active = useLocale()
 
     function pick(locale: Locale) {
@@ -32,15 +34,17 @@ export default function LanguagePicker() {
     }
 
     return (
-        <HStack gap="1.5" flexWrap="wrap">
+        <HStack gap="1.5" flexWrap={fill ? "nowrap" : "wrap"} w={fill ? "full" : undefined}>
             {LOCALES.map((locale) => (
                 <Button
                     key={locale}
                     type="button"
-                    size="xs"
+                    size={fill ? "sm" : "xs"}
                     px="2"
+                    minH={fill ? "40px" : "32px"}
+                    flex={fill ? "1" : undefined}
                     variant={locale === active ? "solid" : "outline"}
-                    colorPalette={locale === active ? "blue" : undefined}
+                    colorPalette={locale === active ? "brand" : undefined}
                     aria-label={LOCALE_LABELS[locale].name}
                     aria-pressed={locale === active}
                     title={LOCALE_LABELS[locale].name}

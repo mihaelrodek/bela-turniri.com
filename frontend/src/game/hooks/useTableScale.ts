@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react"
-import { FAN_EXPOSURE, FAN_HANG, PHONE_GRID_H, PHONE_GRID_W } from "../components/handLayout"
-import { SEAT_FAN_DEPTH } from "../components/landscapeGeometry"
+import { FAN_EXPOSURE, FAN_HANG, PHONE_GRID_H, PHONE_GRID_W, handRowWidth } from "../components/handLayout"
+import { SEAT_FAN_DEPTH, TABLET_SEAT_GUTTER, TABLET_SEAT_H, TABLET_SEAT_W } from "../components/landscapeGeometry"
+import { useTablet } from "../../utils/tablet"
+import { usePosture } from "../../utils/formFactor"
 
 /* ──────────────────────────────────────────────────────────────────────────
    useTableScale — how big the hand and the trick are on THIS screen.
@@ -133,12 +135,53 @@ const WIDE_PILE_MIN = 0.5
 /** Chakra's `lg`: the hand is `ml` from here (`HAND_CARD_SIZE`). */
 const LG_MIN_W = 1024
 
+/* ── tablets (2026-10-28, owner: "na stolu da su igrači dalje jedni od
+   drugih, karte da su veće") ─────────────────────────────────────────────
+   `useTablet()` (utils/tablet.ts): a touch screen from 48em and 640 px tall
+   — an iPad (not the mini, which is below 48em and on the phone budget) or
+   an Android tablet, either way up. A desktop browser never matches, so the
+   wide maths stay byte-identical there (DESIGN §7.6 asserts factor 1 on
+   1440 × 900). On a tablet the two ceilings of 1 go up to 1.6 — the phone
+   budget's `PILE_MAX_BIG` — and three things bound them:
+     · the height budget above (it never binds on a portrait tablet);
+     · the WIDTH: one row of eight × `--hand-k` has to leave my docked
+       avatar room on both sides of the page-centred grid — on an 880 px
+       column that is 1.04, on 1000 px 1.20, so the ceiling is only reached
+       on a wider column (`GameRoomPage`'s `maxW`, not this file's call);
+     · the trick tied to the hand — since 2026-10-29 at
+       `TABLET_PILE_VS_HAND`, i.e. deliberately BIGGER than the hand (below).
+   The seats are the TABLET block of `tableGeometry`: the box there is
+   `clamp(430, 64vh, 960)`, mirrored by `TABLET_BOX` for `--felt-lift`. */
+const TABLET_HAND_MAX = 1.6
+/* The trick BIGGER than the hand (2026-10-29, owner: "karte bi mogle biti
+   malo veće koje su bačene na stol"): on a portrait tablet the felt has
+   height to spare, so the trick may reach 1.45 × the hand's factor (not the
+   balanced ~1.09) and 1.8 at most, still bounded by the measured felt
+   (`byFelt`). 1032 × 1376: hand 1.20, trick 1.74 (146 px cards); 834 ×
+   1194: hand ~1.07, trick ~1.55 (130 px). The seat clearances follow
+   `--pile-k`, so the ring stays clear (tableStyles' TABLET block). */
+const TABLET_PILE_MAX = 1.8
+const TABLET_PILE_VS_HAND = 1.45
+/** My avatar docked beside the one-row hand from 48em (`GameRoomPage`): the
+ *  10 px gap, the 44 px avatar's 50 px frame and the dealer badge's ~9 px
+ *  overhang, rounded up. The grid is page-centred, so both sides pay it. */
+const WIDE_AVATAR_RESERVE = 70
+/** The seat block is 138 px on a tablet (72 px avatar, 15 px name —
+ *  `TABLET_SEAT_BLOCK` in tableStyles.ts; 2026-10-29, owner), 36 more than
+ *  `SEAT_BLOCK`. */
+const TABLET_SEAT_EXTRA = 36
+/** `boxH(430, 64, 960)` in `tableGeometry`'s TABLET block. */
+const TABLET_BOX = { min: 430, vh: 0.64, max: 960 }
+
 export interface TableScale {
     /** Attach to the room's root element. */
     ref: (node: HTMLElement | null) => void
     /** Attach to the felt row (the flex row the `Table` sits in), when there
      *  is one: its measured height caps the trick and places the slack. */
     feltRef: (node: HTMLElement | null) => void
+    /** Attach to the tabletop's bottom-segment wrapper (`TABLETOP_LOWER` in
+     *  tableStyles.ts): its measured height is the hand's budget there. */
+    lowerRef: (node: HTMLElement | null) => void
     /** CSS variables for the root element. */
     style: CSSProperties
 }
@@ -174,9 +217,10 @@ export function computeScale(
     standalone: boolean,
     felt = 0,
     viewport: ViewportSize = { w: width, h: height },
+    tablet = false,
 ): ScaleResult {
     if (width <= 0 || height <= 0) return { hand: 1, pile: 1, lift: 0 }
-    if (viewport.w >= PHONE_MAX_W) return computeWideScale(height, seated, felt, viewport)
+    if (viewport.w >= PHONE_MAX_W) return computeWideScale(width, height, seated, felt, viewport, tablet)
     const reserve = seated ? AVATAR_RESERVE : 8
     const avail = height - FIXED_ROWS - (standalone ? HOME_INDICATOR : 0)
     // 1 on every phone, more on an unfolded Fold / portrait tablet.
@@ -219,7 +263,14 @@ function liftFor(felt: number, box: number): number {
     return Math.max(0, Math.round((felt - FELT_PAD - box - LIFT_KEEP) / 2))
 }
 
-function computeWideScale(height: number, seated: boolean, felt: number, viewport: ViewportSize): ScaleResult {
+function computeWideScale(
+    width: number,
+    height: number,
+    seated: boolean,
+    felt: number,
+    viewport: ViewportSize,
+    tablet: boolean,
+): ScaleResult {
     // A landscape phone in the ordinary layout: its felt is short, so the
     // trick keeps the factor the old SHORT query gave it (`tableGeometry`'s
     // SHORT block sets its own clearances there).
@@ -227,24 +278,37 @@ function computeWideScale(height: number, seated: boolean, felt: number, viewpor
     const large = viewport.w >= LG_MIN_W
     const cardW = large ? 84 : 72
     const cardH = large ? 135 : 116
-    const ringFixed = WIDE_RING_FIXED + (seated ? 0 : WIDE_SPECTATOR_EXTRA)
+    const ringFixed = WIDE_RING_FIXED + (seated ? 0 : WIDE_SPECTATOR_EXTRA) + (tablet ? TABLET_SEAT_EXTRA : 0)
     // Trick scale per unit of hand scale at which the hand card is
     // `HAND_VS_PILE` of the trick card, as on a phone.
     const pilePerHand = cardW / (WIDE_PILE_CARD_W * HAND_VS_PILE)
+    // A tablet's trick follows the hand at `TABLET_PILE_VS_HAND` (2026-10-29),
+    // so the hand's height budget pays for that pile, not the balanced one.
+    const pileRatio = tablet ? TABLET_PILE_VS_HAND : Math.max(pilePerHand, 1)
     const handBudget = (height - WIDE_FIXED_ROWS - WIDE_HAND_PAD - ringFixed)
-        / (cardH + 2 * WIDE_PILE_HALF_H * pilePerHand)
-    const hand = clamp(WIDE_HAND_MIN, handBudget, 1)
+        / (cardH + 2 * WIDE_PILE_HALF_H * (tablet ? pileRatio : pilePerHand))
+    // A tablet's ceiling (2026-10-28): 1.6, or what the measured column
+    // leaves the row of eight beside my avatar — whichever is lower.
+    const rowW = handRowWidth(large ? "ml" : "md")
+    const handByWidth = rowW === null ? Infinity : (width - 2 * WIDE_AVATAR_RESERVE) / rowW
+    const handMax = tablet ? Math.max(WIDE_HAND_MIN, Math.min(TABLET_HAND_MAX, handByWidth)) : 1
+    const hand = clamp(WIDE_HAND_MIN, handBudget, handMax)
     if (felt <= 0) return { hand, pile: 1, lift: 0 }
     const box = felt - FELT_PAD
     const byFelt = (box - ringFixed) / (2 * WIDE_PILE_HALF_H)
     // Never wider than the hand at its balanced ratio — but at `md` (72 px
     // hand cards) the trick stays the `ml` it has always been at hand 1:
-    // the two only shrink together.
-    const pile = clamp(WIDE_PILE_MIN, Math.min(byFelt, hand * Math.max(pilePerHand, 1)), PILE_MAX)
+    // the two only shrink together. A tablet's trick outgrows the hand
+    // (`TABLET_PILE_VS_HAND`, 2026-10-29, owner).
+    const pileMax = tablet ? TABLET_PILE_MAX : PILE_MAX
+    const pile = clamp(WIDE_PILE_MIN, Math.min(byFelt, hand * pileRatio), pileMax)
     // The felt box from 48em is `clamp(430, 54vh, 580)` (+90 for a
-    // spectator), capped at the row (`tableGeometry`'s WIDE block).
+    // spectator), capped at the row (`tableGeometry`'s WIDE block); on a
+    // tablet `clamp(430, 64vh, 960)` (its TABLET block, `TABLET_BOX`).
     const extra = seated ? 0 : 90
-    const wideBox = Math.min(box, clamp(430 + extra, 0.54 * viewport.h, 580 + extra))
+    const wideBox = tablet
+        ? Math.min(box, clamp(TABLET_BOX.min + extra, TABLET_BOX.vh * viewport.h, TABLET_BOX.max + extra))
+        : Math.min(box, clamp(430 + extra, 0.54 * viewport.h, 580 + extra))
     return { hand, pile, lift: liftFor(felt, wideBox) }
 }
 
@@ -314,22 +378,51 @@ const L_CORNER_AIR = 14
 /** The iPhone home indicator in landscape, standalone only. */
 const L_HOME_INDICATOR = 21
 
+/* ── a sideways TABLET (2026-10-29, owner: "tablet da koristi cijeli
+   ekran") ────────────────────────────────────────────────────────────────
+   `useLandscapeTable` takes `TABLET_LANDSCAPE_QUERY` too, and on a tablet
+   (`useTablet()`) this budget swaps in the tablet seat (`TABLET_SEAT_*` in
+   landscapeGeometry: 141 px block, 156 px wide, 64 px gutter — the 72 px
+   avatar since 2026-10-29), a 24 px
+   corner inset and a 220 px turn block, and lifts the two ceilings: hand
+   1.15 → 1.8, trick 1 → 1.6. The height/width budget below still bounds
+   both — on 1376 × 1032 it allows > 2, so the caps bind; on 1194 × 834 the
+   corners bind the hand at 1.76 (trick 1.6); on 1280 × 800 hand 1.8, trick
+   1.6. Without a tablet every constant is the phone's. */
+const LT_HAND_MAX = 1.8
+const LT_PILE_MAX = 1.6
+/** Felt box padding (4) + the tablet seat block. */
+const LT_TOP_SEAT = 4 + TABLET_SEAT_H
+/** Rail + tablet gutter + tablet seat + its column of backs + air. */
+const LT_FLANK = 40 + TABLET_SEAT_GUTTER + TABLET_SEAT_W + SEAT_FAN_DEPTH + 8
+/** The turn block's width on a tablet (`GameRoomLandscape`), and the corner
+ *  inset beyond the phone's 6 px: 24 − 6. */
+const LT_CORNER_MAX = 220
+const LT_CORNER_INSET = 18
+
 export function computeLandscapeScale(
     width: number,
     height: number,
     standalone: boolean,
+    tablet = false,
 ): { hand: number; pile: number } {
     if (width <= 0 || height <= 0) return { hand: 1, pile: 1 }
-    const avail = height - L_TOP_SEAT - L_HAND_PAD - (standalone ? L_HOME_INDICATOR : 0)
+    const topSeat = tablet ? LT_TOP_SEAT : L_TOP_SEAT
+    const handMax = tablet ? LT_HAND_MAX : L_HAND_MAX
+    const pileMax = tablet ? LT_PILE_MAX : PILE_MAX
+    const flank = tablet ? LT_FLANK : L_FLANK
+    const cornerMax = tablet ? LT_CORNER_MAX : L_CORNER_MAX
+    const cornerInset = tablet ? LT_CORNER_INSET : 0
+    const avail = height - topSeat - L_HAND_PAD - (standalone ? L_HOME_INDICATOR : 0)
     // Height such that hand and trick cards come out equally wide:
     //   L_HAND_H*k + (L_PILE_UPPER + L_PILE_LOWER) * pile = avail,
     //   pile = k * PILE_PER_HAND / L_HAND_VS_PILE
     const pilePerHand = PILE_PER_HAND / L_HAND_VS_PILE
     const balanced = avail / (L_HAND_H + (L_PILE_UPPER + L_PILE_LOWER) * pilePerHand)
-    const corner = L_CORNER_AIR + Math.max(0, Math.min(L_CORNER_MAX, width / 2 - L_CORNER_OFF))
+    const corner = L_CORNER_AIR + cornerInset + Math.max(0, Math.min(cornerMax, width / 2 - L_CORNER_OFF))
     const handByWidth = (width - 2 * corner) / L_FAN_W
-    const pileByWidth = (width / 2 - L_FLANK) / L_PILE_HALF_W
-    const hand = clamp(0.95, Math.min(balanced, handByWidth), L_HAND_MAX)
+    const pileByWidth = (width / 2 - flank) / L_PILE_HALF_W
+    const hand = clamp(0.95, Math.min(balanced, handByWidth), handMax)
     // The trick gets what is left once the hand AND the partner's row of
     // backs are paid for. The hand is kept big (fourth pass) as long as the
     // trick can still be drawn at `L_PILE_FLOOR`; below that the HAND gives
@@ -342,16 +435,77 @@ export function computeLandscapeScale(
     const handFitted = roomAt(hand) / pileRow >= L_PILE_FLOOR
         ? hand
         : clamp(0.95, (avail - L_TOP_FAN - L_PILE_FLOOR * pileRow) / L_HAND_H, hand)
-    const pile = clamp(L_PILE_MIN, Math.min(PILE_MAX, pileByWidth, roomAt(handFitted) / pileRow), PILE_MAX)
+    const pile = clamp(L_PILE_MIN, Math.min(pileMax, pileByWidth, roomAt(handFitted) / pileRow), pileMax)
     return { hand: handFitted, pile }
+}
+
+/* ── tabletop / flex mode (2026-10-29, owner; docs/FOLDABLES.md §4) ─────
+   Half-opened with the hinge across (a Flip in flex mode, a Fold as a
+   laptop): the column is split at the hinge — score + felt in the TOP
+   segment, pill + hand + action slot in the BOTTOM one (`TABLETOP_UPPER` /
+   `TABLETOP_LOWER` in tableStyles.ts). The two halves no longer share one
+   height, so the two factors stop sharing one budget: the trick is sized
+   from the felt row MEASURED in the top segment, the hand from the bottom
+   segment's wrapper, MEASURED too — both are a pure function of the
+   `--fold-*` variables via CSS layout, never of a device name. No lift:
+   the ring rests on the hinge, nearest the hand.
+     360 × 880 (Flip, 428 + 24 + 428): hand min((428−107)/186 = 1.73,
+       (360−124)/242 = 0.98) = 0.98; felt ≈ 428 − 106 = 322, trick
+       min(width (180−100)/104 = 0.77, felt (322−4−116)/214 = 0.94) = 0.77.
+     707 × 823 (Fold, 400 + 24 + 399): hand min((399−107)/186 = 1.57,
+       2.41, cap 1.85) = 1.57; felt ≈ 294, trick (294−4−116)/214 = 0.81. */
+/** Bottom segment, phone (two-row hand): progress bar + pill row (32) and
+ *  the action slot (`DECLARE_SHEET_H` 55 + 8). */
+const TT_FIXED = 32 + 63
+/** …from 48em (one-row hand): bar 8 + pill row 32 + action slot 63. */
+const TT_WIDE_FIXED = 103
+const TT_PILE_MIN = 0.5
+
+export function computeTabletopScale(
+    width: number,
+    felt: number,
+    lower: number,
+    seated: boolean,
+    standalone: boolean,
+    viewport: ViewportSize,
+    tablet = false,
+): ScaleResult {
+    const bottom = lower - (standalone ? HOME_INDICATOR : 0)
+    if (viewport.w >= PHONE_MAX_W) {
+        const large = viewport.w >= LG_MIN_W
+        const rowW = handRowWidth(large ? "ml" : "md")
+        const byHeight = (bottom - TT_WIDE_FIXED - WIDE_HAND_PAD) / (large ? 135 : 116)
+        const byWidth = rowW === null ? Infinity : (width - 2 * WIDE_AVATAR_RESERVE) / rowW
+        const hand = clamp(0.5, Math.min(byHeight, byWidth), tablet ? TABLET_HAND_MAX : 1)
+        const ringFixed = WIDE_RING_FIXED + (seated ? 0 : WIDE_SPECTATOR_EXTRA) + (tablet ? TABLET_SEAT_EXTRA : 0)
+        const byFelt = (felt - FELT_PAD - ringFixed) / (2 * WIDE_PILE_HALF_H)
+        const pile = clamp(WIDE_PILE_MIN, byFelt, tablet ? TABLET_PILE_MAX : PILE_MAX)
+        return { hand, pile, lift: 0 }
+    }
+    const reserve = seated ? AVATAR_RESERVE : 8
+    const pileMax = clamp(PILE_MAX, PILE_MAX + (width - PILE_GROW_FROM) / PILE_GROW_SPAN, PILE_MAX_BIG)
+    const handMax = Math.max(HAND_MAX, (pileMax / PILE_PER_HAND) * HAND_VS_PILE)
+    const byHeight = (bottom - TT_FIXED - HAND_PAD) / PHONE_GRID_H
+    const byWidth = (width - 2 * reserve) / PHONE_GRID_W
+    const hand = Math.max(0.5, Math.min(byHeight, byWidth, handMax))
+    const pileByWidth = (width / 2 - (FLANK_SEAT - SEAT_INTRUSION)) / PILE_HALF_W
+    const ringFixed = seated ? RING_FIXED : RING_FIXED + 90
+    const byFelt = (felt - FELT_PAD - ringFixed) / RING_SCALED
+    const pile = clamp(TT_PILE_MIN, Math.min(pileMax, pileByWidth, byFelt), pileMax)
+    return { hand, pile, lift: 0 }
 }
 
 export function useTableScale(seated: boolean, landscape = false): TableScale {
     const [node, setNode] = useState<HTMLElement | null>(null)
     const [feltNode, setFeltNode] = useState<HTMLElement | null>(null)
-    const [size, setSize] = useState({ w: 0, h: 0, felt: 0, vw: 0, vh: 0 })
+    const [lowerNode, setLowerNode] = useState<HTMLElement | null>(null)
+    const [size, setSize] = useState({ w: 0, h: 0, felt: 0, vw: 0, vh: 0, lower: 0 })
     const ref = useCallback((el: HTMLElement | null) => setNode(el), [])
     const feltRef = useCallback((el: HTMLElement | null) => setFeltNode(el), [])
+    const lowerRef = useCallback((el: HTMLElement | null) => setLowerNode(el), [])
+    // The root box keeps its height when the device folds, so the posture
+    // (root attributes, observed by `usePosture`) re-runs the read below.
+    const posture = usePosture()
 
     useEffect(() => {
         if (!node) return
@@ -362,27 +516,48 @@ export function useTableScale(seated: boolean, landscape = false): TableScale {
             const felt = feltNode ? Math.round(feltNode.getBoundingClientRect().height) : 0
             const vw = typeof window === "undefined" ? w : window.innerWidth
             const vh = typeof window === "undefined" ? h : window.innerHeight
-            setSize((prev) => (prev.w === w && prev.h === h && prev.felt === felt && prev.vw === vw && prev.vh === vh
+            const lower = lowerNode ? Math.round(lowerNode.getBoundingClientRect().height) : 0
+            setSize((prev) => (prev.w === w && prev.h === h && prev.felt === felt && prev.vw === vw && prev.vh === vh && prev.lower === lower
                 ? prev
-                : { w, h, felt, vw, vh }))
+                : { w, h, felt, vw, vh, lower }))
         }
         read()
-        if (typeof ResizeObserver === "undefined") {
-            window.addEventListener("resize", read)
-            return () => window.removeEventListener("resize", read)
+        // `read` also takes the viewport (innerWidth/innerHeight), which can
+        // change while the observed boxes do not (URL bar, keyboard,
+        // split-screen) — so the window is always listened to as well.
+        window.addEventListener("resize", read)
+        const viewport = window.visualViewport
+        viewport?.addEventListener("resize", read)
+        const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(read)
+        if (observer) {
+            observer.observe(node)
+            if (feltNode) observer.observe(feltNode)
+            if (lowerNode) observer.observe(lowerNode)
         }
-        const observer = new ResizeObserver(read)
-        observer.observe(node)
-        if (feltNode) observer.observe(feltNode)
-        return () => observer.disconnect()
-    }, [node, feltNode])
+        return () => {
+            window.removeEventListener("resize", read)
+            viewport?.removeEventListener("resize", read)
+            observer?.disconnect()
+        }
+    }, [node, feltNode, lowerNode, posture])
 
+    // Subscribed, not read once: the dev override and a window dragged
+    // across 48em on a touch screen both re-run the budget (2026-10-28).
+    const tablet = useTablet()
+    const viewport = { w: size.vw || size.w, h: size.vh || size.h }
+    const tabletop = !landscape && posture === "tabletop" && size.felt > 0 && size.lower > 0
+    // Landscape measures the VIEWPORT: the table is a full-screen box, and
+    // since it is portalled (2026-10-29) the in-page root this hook
+    // measures is empty — budgeting from it shrank every card to its floor.
     const { hand, pile, lift } = landscape
-        ? { ...computeLandscapeScale(size.w, size.h, isStandalone()), lift: 0 }
-        : computeScale(size.w, size.h, seated, isStandalone(), size.felt, { w: size.vw || size.w, h: size.vh || size.h })
+        ? { ...computeLandscapeScale(viewport.w, viewport.h, isStandalone(), tablet), lift: 0 }
+        : tabletop
+            ? computeTabletopScale(size.w, size.felt, size.lower, seated, isStandalone(), viewport, tablet)
+                : computeScale(size.w, size.h, seated, isStandalone(), size.felt, viewport, tablet)
     return {
         ref,
         feltRef,
+        lowerRef,
         style: {
             "--hand-k": hand.toFixed(3),
             "--pile-k": pile.toFixed(3),

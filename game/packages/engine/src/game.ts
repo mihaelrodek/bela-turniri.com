@@ -206,7 +206,7 @@ function gameWinner(config: GameConfig, score: Record<Team, number>, dealScore: 
        deals are up and whoever is ahead — at 87 points, if that is how the
        cards went — takes it. */
     if (isQuickGame(target)) {
-        if (score.A >= target || score.B >= target) return score.A > score.B ? "A" : "B"
+        if (!config.playAllDeals && (score.A >= target || score.B >= target)) return score.A > score.B ? "A" : "B"
         // `dealScore` is the deal that was just settled, so its `dealNo` is
         // how many deals have been played. Null only for a state handed in
         // before any deal was scored, which cannot end a game either way.

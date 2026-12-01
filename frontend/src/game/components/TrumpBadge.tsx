@@ -6,6 +6,7 @@ import { useTranslation } from "../../i18n"
 import { suitKey } from "../util/cards"
 import SuitGlyph from "./SuitGlyph"
 import { GLASS, INK, TEAM, type TeamSide } from "./tableStyles"
+import { useTablet } from "../../utils/tablet"
 
 /* ──────────────────────────────────────────────────────────────────────────
    TrumpBadge — the middle cell of the scoreboard (game/DESIGN.md §1 "Stol").
@@ -33,6 +34,11 @@ export type TrumpGlyphState = "plain" | "hidden" | "landed"
 export const TRUMP_BADGE_SUIT_SIZE = 28
 /** …and in the landscape mini scoreboard (`compact`). */
 export const TRUMP_BADGE_COMPACT_SUIT_SIZE = 20
+/** A tablet's scoreboard cell, one step up (2026-10-29, owner): a 36 px
+ *  mark, a 13 px name, a 48 × 36 silhouette — the stacked cell only; the
+ *  landscape pill (`inline`) and `compact` keep their sizes. Fits the
+ *  scoreboard's 160 px middle column (`MID_W`). */
+const TABLET_SUIT_SIZE = 36
 
 /* Module-scope emotion keyframes — a nested "@keyframes" in Chakra's `css`
    prop does not run (game/DESIGN.md). Ends on the resting look, so a dead
@@ -94,15 +100,23 @@ export default function TrumpBadge({
 }) {
     const { t } = useTranslation()
     const inline = layout === "inline"
-    const cell = compact || inline ? { ...CELL, minW: "0", minH: "0", px: "1", py: "0" } : CELL
-    const markSize = compact || inline ? TRUMP_BADGE_COMPACT_SUIT_SIZE : TRUMP_BADGE_SUIT_SIZE
+    const tablet = useTablet()
+    const big = tablet && !compact && !inline
+    // The landscape pill on a tablet (2026-10-29, owner): 40 px tall, a
+    // 28 px mark, a 15 px name — the phone's 28/20/11 as before.
+    const bigInline = inline && tablet
+    const cell = compact || inline
+        ? { ...CELL, minW: "0", minH: "0", px: "1", py: "0" }
+        : big ? { ...CELL, minW: "80px", minH: "66px" } : CELL
+    const markSize = bigInline ? 28 : compact || inline ? TRUMP_BADGE_COMPACT_SUIT_SIZE : big ? TABLET_SUIT_SIZE : TRUMP_BADGE_SUIT_SIZE
+    const cellMaxW = big ? "140px" : "120px"
     const pill = inline
         ? {
             ...GLASS,
             borderColor: callerTeam === null ? "border.subtle" : TEAM[callerTeam],
             rounded: "full",
-            h: "28px",
-            px: "2",
+            h: bigInline ? "40px" : "28px",
+            px: bigInline ? "3" : "2",
             gap: "1.5",
         }
         : null
@@ -133,13 +147,13 @@ export default function TrumpBadge({
         // so it already holds a picture — three card outlines in the muted
         // ink, the size the mark will be. The words stay for screen readers.
         return (
-            <VStack {...cell} gap="0" maxW="120px" role="img" aria-label={fallback} title={fallback}>
+            <VStack {...cell} gap="0" maxW={cellMaxW} role="img" aria-label={fallback} title={fallback}>
                 {/* Brand green in both modes: `brand.fg` for the outlines,
                     `brand.subtle` for the faces — semantic tokens, so the
                     silhouette follows the colour mode like the rest of the
                     panel. */}
                 <Box color="brand.fg" aria-hidden="true" display="flex">
-                    <svg viewBox="0 0 40 30" width={compact ? "28" : "40"} height={compact ? "21" : "30"} fill="var(--chakra-colors-brand-subtle)" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+                    <svg viewBox="0 0 40 30" width={compact ? "28" : big ? "48" : "40"} height={compact ? "21" : big ? "36" : "30"} fill="var(--chakra-colors-brand-subtle)" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
                         <rect x="4" y="7" width="14" height="20" rx="2" transform="rotate(-14 11 17)" />
                         <rect x="13" y="4" width="14" height="20" rx="2" />
                         <rect x="22" y="7" width="14" height="20" rx="2" transform="rotate(14 29 17)" />
@@ -174,12 +188,12 @@ export default function TrumpBadge({
                 </Box>
                 {callerName && (
                     <Text
-                        fontSize="11px"
+                        fontSize={bigInline ? "15px" : "11px"}
                         lineHeight="1.2"
                         fontWeight="bold"
                         color={INK}
                         lineClamp={1}
-                        maxW="110px"
+                        maxW={bigInline ? "170px" : "110px"}
                         visibility={glyph === "hidden" ? "hidden" : "visible"}
                         animation={glyph === "landed" ? `${LAND_POP} ${LAND_POP_MS}ms cubic-bezier(0.22, 1.2, 0.36, 1)` : undefined}
                         transformOrigin="center"
@@ -195,7 +209,7 @@ export default function TrumpBadge({
         <VStack
             {...cell}
             gap={compact ? "0" : "0.5"}
-            maxW="120px"
+            maxW={cellMaxW}
             title={t(suitKey(trump))}
             aria-label={
                 callerName
@@ -225,12 +239,12 @@ export default function TrumpBadge({
                 caller named above an empty slot gave the flight away. */}
             {callerName && (
                 <Text
-                    fontSize="11px" // was 10px — 2026-10-14, HIG review: iOS minimum 11 pt
+                    fontSize={big ? "13px" : "11px"} // was 10px — 2026-10-14, HIG review: iOS minimum 11 pt
                     lineHeight="1.2"
                     fontWeight="bold"
                     color={INK}
                     lineClamp={1}
-                    maxW="104px"
+                    maxW={big ? "124px" : "104px"}
                     textAlign="center"
                     visibility={glyph === "hidden" ? "hidden" : "visible"}
                     animation={glyph === "landed" ? `${LAND_POP} ${LAND_POP_MS}ms cubic-bezier(0.22, 1.2, 0.36, 1)` : undefined}

@@ -64,6 +64,7 @@ import {
     tournamentFormToPayload,
 } from "../utils/tournamentForm"
 import { countCustomisations } from "../utils/tournamentRules"
+import { TABLET } from "../utils/tablet"
 import { invalidateTournamentLists } from "./tournament/cache"
 import type { RewardType, TournamentDetails } from "../types/tournaments"
 
@@ -517,6 +518,13 @@ export default function CreateTournamentPage() {
     return (
         <chakra.form
             onSubmit={handleSubmit}
+            /* 2026-10-29, owner: on a tablet the wizard is a centred 960 px
+               column. Steps 1 and 3 already pair their fields in grids from
+               `md` up; the cjenik/rules editors and the review card keep
+               their own full-width layouts. */
+            maxW="100%"
+            mx="auto"
+            css={{ [TABLET]: { maxWidth: "960px" } }}
             /* A column at least as tall as the visible page area. That is what
                lets the action bar below sit at the bottom of the SCREEN even on
                a short step (position:sticky alone only pins while the content

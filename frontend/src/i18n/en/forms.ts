@@ -60,7 +60,9 @@ export const forms: FormsDict = {
     "register.heading": "Create account",
     "register.subtitle": "Create your account in a couple of minutes.",
     "register.googleButton": "Continue with Google",
-    "register.appleButton": "Sign in with Apple",
+    "register.appleButton": "Continue with Apple",
+    "register.emailChoice": "No account yet? Sign up with email",
+    "register.backToOptions": "Other ways to sign up",
     "register.nameLabel": "Name",
     "register.nameOptional": "(optional)",
     "register.namePlaceholder": "e.g. John",
@@ -101,8 +103,9 @@ export const forms: FormsDict = {
     "claimPair.submittedByLabel": "Registered by:",
 
     // --- NotFoundPage.tsx ------------------------------------------------------
-    "notFound.heading": "Page not found",
-    "notFound.message": "The address you opened doesn't exist or has been moved.",
+    "notFound.heading": "This card isn't in the deck",
+    "notFound.message": "The page you're looking for doesn't exist or has moved. The table is ready, though.",
+    "notFound.play": "Play a game",
 
     // --- ProfileRedirect.tsx ----------------------------------------------------
     "profileRedirect.opening": "Opening your profile…",

@@ -189,6 +189,13 @@ public class AdminService {
         }
 
         tournament.setStatus(next);
+        if (next == TournamentStatus.DRAFT) {
+            tournament.setStartedAt(null);
+        } else if (next == TournamentStatus.STARTED) {
+            // Entering STARTED from DRAFT or FINISHED (a reopen) is a new start of play;
+            // STARTED -> STARTED returned above, so startedAt is never touched there.
+            tournament.setStartedAt(OffsetDateTime.now());
+        }
         tournament.setUpdatedAt(OffsetDateTime.now());
         tournamentsRepo.persist(tournament);
 

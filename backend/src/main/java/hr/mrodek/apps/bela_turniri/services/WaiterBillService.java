@@ -9,6 +9,7 @@ import hr.mrodek.apps.bela_turniri.model.Tournaments;
 import hr.mrodek.apps.bela_turniri.repository.ExtraBillRepository;
 import hr.mrodek.apps.bela_turniri.repository.MatchDrinkRepository;
 import hr.mrodek.apps.bela_turniri.repository.MatchesRepository;
+import hr.mrodek.apps.bela_turniri.repository.TournamentDrinkPriceRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -40,6 +41,7 @@ public class WaiterBillService {
     @Inject MatchesRepository matchesRepo;
     @Inject MatchDrinkRepository drinkRepo;
     @Inject ExtraBillRepository extraRepo;
+    @Inject TournamentDrinkPriceRepository priceRepo;
     @Inject MessageService messages;
 
     /**
@@ -62,6 +64,13 @@ public class WaiterBillService {
     public List<WaiterBillSummaryDto> listBills(Tournaments tournament) {
         if (tournament == null || tournament.getId() == null) return List.of();
 
+        // No price list, no automatic per-table bills (2026-11-03, owner): a
+        // tournament without a cjenik sells nothing through the app, so a
+        // "0,00 € · Neplaćeno" line per match is noise. A table that already
+        // has drinks on it, or is already marked paid, stays listed (the money must not vanish if the
+        // price list is cleared later); hand-made "Ostalo" bills are always
+        // listed.
+        boolean hasPriceList = priceRepo.existsByTournamentId(tournament.getId());
         List<Matches> matches = matchesRepo.findByTournament_IdWithRoundAndPairs(tournament.getId());
 
         List<Long> matchIds = matches.stream().map(Matches::getId).toList();
@@ -75,6 +84,9 @@ public class WaiterBillService {
             // bill. Skip it rather than list a table the waiter cannot
             // actually charge anyone at.
             if (m.getPair2() == null) continue;
+            // Same rule as the bracket row (MatchRow: hasDrinks || paidAt): a
+            // settled table stays listed even without drinks, so the two views agree.
+            if (!hasPriceList && !drinksByMatch.containsKey(m.getId()) && m.getPaidAt() == null) continue;
 
             BigDecimal total = BigDecimal.ZERO;
             int drinkCount = 0;

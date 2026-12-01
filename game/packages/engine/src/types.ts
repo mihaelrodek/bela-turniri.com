@@ -98,6 +98,14 @@ export interface GameConfig {
     trickReview?: TrickReview
     /** Any string; the engine derives its PRNG from it. Same seed + same actions ⇒ same game. */
     seed: string
+    /**
+     * Quick game only: ignore the target and always play all
+     * `QUICK_MAX_DEALS` deals (a level total still buys another). Used by the
+     * practice game (2026-10-30, owner: a štiglja in the first deal ended it
+     * at once instead of the three deals the header promises). A belot still
+     * ends the game. Never set by the server.
+     */
+    playAllDeals?: boolean
 }
 
 /** Serialisable PRNG state (mulberry32 / xorshift — implementation detail, but must be plain data). */

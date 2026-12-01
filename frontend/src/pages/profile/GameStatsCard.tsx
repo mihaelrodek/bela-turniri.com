@@ -1,10 +1,12 @@
-import { Box, Card, Heading, HStack, Skeleton, Text, VStack } from "@chakra-ui/react"
-import { FiAlertCircle, FiTrendingUp } from "react-icons/fi"
+import { Box, Card, Heading, HStack, SimpleGrid, Skeleton, Text, VStack } from "@chakra-ui/react"
+import { FiAlertCircle } from "react-icons/fi"
 import { useQuery } from "@tanstack/react-query"
-import { fetchMyGameReliability, fetchMyGameStats } from "../../api/userMe"
+import { fetchMyGameReliability, fetchMyGameStats, fetchMyGameStatsDetails } from "../../api/userMe"
+import GameStatsDetails from "./GameStatsDetails"
 import { useAuth } from "../../auth/authContextValue"
 import { useTranslation, usePlural } from "../../i18n"
 import { qk } from "../../queryClient"
+import { TABLET, useTablet } from "../../utils/tablet"
 
 /**
  * Game statistics card — displays bela online game results for the profile owner.
@@ -15,12 +17,22 @@ export function GameStatsCard() {
     const { user } = useAuth()
     const { t } = useTranslation()
     const plural = usePlural()
+    const tablet = useTablet()
 
     const { data: stats, isLoading, error } = useQuery({
         queryKey: qk.gameStats,
         queryFn: fetchMyGameStats,
         enabled: !!user,
         staleTime: 5 * 60_000,
+    })
+    // The bela.fun-style detail (2026-10-28): optional on purpose — an older
+    // backend without the endpoint just leaves the card as it was.
+    const { data: details } = useQuery({
+        queryKey: qk.gameStatsDetails,
+        queryFn: fetchMyGameStatsDetails,
+        enabled: !!user,
+        staleTime: 5 * 60_000,
+        retry: false,
     })
     const { data: reliability } = useQuery({
         queryKey: qk.gameReliability,
@@ -60,7 +72,9 @@ export function GameStatsCard() {
     }
 
     // Empty state: no games played yet
-    if (stats.global.games === 0) {
+    // Bot games are practice and live outside `stats.global` (§8.1), so a
+    // player who has only played bots still gets the detailed half.
+    if (stats.global.games === 0 && !(details && details.vsBots.games > 0)) {
         return (
             <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                 <Card.Body p={{ base: "4", md: "5" }}>
@@ -85,14 +99,38 @@ export function GameStatsCard() {
         )
     }
 
+    const categories = (
+        <>
+        {/* Per discipline (163 / 501 / 701 / 1001) — a small card each,
+            the rate as a headline with a meter, like the cards
+            above (2026-10-28, owner: "bolje prikaži"). */}
+        {stats.byTargetScore && Object.keys(stats.byTargetScore).length > 0 && (
+            <VStack align="stretch" gap="2">
+                <Text fontSize="sm" fontWeight="semibold">{t("profile.gameStats.byCategory")}</Text>
+                <SimpleGrid columns={{ base: 2, md: 4 }} gap="3" css={details ? { [TABLET]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } } : undefined}>
+                    {(["163", "501", "701", "1001"] as const).map((score) => {
+                        const category = stats.byTargetScore?.[score]
+                        if (!category) return null
+                        return <CategoryRow key={score} targetScore={score} stats={category} plural={plural} t={t} />
+                    })}
+                </SimpleGrid>
+            </VStack>
+        )}
+        </>
+    )
+    // 2026-10-29, owner: on a tablet the discipline cards move beside the
+    // activity calendar (GameStatsDetails `aside`).
+    const sideCategories = tablet && !!details
+
     return (
         <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
             <Card.Body p={{ base: "4", md: "5" }}>
                 <VStack align="stretch" gap="4">
                     <Heading textStyle="heading" fontSize="lg" /* was size="md" */>{t("profile.gameStats.title")}</Heading>
 
-                    {/* Global stats row */}
-                    <GlobalStatsRow stats={stats.global} plural={plural} t={t} />
+                    {details
+                        ? <GameStatsDetails details={details} aside={sideCategories ? categories : undefined} />
+                        : <GlobalStatsRow stats={stats.global} plural={plural} t={t} />}
 
                     {reliability && (
                         <VStack align="stretch" gap="1">
@@ -140,27 +178,7 @@ export function GameStatsCard() {
                         </VStack>
                     )}
 
-                    {/* Per-category breakdown — only if categories exist */}
-                    {stats.byTargetScore && Object.keys(stats.byTargetScore).length > 0 && (
-                        <>
-                            <Box borderTopWidth="1px" borderColor="border.emphasized" mx="-4" my="1" />
-                            <VStack align="stretch" gap="2">
-                                {(["163", "501", "701", "1001"] as const).map((score) => {
-                                    const category = stats.byTargetScore?.[score]
-                                    if (!category) return null
-                                    return (
-                                        <CategoryRow
-                                            key={score}
-                                            targetScore={score}
-                                            stats={category}
-                                            plural={plural}
-                                            t={t}
-                                        />
-                                    )
-                                })}
-                            </VStack>
-                        </>
-                    )}
+                    {!sideCategories && categories}
                 </VStack>
             </Card.Body>
         </Card.Root>
@@ -204,9 +222,7 @@ function GlobalStatsRow({
     )
 }
 
-/**
- * Per-category row showing stats for a specific target score (501/701/1001).
- */
+/** One discipline: name, win rate with a meter, wins out of games. */
 function CategoryRow({
     targetScore,
     stats,
@@ -216,36 +232,20 @@ function CategoryRow({
     targetScore: "163" | "501" | "701" | "1001"
     stats: { games: number; wins: number; losses: number; winRate: number }
     plural: (baseKey: string, n: number, params?: Record<string, string | number>) => string
-    t: (key: string) => string
+    t: (key: string, params?: Record<string, string | number>) => string
 }) {
-    const winRatePercent = (stats.winRate * 100).toFixed(1)
-    const label = t(`profile.gameStats.targetScore.${targetScore}`)
-
+    const percent = Math.round(stats.winRate * 100)
     return (
-        <HStack
-            gap="2"
-            p="2"
-            rounded="l2" /* was md */
-            bg="bg.subtle"
-            fontSize="sm"
-            flexWrap="wrap"
-            align="center"
-        >
-            <HStack gap="1" minW="0">
-                <FiTrendingUp size={14} opacity={0.6} />
-                <Text fontWeight="medium" color="fg.soft">
-                    {label}:
-                </Text>
-            </HStack>
-            <HStack gap="1" ml="auto">
-                <Text>
-                    {plural("profile.gameStats.categoryStats", stats.games, {
-                        wins: stats.wins,
-                        winRate: winRatePercent,
-                    })}
-                </Text>
-            </HStack>
-        </HStack>
+        <Box bg="bg.subtle" rounded="l2" p="3" borderWidth="1px" borderColor="border.subtle" minW="0">
+            <Text fontSize="xs" color="fg.muted" fontWeight="semibold">{t(`profile.gameStats.targetScore.${targetScore}`)}</Text>
+            <Text fontSize="2xl" fontWeight="bold" fontFamily="mono" lineHeight="1.15" mt="0.5">{percent}%</Text>
+            <Box h="5px" bg="bg.muted" rounded="full" mt="1.5" overflow="hidden" aria-hidden="true">
+                <Box h="full" bg="brand.solid" rounded="full" style={{ width: `${percent}%` }} />
+            </Box>
+            <Text fontSize="xs" color="fg.muted" mt="1.5">
+                {plural("profile.gameStats.categoryStats", stats.games, { wins: stats.wins })}
+            </Text>
+        </Box>
     )
 }
 

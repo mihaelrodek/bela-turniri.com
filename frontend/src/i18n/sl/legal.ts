@@ -110,7 +110,7 @@ export const legal: LegalDict = {
 
     "privacy.children.heading": "Otroci",
     "privacy.children.body":
-        "Storitev ni namenjena osebam, mlajšim od 16 let. Če ste mlajši od 16 let, lahko stran in aplikacije uporabljate izključno s privolitvijo in pod nadzorom staršev ali skrbnika.",
+        "Vsebina storitve je primerna za vse starosti (4+). Račun lahko samostojno odprejo osebe, stare 16 let ali več; mlajši račun odprejo s privolitvijo staršev ali skrbnika. Igranje kot gost, brez računa, nima starostne omejitve.",
 
     "privacy.changes.heading": "Spremembe pravilnika o zasebnosti",
     "privacy.changes.body":

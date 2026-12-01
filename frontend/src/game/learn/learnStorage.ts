@@ -91,3 +91,36 @@ export function markLearnFinished(identity: string): void {
         : { answer: "learn", at: now, finishedAt: now }
     writeStore(store)
 }
+
+/* ── Chapter progress (2026-10-28 rework) ────────────────────────────────
+   Which chapters of the tutorial this identity has finished, so the
+   contents page can tick them and "Nastavi" knows where to go. Same
+   per-identity map and the same tolerance of a missing storage. */
+
+const PROGRESS_KEY = "bela:learn:progress:v1"
+
+function readProgress(): Record<string, string[]> {
+    try {
+        const raw = localStorage.getItem(PROGRESS_KEY)
+        if (!raw) return {}
+        const parsed: unknown = JSON.parse(raw)
+        return parsed !== null && typeof parsed === "object" ? (parsed as Record<string, string[]>) : {}
+    } catch {
+        return {}
+    }
+}
+
+export function readChaptersDone(identity: string): readonly string[] {
+    const list = readProgress()[identity]
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : []
+}
+
+export function markChapterDone(identity: string, chapterId: string): void {
+    try {
+        const store = readProgress()
+        const list = new Set(readChaptersDone(identity))
+        list.add(chapterId)
+        store[identity] = [...list]
+        localStorage.setItem(PROGRESS_KEY, JSON.stringify(store))
+    } catch { /* best-effort */ }
+}
