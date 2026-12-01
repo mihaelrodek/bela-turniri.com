@@ -1,16 +1,17 @@
 name: Native Builds
 
+# Only on main (2026-12-01); a branch is built by hand via workflow_dispatch.
 on:
-  pull_request:
-    paths:
-      - "frontend/**"
-      - ".github/workflows/native.yml"
   push:
     branches: [main]
     paths:
       - "frontend/**"
       - ".github/workflows/native.yml"
   workflow_dispatch:
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   ios:

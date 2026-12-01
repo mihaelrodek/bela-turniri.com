@@ -134,7 +134,10 @@ class TournamentStartedAtTest {
                         "update pairs set is_eliminated = true where id = :id")
                 .setParameter("id", loserPairId).executeUpdate());
 
-        given().when().post("/tournaments/" + tournamentUuid + "/finish").then().statusCode(200);
+        // JSON content type: REST Assured labels a body-less POST as
+        // form-urlencoded, which the resource's class-level @Consumes(JSON)
+        // answers with 415. The SPA (axios) sends no such header.
+        given().contentType(ContentType.JSON).when().post("/tournaments/" + tournamentUuid + "/finish").then().statusCode(200);
 
         assertEquals(TournamentStatus.FINISHED, status());
         assertEquals(OLD.toInstant(), startedAt().toInstant(), "finish touched started_at");
@@ -145,7 +148,7 @@ class TournamentStartedAtTest {
     void resetToDraftClearsStartedAt() {
         set(TournamentStatus.STARTED, OLD);
 
-        given().when().post("/tournaments/" + tournamentUuid + "/reset").then().statusCode(200);
+        given().contentType(ContentType.JSON).when().post("/tournaments/" + tournamentUuid + "/reset").then().statusCode(200);
 
         assertEquals(TournamentStatus.DRAFT, status());
         assertNull(startedAt(), "reset left a stale started_at");

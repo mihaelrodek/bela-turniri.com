@@ -62,6 +62,7 @@ const ALLOWLIST_SET: ReadonlySet<string> = new Set(NAME_ALLOWLIST)
  *  rejected. Shared by client input handling and the server's last line of
  *  defence. */
 // Deliberately matching control code points (bidi overrides, zero-width, stray NULs).
+// eslint-disable-next-line no-control-regex, no-irregular-whitespace -- these characters ARE what the pattern removes
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F-\u009F​-‏‪-‮﻿]/g
 
 export function stripControlChars(input: string): string {
