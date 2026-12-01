@@ -245,6 +245,8 @@ export const forms: FormsDict = {
     "createTournament.template.loadListError": "Seznama turnirjev ni mogoče naložiti.",
     "createTournament.template.loadDetailsError": "Podatkov turnirja ni mogoče naložiti.",
     "createTournament.template.pick": "Naloži",
+    "createTournament.template.searchPlaceholder": "Išči po nazivu ali kraju",
+    "createTournament.template.noMatch": "Noben turnir ne ustreza iskanju.",
     "createTournament.template.applied.title": "Predloga naložena",
     "createTournament.template.applied.message": "Nastavitve iz \"{name}\" so uporabljene. Preveri datum, čas in ostale podrobnosti.",
 

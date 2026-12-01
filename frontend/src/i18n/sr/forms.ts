@@ -243,6 +243,8 @@ export const forms: FormsDict = {
     "createTournament.template.loadListError": "Spisak turnira nije moguće učitati.",
     "createTournament.template.loadDetailsError": "Podatke turnira nije moguće učitati.",
     "createTournament.template.pick": "Učitaj",
+    "createTournament.template.searchPlaceholder": "Traži po nazivu ili mestu",
+    "createTournament.template.noMatch": "Nijedan turnir ne odgovara pretrazi.",
     "createTournament.template.applied.title": "Šablon učitan",
     "createTournament.template.applied.message": "Podešavanja iz \"{name}\" su primenjena. Proveri datum, vreme i ostale detalje.",
 

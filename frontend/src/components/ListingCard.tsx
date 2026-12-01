@@ -139,14 +139,14 @@ function Poster({ item, priority }: { item: ListingTournament; priority: boolean
                     opacity={0.35}
                 />
                 <Text
-                    px={{ base: "84px", md: "120px" }}
+                    px={{ base: "72px", md: "88px" }}
                     textAlign="center"
                     fontFamily="heading"
-                    fontSize={{ base: "md", md: "xl" }}
+                    fontSize={{ base: "md", md: "lg" }}
                     fontWeight="semibold"
                     lineHeight="1.15"
                     letterSpacing="-0.015em"
-                    lineClamp={2}
+                    lineClamp={3}
                     userSelect="none"
                 >
                     {item.name}
@@ -188,15 +188,20 @@ function Poster({ item, priority }: { item: ListingTournament; priority: boolean
             />
             <Text
                 position="relative"
-                px={{ base: "84px", md: "120px" }}
+                // The side padding only has to clear the date chip (and its
+                // mirror, to stay centred). At 120 px a 400 px card left the
+                // name 160 px, and "Memorijalni turnir "Din…" was all that
+                // fitted (2026-12-01, owner) — so: less padding, one size
+                // down from md, and a third line before the ellipsis.
+                px={{ base: "72px", md: "88px" }}
                 textAlign="center"
-                fontSize={{ base: "md", md: "xl" }}
+                fontSize={{ base: "md", md: "lg" }}
                 fontWeight="bold"
                 lineHeight="1.15"
                 letterSpacing="-0.01em"
                 color="brand.contrast"
                 textShadow="0 1px 2px rgba(0,0,0,0.25)"
-                lineClamp={2}
+                lineClamp={3}
                 userSelect="none"
             >
                 {item.name}
