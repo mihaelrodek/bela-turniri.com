@@ -136,7 +136,6 @@ describe("strength: the bot beats random legal play", () => {
             if (state.winner === "A") botWins++
         }
         const rate = botWins / GAMES
-        // eslint-disable-next-line no-console
         console.log(`bot vs random baseline win rate: ${botWins}/${GAMES} = ${(rate * 100).toFixed(1)}%`)
         expect(rate).toBeGreaterThanOrEqual(0.6)
     }, 60_000)

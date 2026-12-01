@@ -136,8 +136,7 @@ function makeNameCandidate(rng: () => number): string | null {
 
 /* ─────────────────────────────── stats ───────────────────────────────── */
 
-const TARGET_KEYS = ["163", "501", "701", "1001"] as const
-type TargetKey = (typeof TARGET_KEYS)[number]
+type TargetKey = "163" | "501" | "701" | "1001"
 
 function record(games: number, wins: number): GameStatRecord {
     const losses = games - wins

@@ -4,9 +4,18 @@ name: CI
 # Goal is just to catch "doesn't compile" / "doesn't typecheck" / "doesn't
 # build" / "tests fail" before it reaches main, since there's no staging
 # environment.
+# Only on main (2026-12-01): every push to a feature branch plus its pull
+# request used to run this twice. Run it by hand for a branch when needed
+# (Actions → CI → Run workflow).
 on:
   push:
-  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to main makes the older run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:
