@@ -159,6 +159,10 @@ export default function SnowOverlay() {
         const ctx = canvas?.getContext("2d")
         if (!canvas || !ctx) return
         const rgb = dark ? "255,255,255" : "104,136,172"
+        // The snow now falls over text. White on a dark page stays light;
+        // the blue-grey of the light theme reads as ink blots on a cream
+        // row at full strength (2026-12-01, owner's list screenshot).
+        const strength = dark ? 1 : 0.55
         let w = 0
         let h = 0
         let dpr = 1
@@ -181,7 +185,7 @@ export default function SnowOverlay() {
                 const x = flakes.x[i] + Math.sin(t * flakes.sw[i] + flakes.ph[i]) * flakes.amp[i]
                 const y = flakes.y[i]
                 const r = flakes.r[i]
-                ctx.globalAlpha = flakes.a[i]
+                ctx.globalAlpha = flakes.a[i] * strength
                 if (flakes.crystal[i]) {
                     const cos = Math.cos(flakes.rot[i]) * dpr
                     const sin = Math.sin(flakes.rot[i]) * dpr

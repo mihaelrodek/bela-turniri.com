@@ -224,7 +224,7 @@ export const admin: AdminDict = {
     /* ─── AdminDashboardTab: Attach Pair Dialog ────────────────── */
     "dialog.attachPair.title": "Dodeli par uporabniku",
     "dialog.attachPair.pairLabel": "PAR",
-    "dialog.attachPair.userSearch.placeholder": "Išči po imenu in priimku…",
+    "dialog.attachPair.userSearch.placeholder": "Ime in priimek ali točen e-poštni naslov…",
     "dialog.attachPair.userFallback": "(brez imena)",
     "dialog.attachPair.userProfile": "/profil/{slug}",
     "dialog.attachPair.attachButton": "Dodeli",
@@ -234,7 +234,7 @@ export const admin: AdminDict = {
     "dialog.transferTournament.title": "Prenesi lastništvo turnirja",
     "dialog.transferTournament.tournamentLabel": "TURNIR",
     "dialog.transferTournament.currentOwner": "Trenutni lastnik: {owner}",
-    "dialog.transferTournament.userSearch.placeholder": "Išči po imenu in priimku…",
+    "dialog.transferTournament.userSearch.placeholder": "Ime in priimek ali točen e-poštni naslov…",
     "dialog.transferTournament.userFallback": "(brez imena)",
     "dialog.transferTournament.userProfile": "/profil/{slug}",
     "dialog.transferTournament.ownerBadge": "lastnik",

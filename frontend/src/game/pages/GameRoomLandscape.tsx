@@ -391,6 +391,11 @@ export default function GameRoomLandscape({
                 >
                     <TurnPill
                         bold
+                        // Phone: the corner is ≤ 180 px wide, one line of bold
+                        // text holds about "Bot Klara je na…". The block is
+                        // anchored at the bottom, so a second line grows up.
+                        // The tablet pins its own taller single line above.
+                        wrap={!tablet}
                         tone={turn.tone}
                         label={turn.label}
                         countdown={turn.pillCountdown}

@@ -232,7 +232,7 @@ export const admin: AdminDict = {
     /* ─── AdminDashboardTab: Attach Pair Dialog ────────────────── */
     "dialog.attachPair.title": "Attach pair to user",
     "dialog.attachPair.pairLabel": "PAIR",
-    "dialog.attachPair.userSearch.placeholder": "Search by first and last name…",
+    "dialog.attachPair.userSearch.placeholder": "Name or exact e-mail address…",
     "dialog.attachPair.userFallback": "(no name)",
     "dialog.attachPair.userProfile": "/profil/{slug}",
     "dialog.attachPair.attachButton": "Attach",
@@ -242,7 +242,7 @@ export const admin: AdminDict = {
     "dialog.transferTournament.title": "Transfer tournament ownership",
     "dialog.transferTournament.tournamentLabel": "TOURNAMENT",
     "dialog.transferTournament.currentOwner": "Current owner: {owner}",
-    "dialog.transferTournament.userSearch.placeholder": "Search by first and last name…",
+    "dialog.transferTournament.userSearch.placeholder": "Name or exact e-mail address…",
     "dialog.transferTournament.userFallback": "(no name)",
     "dialog.transferTournament.userProfile": "/profil/{slug}",
     "dialog.transferTournament.ownerBadge": "owner",

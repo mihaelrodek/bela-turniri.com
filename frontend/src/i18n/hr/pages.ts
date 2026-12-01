@@ -108,6 +108,7 @@ export const pages = {
     // --- Prikaz: mreža kartica ↔ popis redaka --------------------------------
     "tournaments.view.label": "Prikaz turnira",
     "tournaments.view.grid": "Mreža",
+    "tournaments.view.compact": "Pločice",
     "tournaments.view.list": "Popis",
 
     // --- Kartica turnira -----------------------------------------------------

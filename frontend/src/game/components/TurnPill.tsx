@@ -32,6 +32,7 @@ export default function TurnPill({
     reducedMotion = false,
     bold = false,
     align = "center",
+    wrap = false,
 }: {
     tone: TurnTone
     label: string
@@ -44,6 +45,12 @@ export default function TurnPill({
      *  tricks. Same size, same colours. */
     bold?: boolean
     align?: "start" | "center"
+    /** Let the words take a second line instead of ending in "…" (the
+     *  landscape phone's bottom-left corner, 2026-12-01, owner: "Bot Klara je
+     *  na…" told nobody what Klara was on). Only where nothing sits directly
+     *  under the line — above the portrait hand the row must keep its fixed
+     *  height, see below. */
+    wrap?: boolean
 }) {
     const skin = {
         you: { color: "brand.fg", weight: "bold" as const },
@@ -64,11 +71,12 @@ export default function TurnPill({
             // both means "Tvoj potez" ↔ "Bot Lucija je na potezu" swap the
             // words, never the row's height.
             lineHeight="20px"
-            h="20px"
+            h={wrap ? "auto" : "20px"}
+            minH="20px"
             fontWeight={bold ? "bold" : skin.weight}
             color={urgent && counting ? "danger" : skin.color}
             textAlign={align}
-            lineClamp={1}
+            lineClamp={wrap ? 2 : 1}
             transition="color 150ms ease"
             animation={urgent && counting && !reducedMotion ? `${URGENT_BLINK} 0.8s ease-in-out infinite` : undefined}
             aria-live="polite"
