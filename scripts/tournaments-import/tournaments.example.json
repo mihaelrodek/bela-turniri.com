@@ -1,0 +1,25 @@
+[
+    {
+        "name": "Božićni turnir u beli",
+        "startAt": "2026-12-20 18:00",
+        "location": "Caffe bar Primjer, Trg bana Jelačića 1, Varaždin",
+        "poster": "plakati/bozicni-varazdin.jpg",
+        "details": "Prijave do popunjenja mjesta.",
+        "maxPairs": 32,
+        "entryPrice": 20,
+        "repassagePrice": 10,
+        "repassageUntil": "SEMIFINALS",
+        "contactName": "Ivan",
+        "contactPhone": "+385 91 123 4567",
+        "rewardType": "FIXED",
+        "rewardFirst": 500,
+        "rewardSecond": 200,
+        "rewardThird": 100
+    },
+    {
+        "name": "Novogodišnji turnir",
+        "startAt": "2026-12-27 17:00",
+        "location": "Društveni dom, Čakovec",
+        "poster": "plakati/novogodisnji-cakovec.png"
+    }
+]

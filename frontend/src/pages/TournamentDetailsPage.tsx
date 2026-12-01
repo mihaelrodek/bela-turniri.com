@@ -42,6 +42,7 @@ import { invalidateTournamentLists } from "./tournament/cache"
 import { TournamentSideNav, TournamentTopBar } from "./tournament/TournamentChrome"
 import PairInfoDialog from "./tournament/dialogs/PairInfoDialog"
 import TournamentPageDialogs from "./tournament/dialogs/TournamentPageDialogs"
+import ManualFinishDialog from "./tournament/dialogs/ManualFinishDialog"
 import BracketSection from "./tournament/sections/BracketSection"
 import DetailsSection from "./tournament/sections/DetailsSection"
 import PairsSectionContainer from "./tournament/sections/PairsSectionContainer"
@@ -774,6 +775,7 @@ export default function TournamentDetailsPage() {
                             canFinishTournament={canFinishTournament}
                             finishingTournament={roundsCtl.finishingTournament}
                             onFinishTournament={roundsCtl.onFinishTournament}
+                            onOpenManualFinish={() => roundsCtl.setManualFinishOpen(true)}
                             showResetTournament={roundsCtl.showResetTournament}
                             resettingTournament={roundsCtl.resettingTournament}
                             onOpenResetTournament={() => roundsCtl.setResetTournamentOpen(true)}
@@ -837,6 +839,13 @@ export default function TournamentDetailsPage() {
                 onCancel={leaveGuard.cancel}
             />
 
+            <ManualFinishDialog
+                open={roundsCtl.manualFinishOpen}
+                busy={roundsCtl.finishingManually}
+                pairs={pairs}
+                onCancel={() => roundsCtl.setManualFinishOpen(false)}
+                onConfirm={(winnerPairId) => void roundsCtl.onFinishTournamentManually(winnerPairId)}
+            />
             <TournamentPageDialogs
                 tournamentName={t?.name}
                 deleteTournamentOpen={deleteTournamentOpen}

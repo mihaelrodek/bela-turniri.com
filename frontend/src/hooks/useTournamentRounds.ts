@@ -5,6 +5,7 @@ import {
     fetchTournamentDetails,
     fetchTournamentPairs,
     finishTournament,
+    finishTournamentManually,
     resetTournament as apiResetTournament,
     setAllowRepeats as apiSetAllowRepeats,
     startTournament,
@@ -100,6 +101,8 @@ export function useTournamentRounds({
 
     // Two-phase confirmations that replaced window.confirm().
     const [resetTournamentOpen, setResetTournamentOpen] = useState(false)
+    const [manualFinishOpen, setManualFinishOpen] = useState(false)
+    const [finishingManually, setFinishingManually] = useState(false)
     const [pendingHardResetRound, setPendingHardResetRound] = useState<number | null>(null)
     const [unpaidOpen, setUnpaidOpen] = useState(false)
     // Manual round generation — for the late-bracket stage.
@@ -571,6 +574,28 @@ export function useTournamentRounds({
     }
 
     /**
+     * "Završi ručno": the organiser closes the tournament by hand, with or
+     * without a winner. Structural, so it refuses offline like the others.
+     */
+    async function onFinishTournamentManually(winnerPairId: number | null) {
+        if (!uuid) return
+        if (finishingManually) return
+        if (!requireOnlineFor(tr("tournament.finish.notFinishedTitle"))) return
+        setFinishingManually(true)
+        try {
+            const updated = await finishTournamentManually(uuid, winnerPairId)
+            setT(updated)
+            setManualFinishOpen(false)
+            invalidateTournamentLists()
+        } catch (e) {
+            // Status untouched locally = still in sync; the interceptor toasted.
+            console.warn("Ručno završavanje turnira nije uspjelo", e)
+        } finally {
+            setFinishingManually(false)
+        }
+    }
+
+    /**
      * Reset the tournament: delete every round, back to DRAFT. Confirmation
      * is the ConfirmDialog mounted at the page root; this only runs once the
      * organiser has clicked "Potvrdi".
@@ -643,6 +668,7 @@ export function useTournamentRounds({
         startingTournament, finishingTournament, resettingTournament, hardResettingRound,
         // dialogs
         resetTournamentOpen, setResetTournamentOpen,
+        manualFinishOpen, setManualFinishOpen, finishingManually,
         pendingHardResetRound, setPendingHardResetRound,
         unpaidOpen, setUnpaidOpen,
         manualRoundOpen, setManualRoundOpen,
@@ -653,7 +679,7 @@ export function useTournamentRounds({
         onCreateRound, onClickManualRound, onConfirmManualRound, onManualRoundCreated,
         hardReset, finishWholeRound, toggleRoundCollapsed,
         // tournament
-        onStartTournament, onFinishTournament, onResetTournament, onToggleAllowRepeats,
+        onStartTournament, onFinishTournament, onFinishTournamentManually, onResetTournament, onToggleAllowRepeats,
         // derived
         sortedMatchesByRound, hasOngoingRound, tournamentStarted, showResetTournament,
     }
