@@ -1,5 +1,6 @@
 import { Badge, Box, HStack, Text, VStack } from "@chakra-ui/react"
 import { Link as RouterLink } from "react-router-dom"
+import { FaBookmark } from "react-icons/fa"
 import { FiAward, FiChevronRight, FiClock, FiMapPin, FiNavigation, FiTarget, FiUsers } from "react-icons/fi"
 import { useTranslation } from "../i18n"
 import { formatDistanceKm } from "../utils/distance"
@@ -81,9 +82,15 @@ function RulesChipLine({ rules }: { rules: RulesLine }) {
 export default function ListingRow({
     item,
     variant,
+    mine = false,
+    followed = false,
 }: {
     item: ListingTournament
     variant: ListingVariant
+    /** The viewer organised this tournament. */
+    mine?: boolean
+    /** The viewer follows this tournament ("Pratim"). */
+    followed?: boolean
 }) {
     const { t } = useTranslation()
     const dateParts = useDateParts()
@@ -118,12 +125,12 @@ export default function ListingRow({
                 px="3"
                 py="2.5"
                 rounded="l3" /* was xl */
-                borderWidth="1px"
-                borderColor="border.subtle"
+                borderWidth={mine ? "2px" : "1px"}
+                borderColor={mine ? "gold" : "border.subtle"}
                 bg="bg.panel"
                 opacity={finished ? 0.78 : 1}
                 transition="border-color .15s ease, box-shadow .15s ease, opacity .15s ease"
-                _hover={{ borderColor: "brand.emphasized", shadow: "card", opacity: 1 }}
+                _hover={{ borderColor: mine ? "gold" : "brand.emphasized", shadow: "card", opacity: 1 }}
             >
                 {/* Date tile — themed rather than white-on-poster: the row has
                     no image behind it, so it uses surface tokens and follows
@@ -156,6 +163,24 @@ export default function ListingRow({
                             plain "Nadolazeći" fallback is not shown at all —
                             in the upcoming list it says nothing the list does
                             not; a countdown, "U tijeku" or "Popunjeno" does. */}
+                        {mine && (
+                            <Badge size="sm" variant="solid" colorPalette="brand" flexShrink="0">
+                                {t("pages.tournaments.mine.badge")}
+                            </Badge>
+                        )}
+                        {followed && !mine && (
+                            <Box
+                                as="span"
+                                role="img"
+                                aria-label={t("pages.tournaments.follow.badge")}
+                                title={t("pages.tournaments.follow.badge")}
+                                color="brand.fg"
+                                display="inline-flex"
+                                flexShrink="0"
+                            >
+                                <FaBookmark size={12} />
+                            </Box>
+                        )}
                         {showStatus && <Badge
                             size="sm"
                             variant="subtle"

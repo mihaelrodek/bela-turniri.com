@@ -110,6 +110,22 @@ export async function fetchMyTournaments(opts?: { all?: boolean }): Promise<Tour
     return data
 }
 
+/** The caller's "Pratim" shortlist, newest start first. */
+export async function fetchFollowedTournaments(): Promise<TournamentCard[]> {
+    const { data } = await http.get<TournamentCard[]>("/tournaments/followed", { silent: true })
+    return data
+}
+
+/** Follow / unfollow — both idempotent on the server. No success toast: the
+ *  bookmark itself is the confirmation. */
+export async function followTournament(idOrSlug: string): Promise<void> {
+    await http.put(`/tournaments/${idOrSlug}/follow`, null, { silent: true })
+}
+
+export async function unfollowTournament(idOrSlug: string): Promise<void> {
+    await http.delete(`/tournaments/${idOrSlug}/follow`, { silent: true })
+}
+
 export async function fetchTournamentsCount(
     status: "finished" = "finished",
     q?: string,

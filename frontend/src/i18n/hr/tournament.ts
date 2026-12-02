@@ -240,6 +240,7 @@ export const tournament = {
 
     "poster.allowedTypes": "Dozvoljeno: JPG, PNG ili WEBP.",
     "poster.maxSize": "Maksimalna veličina je {mb} MB.",
+    "poster.open": "Prikaži cijeli plakat",
 
     // ═══════════════════════ Parovi tab ═══════════════════════
     "pairs.nameLabel": "Ime para",

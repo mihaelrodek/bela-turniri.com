@@ -93,8 +93,8 @@ export default function TableHeader({
 
             {spectators !== null && (
                 <Box position="absolute" insetEnd={`${endButtons * 32 + 4}px`} top="50%" transform="translateY(-50%)">
-                    <StatusChip label={t("game.table.spectatorCount", { count: spectators })}>
-                        <FiEye aria-hidden="true" size={11} />
+                    <StatusChip tone="outline" label={t("game.table.spectatorCount", { count: spectators })}>
+                        <FiEye aria-hidden="true" size={12} />
                         {spectators}
                     </StatusChip>
                 </Box>
@@ -302,10 +302,14 @@ export function StatusChip({
     label,
 }: {
     children: ReactNode
-    tone?: "muted" | "warn"
+    /** `outline` is the deal-history chip's look in the opposite corner
+     *  (`ScoreBoard`): green hairline, mono digits, no fill — so the two
+     *  corners of the header read as a pair (2026-12-02, owner). */
+    tone?: "muted" | "warn" | "outline"
     /** Spoken/hover text for a chip whose visible content is only an icon. */
     label?: string
 }) {
+    const outline = tone === "outline"
     return (
         <Flex
             align="center"
@@ -313,15 +317,19 @@ export function StatusChip({
             title={label}
             role={label ? "img" : undefined}
             aria-label={label}
-            px="1.5"
+            px={outline ? "2" : "1.5"}
             py="0.5"
+            minH={outline ? { base: "24px", md: "28px" } : undefined}
             rounded="full"
             flexShrink={0}
-            bg={tone === "warn" ? "live" : "bg.opaque"}
-            color={tone === "warn" ? "brand.950" : INK_MUTED}
+            bg={outline ? "transparent" : tone === "warn" ? "live" : "bg.opaque"}
+            color={outline ? TEAM.us : tone === "warn" ? "brand.950" : INK_MUTED}
             borderWidth="1px"
-            borderColor={tone === "warn" ? "live" : "bg.muted"}
-            fontSize="11px" // was 9px — 2026-10-14, HIG review: ≥ 11 pt
+            borderColor={outline ? "brand.300" : tone === "warn" ? "live" : "bg.muted"}
+            fontSize={outline ? "12px" : "11px"} // was 9px — 2026-10-14, HIG review: ≥ 11 pt
+            fontFamily={outline ? "mono" : undefined}
+            fontVariantNumeric={outline ? "tabular-nums" : undefined}
+            lineHeight={outline ? "1" : undefined}
             fontWeight="bold"
             textTransform="uppercase"
             letterSpacing="wide"

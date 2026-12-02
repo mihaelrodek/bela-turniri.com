@@ -260,6 +260,7 @@ export default function BracketSection(props: BracketSectionProps) {
     // before its first draw gets a final read-only state instead: FINISHED
     // must never offer a lifecycle action that would reopen play.
     if (!tournamentStarted) {
+        const startPassed = t.startAt != null && new Date(t.startAt).getTime() <= Date.now()
         return (
             <VStack align="stretch" gap="4">
                 {canEditTournament && !tournamentFinished && (
@@ -275,14 +276,20 @@ export default function BracketSection(props: BracketSectionProps) {
                                         {startBlockedReason}
                                     </Text>
                                 )}
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={onOpenManualFinish}
-                                    title={tr("tournament.finish.manualHint")}
-                                >
-                                    <FiFlag /> {tr("tournament.finish.manualButton")}
-                                </Button>
+                                {/* Only once the announced start has passed
+                                    (2026-12-02, owner): before it there is
+                                    nothing to close — the organiser deletes or
+                                    edits an upcoming tournament instead. */}
+                                {startPassed && (
+                                    <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        onClick={onOpenManualFinish}
+                                        title={tr("tournament.finish.manualHint")}
+                                    >
+                                        <FiFlag /> {tr("tournament.finish.manualButton")}
+                                    </Button>
+                                )}
                                 <Button
                                     size="sm"
                                     variant="solid"

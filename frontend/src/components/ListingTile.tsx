@@ -1,7 +1,8 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { Box, Flex, HStack, Image, Text, VStack } from "@chakra-ui/react"
 import { Link as RouterLink } from "react-router-dom"
-import { FiAward } from "react-icons/fi"
+import { FaBookmark } from "react-icons/fa"
+import { FiAward, FiClock, FiMapPin, FiUsers } from "react-icons/fi"
 import { useTranslation } from "../i18n"
 import { posterSrcSet } from "../utils/imageUrl"
 import {
@@ -32,6 +33,16 @@ import SuitMark from "./SuitMark"
 /** What the browser needs to pick the 480 px variant: the tile is at most
  *  half a phone's width and a sixth of a desktop's. */
 const TILE_POSTER_SIZES = "(min-width: 80em) 17vw, (min-width: 62em) 20vw, (min-width: 48em) 25vw, (min-width: 30em) 34vw, 50vw"
+
+/** One icon + one line of muted text, truncated. */
+function TileFact({ icon, numeric = false, children }: { icon: ReactNode; numeric?: boolean; children: ReactNode }) {
+    return (
+        <HStack gap="1" minW="0" color="fg.muted" fontSize="2xs">
+            <Box flexShrink="0" display="inline-flex">{icon}</Box>
+            <Text truncate fontVariantNumeric={numeric ? "tabular-nums" : undefined}>{children}</Text>
+        </HStack>
+    )
+}
 
 function TilePoster({ item, priority }: { item: ListingTournament; priority: boolean }) {
     const [loaded, setLoaded] = useState(false)
@@ -71,11 +82,17 @@ export default function ListingTile({
     item,
     variant,
     priority = false,
+    mine = false,
+    followed = false,
 }: {
     item: ListingTournament
     variant: ListingVariant
     /** Above the fold: load the poster eagerly. */
     priority?: boolean
+    /** The viewer organised this tournament. */
+    mine?: boolean
+    /** The viewer follows this tournament ("Pratim"). */
+    followed?: boolean
 }) {
     const { t } = useTranslation()
     const dateParts = useDateParts()
@@ -92,7 +109,14 @@ export default function ListingTile({
     const warm = () => prefetch(idOrSlug)
     // Only the two states a date cannot tell you.
     const flagged = status.kind === "live" || status.kind === "full"
-    const meta = [parts?.weekday, parts?.time, place].filter(Boolean).join(" · ")
+    const repassage = positiveAmount(item.repassagePrice)
+    const when = [parts?.weekday, parts?.time].filter(Boolean).join(" · ")
+    // Same rule as the list row: "0 / ∞" says nothing, so the count shows
+    // once somebody has signed up or the organiser has set a cap.
+    const pairs = !finished && typeof item.registeredPairs === "number"
+        && (item.registeredPairs > 0 || typeof item.maxPairs === "number")
+        ? `${item.registeredPairs} / ${typeof item.maxPairs === "number" ? item.maxPairs : "∞"}`
+        : null
 
     return (
         <RouterLink
@@ -107,13 +131,14 @@ export default function ListingTile({
                 h="100%"
                 rounded="l2"
                 overflow="hidden"
-                borderWidth="1px"
-                borderColor="border.subtle"
+                // The viewer's own tournament: gold frame, as on the big card.
+                borderWidth={mine ? "2px" : "1px"}
+                borderColor={mine ? "gold" : "border.subtle"}
                 bg="bg.panel"
                 transition="border-color .15s ease, box-shadow .15s ease"
-                _hover={{ borderColor: "brand.emphasized", shadow: "card" }}
+                _hover={{ borderColor: mine ? "gold" : "brand.emphasized", shadow: "card" }}
             >
-                <Box position="relative" aspectRatio="4 / 5" bg="bg.subtle" overflow="hidden"
+                <Box position="relative" aspectRatio="1 / 1" bg="bg.subtle" overflow="hidden"
                     filter={finished ? "grayscale(0.6)" : undefined}>
                     <TilePoster item={item} priority={priority} />
                     {parts && (
@@ -140,6 +165,41 @@ export default function ListingTile({
                                 </Text>
                             )}
                         </VStack>
+                    )}
+                    {mine && (
+                        <Text
+                            position="absolute"
+                            top="1.5"
+                            right="1.5"
+                            px="1.5"
+                            py="0.5"
+                            rounded="l1"
+                            fontSize="2xs"
+                            fontWeight="bold"
+                            bg="brand.solid"
+                            color="brand.contrast"
+                            boxShadow="0 1px 4px rgba(42,33,26,0.28)"
+                        >
+                            {t("pages.tournaments.mine.badge")}
+                        </Text>
+                    )}
+                    {followed && !mine && (
+                        <Box
+                            role="img"
+                            aria-label={t("pages.tournaments.follow.badge")}
+                            title={t("pages.tournaments.follow.badge")}
+                            position="absolute"
+                            top="1.5"
+                            right="1.5"
+                            p="1.5"
+                            rounded="full"
+                            bg="bg.panel"
+                            color="brand.fg"
+                            display="inline-flex"
+                            boxShadow="0 1px 4px rgba(42,33,26,0.28)"
+                        >
+                            <FaBookmark size={11} />
+                        </Box>
                     )}
                     {flagged && (
                         <Text
@@ -173,26 +233,37 @@ export default function ListingTile({
                     >
                         {item.name}
                     </Text>
-                    <Text fontSize="2xs" color="fg.muted" truncate>
-                        {meta || "—"}
-                    </Text>
+                    {/* A square poster (was 4:5) pays for three lines of facts
+                        (2026-12-01, owner: "vidi se premalo detalja"): when,
+                        where, how many pairs — then the fees. */}
+                    <TileFact icon={<FiClock size={11} />} numeric>{when || "—"}</TileFact>
+                    {place && <TileFact icon={<FiMapPin size={11} />}>{place}</TileFact>}
+                    {pairs && <TileFact icon={<FiUsers size={11} />} numeric>{pairs}</TileFact>}
                     {finished ? (
                         winner && (
-                            <HStack gap="1" color="yellow.fg" fontSize="2xs" fontWeight="semibold" minW="0">
+                            <HStack gap="1" color="yellow.fg" fontSize="2xs" fontWeight="semibold" minW="0" mt="auto" pt="1">
                                 <FiAward size={11} />
                                 <Text truncate>{winner}</Text>
                             </HStack>
                         )
                     ) : (
-                        <Text
-                            fontSize="xs"
-                            fontWeight="bold"
-                            color={price ? "brand.fg" : "fg.muted"}
-                            fontFamily={price ? "mono" : undefined}
-                            fontVariantNumeric={price ? "tabular-nums" : undefined}
-                        >
-                            {price ?? t("pages.tournaments.card.freeEntry")}
-                        </Text>
+                        <HStack gap="1.5" align="baseline" minW="0" mt="auto" pt="1">
+                            <Text
+                                fontSize="sm"
+                                fontWeight="bold"
+                                color={price ? "brand.fg" : "fg.muted"}
+                                fontFamily={price ? "mono" : undefined}
+                                fontVariantNumeric={price ? "tabular-nums" : undefined}
+                                flexShrink="0"
+                            >
+                                {price ?? t("pages.tournaments.card.freeEntry")}
+                            </Text>
+                            {price && repassage && (
+                                <Text fontSize="2xs" color="fg.muted" truncate>
+                                    + {repassage} {t("pages.tournaments.card.repassageLabel")}
+                                </Text>
+                            )}
+                        </HStack>
                     )}
                 </VStack>
             </VStack>
@@ -204,8 +275,8 @@ export default function ListingTile({
 export function ListingTileSkeleton() {
     return (
         <Box rounded="l2" borderWidth="1px" borderColor="border.subtle" bg="bg.subtle" overflow="hidden">
-            <Box aspectRatio="4 / 5" />
-            <Box h="62px" />
+            <Box aspectRatio="1 / 1" />
+            <Box h="104px" />
         </Box>
     )
 }

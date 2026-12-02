@@ -83,6 +83,7 @@ public class TournamentController {
 
     @Inject TournamentsRepository tournamentsRepo;
     @Inject PairsRepository pairRepo;
+    @Inject hr.mrodek.apps.bela_turniri.repository.TournamentFollowRepository followRepo;
 
     @Inject QrCodeRenderer qrCodeRenderer;
     @Inject hr.mrodek.apps.bela_turniri.services.MessageService messages;
@@ -558,6 +559,50 @@ public class TournamentController {
                 ));
 
         return tournamentMapper.toCardList(items, counts);
+    }
+
+    /**
+     * "Pratim" — the caller's own shortlist, newest start first (2026-12-02).
+     * Private to the caller; declared before {@code /{uuid}} like "mine".
+     */
+    @GET
+    @Path("/followed")
+    @Authenticated
+    public List<TournamentCardDto> followed() {
+        String uid = currentUser.requireUid();
+        List<Tournaments> items = tournamentsRepo.findFollowedByOrderByStartAtDesc(uid);
+        if (items.isEmpty()) return List.of();
+
+        List<Long> ids = items.stream().map(Tournaments::getId).toList();
+        Map<Long, Long> counts = pairRepo.countByTournamentIds(ids).stream()
+                .collect(Collectors.toMap(
+                        r -> (Long) r[0],
+                        r -> (Long) r[1]
+                ));
+
+        return tournamentMapper.toCardList(items, counts);
+    }
+
+    /** Follow a tournament. Idempotent: following twice is still one follow. */
+    @PUT
+    @Path("/{uuid}/follow")
+    @Authenticated
+    @Transactional
+    public Response follow(@PathParam("uuid") String idOrSlug) {
+        String uid = currentUser.requireUid();
+        followRepo.follow(uid, access.load(idOrSlug).getId());
+        return Response.noContent().build();
+    }
+
+    /** Unfollow. Idempotent: unfollowing something not followed is a no-op. */
+    @DELETE
+    @Path("/{uuid}/follow")
+    @Authenticated
+    @Transactional
+    public Response unfollow(@PathParam("uuid") String idOrSlug) {
+        String uid = currentUser.requireUid();
+        followRepo.unfollow(uid, access.load(idOrSlug).getId());
+        return Response.noContent().build();
     }
 
     @GET

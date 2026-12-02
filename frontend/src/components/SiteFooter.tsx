@@ -67,6 +67,11 @@ export default function SiteFooter(props: BoxProps) {
         || pathname.startsWith("/blok")
     ) return null
 
+    // Sign-in / sign-up (2026-12-02, owner): MobileTabBar hides itself there,
+    // so the 100px this footer reserves for it on a phone was dead space
+    // under the form — and the only reason a form that fits could be scrolled.
+    const noTabBar = pathname.startsWith("/prijava") || pathname.startsWith("/registracija")
+
     return (
         <Box
             as="footer"
@@ -85,7 +90,7 @@ export default function SiteFooter(props: BoxProps) {
             // The games app's native shell (2026-10-14, design review): its
             // tab bar is 49 pt, not the web bar's raised 100 px, and App.tsx
             // already folds it into `--safe-bottom` for the page.
-            mb={NATIVE_TAB_BAR ? "var(--safe-bottom)" : "calc(100px + var(--safe-bottom))"}
+            mb={NATIVE_TAB_BAR || noTabBar ? "var(--safe-bottom)" : "calc(100px + var(--safe-bottom))"}
             // Desktop: always on screen, pinned to the viewport bottom
             // (2026-09-29, owner). `sticky`, not `fixed`: it stays the last
             // in-flow child of App.tsx's 100dvh column, so it never covers the

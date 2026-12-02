@@ -11,6 +11,7 @@ import {
 import { FaQrcode } from "react-icons/fa"
 
 import { useAuth } from "../../auth/authContextValue"
+import FollowButton from "../../components/FollowButton"
 import ReportDialog from "../../components/ReportDialog"
 import SyncIndicator from "../../components/SyncIndicator"
 import TournamentResultsCard from "../../components/TournamentResultsCard"
@@ -129,6 +130,7 @@ export function TournamentTopBar({
                             <FiEdit2 />
                         </IconButton>
                     )}
+                    <FollowButton tournament={t} />
                     <ShareButton url={shareUrl} title={t.name} iconOnly />
                     {/* Everything that doesn't fit a 390px header row. A menu
                         rather than a fourth and fifth icon: the title needs the
@@ -236,6 +238,7 @@ export function TournamentSideNav({
             }
             iconActions={
                 <>
+                    <FollowButton tournament={t} />
                     <ShareButton url={shareUrl} title={t.name} iconOnly />
                     <AddToCalendarButton t={t} iconOnly />
                     <IconButton

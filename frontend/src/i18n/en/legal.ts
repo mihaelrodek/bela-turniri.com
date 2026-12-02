@@ -12,7 +12,7 @@ export const legal: LegalDict = {
     "privacy.documentDescription":
         "Privacy Policy for bela-turniri.com: what data we collect, why we process it, and what rights you have.",
     "privacy.title": "Privacy Policy",
-    "privacy.lastUpdated": "Last updated: September 13, 2026.",
+    "privacy.lastUpdated": "Last updated: December 1, 2026.",
     "privacy.intro":
         "This document describes what personal data we collect through bela-turniri.com and our mobile apps, the purposes for which we process it, and what rights you have regarding it.",
 
@@ -26,11 +26,13 @@ export const legal: LegalDict = {
     "privacy.dataCollected.item.account":
         "Account data — you sign in through Firebase Authentication using email and password, a Google account, or (on iOS devices) Apple ID; we store your email, name, and unique user identifier (UID).",
     "privacy.dataCollected.item.profile":
-        "Profile data — your publicly shown name, profile URL (slug), optional phone number and country, optional profile photo (stored on our own object storage server (MinIO), not with a third party), an optional chosen cartoon avatar, your username for online Bela (Belot), and your chosen language and interface theme.",
+        "Profile data — your publicly shown name, profile URL (slug), optional phone number and country, optional profile photo, an optional chosen cartoon avatar, your username for online Bela (Belot), and your chosen language and interface theme. Your profile URL is generated automatically from the part of your e-mail address before the @ sign and is publicly visible in the link to your profile. Your phone number is visible only to you, unless you choose to show it to signed-in users who open your profile.",
     "privacy.dataCollected.item.tournament":
-        "Tournament data — the tournament name, poster, location, and price list entered by the organizer, plus pair names. An anonymous pair registration (without signing in) also collects a contact phone number that is visible only to the tournament organizer, and generates a unique claim link for that pair.",
+        "Tournament data — the tournament name, poster, location, and price list entered by the organizer, plus pair names. An anonymous pair registration (without signing in) also collects a contact phone number that is visible only to the tournament organizer, and generates a unique claim link for that pair. The site operator may also list a publicly announced tournament based on its publicly posted poster, together with the contact details shown on that poster; the organiser can ask through the contact form to take the tournament over or to have it removed.",
+    "privacy.dataCollected.item.follows":
+        "Followed tournaments — if you mark a tournament as followed, that list is stored with your account so that followed tournaments appear at the top of the list and on your profile. Only you can see the list; an organiser cannot see who follows their tournament.",
     "privacy.dataCollected.item.media":
-        "Photos and posters — tournament posters and profile photos are stored on an object storage server (MinIO) on the site operator's infrastructure.",
+        "Photos and posters — tournament posters and profile photos are stored in the Cloudflare R2 object storage service (Cloudflare, Inc.), in a private bucket, and are served through our own server.",
     "privacy.dataCollected.item.location":
         "Device location — the \"tournaments nearby\" feature, at your request, retrieves your device's approximate (city-level) location and uses it only locally, on the device, to sort and filter the tournament list; this location is never sent to our server.",
     "privacy.dataCollected.item.addressSearch":
@@ -38,11 +40,11 @@ export const legal: LegalDict = {
     "privacy.dataCollected.item.mapTiles":
         "Map — map tiles are fetched from CARTO or OpenFreeMap; each such request reveals to those services the approximate map area you're viewing and your IP address.",
     "privacy.dataCollected.item.push":
-        "Push notifications — if you allow notifications, we store a technical subscription: the Web Push subscription address (endpoint) in your browser, or a Firebase Cloud Messaging (FCM) device token in the mobile apps, and, during an online game, a token for Live Activity (iOS) or Android Live Update. We delete the token when you turn off notifications, when the sending server reports the token as invalid, or when your account is deleted.",
+        "Push notifications — if you allow notifications, we store a technical subscription: the Web Push subscription address (endpoint) in your browser, or a Firebase Cloud Messaging (FCM) device token in the mobile apps, and, during an online game, a token for Live Activity (iOS) or Android Live Update. We delete the token when you turn off notifications, when the sending server reports the token as invalid, or when your account is deleted. On Huawei devices without Google services, Huawei Push Kit is used instead of FCM.",
     "privacy.dataCollected.item.game":
         "Game data — waiter access codes, drink bills, and match results entered by organizers and waiters during a tournament.",
     "privacy.dataCollected.item.onlineGame":
-        "Online Bela — if you play online Bela, game results and statistics are stored with your account. If you play as a guest, an anonymous identifier is assigned and stored locally in the browser, and on iOS devices in the Keychain, so the identifier survives a reinstall of the app. You can change the name you use in the game at most once every 7 days.",
+        "Online Bela — if you play online Bela, game results and statistics are stored with your account. If you play as a guest, an anonymous identifier is assigned and stored locally in the browser, and on iOS devices in the Keychain, so the identifier survives a reinstall of the app. You can change the name you use in the game at most once every 7 days. With each game we also store a record of how it was played (the cards played), kept for 180 days to resolve reports and troubleshoot problems, and records of abandoned games, from which the reliability score (\"karma\") shown to players at the same table is calculated. We also log technical game events (room opened, game started, completed or abandoned) to monitor the service.",
     "privacy.dataCollected.item.analytics":
         "Analytics — we use Google Analytics 4 only on the bela-turniri.com website, and only after you give consent via the consent banner; analytics isn't used in the mobile apps.",
     "privacy.dataCollected.item.logs":
@@ -50,7 +52,7 @@ export const legal: LegalDict = {
     "privacy.dataCollected.item.device":
         "Data on your device — local storage (localStorage) and the offline cache are kept only on your device.",
     "privacy.dataCollected.item.contactForm":
-        "Contact form — name, email, subject, message, and your IP address. We delete the IP address no later than 30 days after receiving the message, and the full message no later than 12 months after receiving it.",
+        "Contact form — name, email, subject, message, and your IP address. We delete the IP address no later than 30 days after receiving the message, and the full message no later than 12 months after receiving it. The message is forwarded to the site operator by e-mail through the Resend service.",
     "privacy.dataCollected.item.reports":
         "Reports and blocks — when you report a tournament, pair, or profile, we store the reason for the report, your optional message, and your account identifier as the reporter, until the report is resolved. Blocking another user is stored with your account to enforce the block; reports are reviewed by the site operator.",
 
@@ -72,9 +74,11 @@ export const legal: LegalDict = {
     "privacy.recipients.body3":
         "To display the map we use the map-tile providers CARTO or OpenFreeMap, which learn your IP address and the approximate displayed area each time the map is shown.",
     "privacy.recipients.body4":
-        "To send push notifications we use standard browser services (Web Push), Firebase Cloud Messaging (Google), and, for iOS Live Activity and Android Live Update, the corresponding device manufacturer and operating system services.",
+        "To send push notifications we use standard browser services (Web Push), Firebase Cloud Messaging (Google), and, for iOS Live Activity and Android Live Update, the corresponding device manufacturer and operating system services. On Huawei devices, notifications are sent through Huawei Push Kit (Huawei).",
     "privacy.recipients.body5":
         "The site is hosted on a server run by the site operator; data isn't sold or shared with third parties for marketing purposes.",
+    "privacy.recipients.body7":
+        "We store photos and posters in Cloudflare R2 (Cloudflare, Inc.), and contact form messages are forwarded to the operator by e-mail through Resend (Resend, Inc.). These providers process the data as processors, on our behalf.",
     "privacy.recipients.body6":
         "Public tournament and player profile pages are available to everyone on the internet and can be indexed by search engines (e.g., Google) — only publish data you're willing to make public.",
 
@@ -82,13 +86,13 @@ export const legal: LegalDict = {
     "privacy.retention.body":
         "We keep data for as long as your account is active or as long as there's a legitimate purpose for keeping it (e.g., tournament history). After account deletion or at your request, we delete or anonymize personal data within a reasonable period, unless a longer retention period is required by law.",
     "privacy.retention.body2":
-        "Exceptions with specific deadlines: the IP address from the contact form is deleted no later than 30 days after the message is received, and the full message no later than 12 months after receipt; user reports are kept until resolved.",
+        "Exceptions with specific deadlines: the IP address from the contact form is deleted no later than 30 days after the message is received, and the full message no later than 12 months after receipt; user reports are kept until resolved. The record of an online Bela (Belot) game is kept for 180 days.",
 
     "privacy.accountDeletion.heading": "Account deletion",
     "privacy.accountDeletion.body1":
         "You can start deleting your account yourself, at any time, on the profile page via the \"Delete account\" option.",
     "privacy.accountDeletion.body2":
-        "Deletion means anonymization: we remove your profile data, photo, phone number, settings, saved score pad history, and push subscriptions, and your Firebase account is deleted.",
+        "Deletion means anonymization: we remove your profile data, photo, phone number, settings, saved score pad history, and push subscriptions, and your Firebase account is deleted. Your list of followed tournaments is deleted as well.",
     "privacy.accountDeletion.body3":
         "Tournaments you organized and results involving other players are kept, labeled \"Deleted user\" instead of your name — because other players' data and tournament history must remain intact.",
 
@@ -120,13 +124,13 @@ export const legal: LegalDict = {
     "terms.documentTitle": "Terms of Use — bela-turniri.com",
     "terms.documentDescription": "Terms of Use for bela-turniri.com.",
     "terms.title": "Terms of Use",
-    "terms.lastUpdated": "Last updated: September 13, 2026.",
+    "terms.lastUpdated": "Last updated: December 1, 2026.",
     "terms.intro":
         "By using bela-turniri.com and our mobile apps, you agree to these Terms of Use. If you don't agree with them, please don't use the service.",
 
     "terms.service.heading": "Description of the service",
     "terms.service.body":
-        "bela-turniri.com is a free platform for organizing Bela (Belot) tournaments: registering and browsing tournaments, registering pairs, drawing rounds, entering results, tallying drink bills, public player profiles, and online Bela.",
+        "bela-turniri.com is a free platform for organizing Bela (Belot) tournaments: registering and browsing tournaments, registering pairs, drawing rounds, entering results, tallying drink bills, public player profiles, and online Bela. The service also includes following selected tournaments and the Blok scorepad for keeping score.",
 
     "terms.accounts.heading": "Accounts",
     "terms.accounts.body1":
@@ -143,6 +147,10 @@ export const legal: LegalDict = {
         "If an organizer enters personal data of third parties (e.g., names and phone numbers of players or contact persons), they must first obtain that person's consent and inform them about the processing of that data in accordance with personal data protection regulations.",
     "terms.organiserContent.body3":
         "A contact phone number entered during an anonymous pair registration is visible only to the tournament organizer.",
+    "terms.organiserContent.body4":
+        "The site operator may also publish a publicly announced tournament based on its publicly posted poster. The organiser of such a tournament may ask for it to be transferred to their account or removed.",
+    "terms.organiserContent.body5":
+        "A tournament that has not been marked as finished is automatically marked as finished 24 hours after its announced start if there has been no activity in it during that time. The organiser can also mark a tournament as finished manually.",
 
     "terms.prohibitedConduct.heading": "Prohibited conduct",
     "terms.prohibitedConduct.body":
@@ -150,13 +158,15 @@ export const legal: LegalDict = {
 
     "terms.reportsAndBlocking.heading": "Reports and blocking users",
     "terms.reportsAndBlocking.body":
-        "Users can report a tournament, pair, or profile that violates these terms, providing a reason and an optional message, and can block other users. Reports are reviewed by the site operator, who takes appropriate action as needed, including account termination as described in the \"Account termination\" section.",
+        "Users can report a tournament, pair, or profile that violates these terms, providing a reason and an optional message, and can block other users. Reports are reviewed by the site operator, who takes appropriate action as needed, including account termination as described in the \"Account termination\" section. The same applies to players in the online game.",
 
     "terms.onlineGame.heading": "Online Bela",
     "terms.onlineGame.body1":
         "bela-turniri.com also offers online Bela, in which game results and statistics are stored with your account or, if you play as a guest, with an anonymous device identifier.",
     "terms.onlineGame.body2":
         "The game doesn't include in-app purchases or playing for money or any other property value — it's played purely for fun and to keep statistics.",
+    "terms.onlineGame.body3":
+        "Abandoning a game in progress is recorded and lowers the reliability score (\"karma\") shown to players at the same table. The record of a game is kept for 180 days and may be reviewed when resolving reports.",
 
     "terms.payments.heading": "Payments",
     "terms.payments.body":
@@ -190,7 +200,7 @@ export const legal: LegalDict = {
     "deletion.documentDescription":
         "How to delete your user account on {site}: what data is deleted, what stays, and how to request deletion without the app installed.",
     "deletion.title": "Account deletion",
-    "deletion.lastUpdated": "Last updated: September 20, 2026.",
+    "deletion.lastUpdated": "Last updated: December 1, 2026.",
     "deletion.intro":
         "This page explains how to delete your user account on {site}, what data is deleted in the process, what stays and why, and how to request deletion if you don't have the app installed.",
 
@@ -228,6 +238,8 @@ export const legal: LegalDict = {
         "Score pad — saved score history, both on the server and locally on the device you're deleting from.",
     "deletion.deleted.item.blocks":
         "Blocked users — the list is cleared in both directions.",
+    "deletion.deleted.item.follows":
+        "Followed tournaments — the list of tournaments you follow.",
     "deletion.deleted.item.reliability":
         "Karma and records of abandoned games in online Bela.",
     "deletion.deleted.item.pairPhone":

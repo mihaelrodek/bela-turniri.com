@@ -276,7 +276,7 @@ export const game = {
     "lobby.create.private": "Privatna igra",
     "create.quick.name": "Brza 163",
     "create.quick.title": "Brza igra",
-    "create.quick.description": "Prvi do 163\nNajviše 3 dijeljenja, nakon trećeg pobjeđuje par s više bodova\nNasumičan prvi djelitelj\nNema zvanja, vrijedi samo bela",
+    "create.quick.description": "Prvi do 163\nNajviše 3 dijeljenja, nakon trećeg pobjeđuje par s više bodova, nasumičan prvi djelitelj\nNema zvanja, vrijedi samo bela",
     "create.standard.title": "Klasična igra",
     "create.standard.description": "Prvi do {target}\nDijeli se dok jedan par ne prijeđe cilj\nZvanja i bela vrijede\nPravila mijenjaš pod „Dodatne opcije”",
     // Short label for the quick-play (163) discipline in tight stat pills —
@@ -702,7 +702,7 @@ export const game = {
     "learn.title": "Nauči kartati belu",
     "learn.metaTitle": "Nauči kartati belu — lekcije i probna partija",
     "learn.metaDescription": "Nauči belu korak po korak: boje, jačina karata, adut, zvanja i bodovanje, pa odigraj probnu partiju s botovima.",
-    "learn.settingsRow": "Nauči kartati belu",
+    "learn.settingsRow": "Nauči kartati",
     "learn.settingsRowHint": "Kratke lekcije i probna partija s botovima.",
     "learn.prompt.title": "Znaš li kartati belu?",
     "learn.prompt.body": "Ako ne znaš, naučit ćemo te u nekoliko minuta, a onda te čeka probna partija s botovima.",

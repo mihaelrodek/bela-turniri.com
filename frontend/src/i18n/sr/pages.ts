@@ -82,6 +82,17 @@ export const pages: PagesDict = {
     "tournaments.view.grid": "Mreža",
     "tournaments.view.compact": "Pločice",
     "tournaments.view.list": "Lista",
+    "tournaments.mine.badge": "Moj turnir",
+    "tournaments.mine.filter": "Moji turniri",
+    "tournaments.follow.follow": "Prati turnir",
+    "tournaments.follow.unfollow": "Prestani da pratiš",
+    "tournaments.follow.filter": "Pratim",
+    "tournaments.follow.badge": "Pratim",
+    "tournaments.follow.heading": "Praćeni turniri",
+    "tournaments.follow.empty": "Još ne pratiš nijedan turnir. Otvori turnir i dodirni oznaku za praćenje.",
+    "tournaments.follow.followed": "Pratiš turnir",
+    "tournaments.follow.followedHint": "Naći ćeš ga na vrhu spiska i na svom profilu.",
+    "tournaments.follow.unfollowed": "Više ne pratiš turnir",
 
     // --- Kartica turnira -----------------------------------------------------
     "tournaments.card.fillLabel": "Popunjenost",

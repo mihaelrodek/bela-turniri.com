@@ -81,6 +81,12 @@ export const qk = {
     tournamentPairsDeleted: (uuid: string) => ["tournamentPairsDeleted", uuid] as const,
     rounds: (uuid: string) => ["rounds", uuid] as const,
     cjenik: (uuid: string) => ["cjenik", uuid] as const,
+    /** Tournaments the signed-in user organised (`GET /tournaments/mine`) —
+     *  marks "Moj turnir" on the listing. Per account, never persisted. */
+    myTournaments: (uid: string) => ["myTournaments", uid] as const,
+    /** Tournaments the signed-in user follows (`GET /tournaments/followed`,
+     *  "Pratim"). Per account, never persisted. */
+    followedTournaments: (uid: string) => ["followedTournaments", uid] as const,
     /** The signed-in user's own profile — one shared entry (see hooks/useMyProfile). */
     profile: ["profile"] as const,
     /**
@@ -159,6 +165,8 @@ export const qk = {
 export const NON_PERSISTED_KEY_ROOTS: ReadonlySet<string> = new Set([
     "profile",
     "admin",
+    "myTournaments",
+    "followedTournaments",
     // The signed-in user's block list — names and avatars of people they
     // chose to hide, and about as personal as this app's data gets.
     "blocks",

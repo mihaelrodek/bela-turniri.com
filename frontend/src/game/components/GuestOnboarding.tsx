@@ -109,6 +109,19 @@ const WEB_FAN = isNative
     ? {}
     : { "--onb-fan": "1", [SHORT_WEB]: { "--onb-fan": "0.8" }, "@media (max-height: 760px)": { "--onb-fan": "0.68" } }
 
+/* Web, on a phone (2026-12-02, owner: "neka bude cijelom širinom", "na dnu
+   previše praznog", "ne vidi se tekst"): the card is the screen. It runs
+   edge to edge (the page container's 16 px gutter and 24 px padding are
+   cancelled), has no radius or shadow, and is exactly as tall as the room
+   between the site header and the bottom tab bar — so a short step has no
+   empty band under it and a long one scrolls inside the card instead of
+   sliding its last line under the tab bar. 599 px = just under `NAV_TOP`,
+   from which there is no bottom bar. Listed LAST in each css object so it
+   beats the `SHORT_WEB` tier, which a phone also matches. */
+const PHONE_WEB = "@media (max-width: 599px)"
+const PHONE_WEB_H = "calc(100dvh - var(--nav-h, 48px) - var(--safe-top, 0px) - 100px - var(--safe-bottom, 0px))"
+const onPhoneWeb = (styles: SystemStyleObject): SystemStyleObject => (isNative ? {} : { [PHONE_WEB]: styles })
+
 /** The welcome fan: four aces, one per suit, the way a hand is held. */
 const FAN: { card: Card; deg: number; x: number; y: number }[] = [
     { card: "AHERC", deg: -18, x: -78, y: 14 },
@@ -324,7 +337,21 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
             rounded: "l3",
             overflow: "hidden",
             shadow: "card",
-            css: { ...SHELL, ...WEB_FAN, ...onShortWeb({ my: "0", minH: "min(640px, calc(100dvh - 100px))" }) },
+            css: {
+                ...SHELL,
+                ...WEB_FAN,
+                ...onShortWeb({ my: "0", minH: "min(640px, calc(100dvh - 100px))" }),
+                ...onPhoneWeb({
+                    mx: "-4",
+                    my: "-6",
+                    maxW: "none",
+                    rounded: "0",
+                    shadow: "none",
+                    minH: PHONE_WEB_H,
+                    h: PHONE_WEB_H,
+                    overflowY: "auto",
+                }),
+            },
         }
 
     const flow = (
@@ -409,7 +436,12 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                 minH={compactHero ? "96px" : "190px"}
                 px="6"
                 aria-hidden="true"
-                css={{ ...onTablet({ flex: "0 0 auto", minH: "auto", mt: "auto", pb: "var(--onb-gap)" }), ...onShortWeb({ minH: "auto", py: "2" }) }}
+                css={{
+                    ...onTablet({ flex: "0 0 auto", minH: "auto", mt: "auto", pb: "var(--onb-gap)" }),
+                    ...onShortWeb({ minH: "auto", py: "2" }),
+                    // The long steps (avatar grid, sign-in) need the room.
+                    ...onPhoneWeb(step >= 2 ? { flex: "0 0 auto", minH: "auto", py: "2" } : { minH: "auto", py: "2" }),
+                }}
             >
                 {step === 0 ? (
                     <VStack gap="4">
@@ -455,7 +487,7 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                             borderColor="whiteAlpha.900"
                             bg="bg.panel"
                             shadow="0 12px 28px rgba(0,0,0,0.35)"
-                            css={{ animation: reducedMotion ? undefined : `${FADE_IN} 180ms ease-out both`, ...onShortWeb({ zoom: step === 4 ? "0.6" : "0.85" }) }}
+                            css={{ animation: reducedMotion ? undefined : `${FADE_IN} 180ms ease-out both`, ...onShortWeb({ zoom: step === 4 ? "0.6" : "0.85" }), ...onPhoneWeb(step >= 2 ? { zoom: "0.6" } : {}) }}
                         >
                             <BelaAvatar id={avatar} size={compactHero ? "64px" : tablet ? "144px" : "112px"} />
                         </Box>
@@ -566,7 +598,7 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                                 <Heading size="2xl" lineHeight="1.15">{t("game.onboarding.avatarTitle")}</Heading>
                                 <Text color="fg.muted">{t("game.onboarding.avatarHint")}</Text>
                             </VStack>
-                            <Box maxH="34vh" overflowY="auto" mx="-1" px="1" py="1">
+                            <Box maxH="34vh" overflowY="auto" mx="-1" px="1" py="1" css={onPhoneWeb({ maxH: "none", overflowY: "visible" })}>
                                 <AvatarPicker value={avatar} onChange={setAvatar} size="52px" label={t("game.guest.avatar")} />
                             </Box>
                             <Button colorPalette="brand" size="xl" disabled={!validation.ok} onClick={() => go(3)}>

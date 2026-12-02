@@ -33,7 +33,10 @@ export default function WhatsNewFab() {
 
     // Not in the games app's native shell at all (2026-10-28, owner): the
     // floating button sat on the tab bar. "Što je novo" stays in Postavke.
+    // Not over the sign-in / sign-up form either (2026-12-02, owner): it sat
+    // on the submit button, and news means little before there is an account.
     const hidden = NATIVE_TAB_BAR || isGameRoute(pathname) || pathname.startsWith("/blok")
+        || pathname.startsWith("/prijava") || pathname.startsWith("/registracija")
     if (hidden) return null
 
     const label = t("whatsNew.fab.ariaLabel")

@@ -4,6 +4,89 @@ import { LATEST_VERSION } from "./latestVersion"
 export const releasesHr: Release[] = [
     {
         version: LATEST_VERSION,
+        date: "2026-12-01",
+        title: "Zimski ugođaj i praćenje turnira",
+        groups: [
+            {
+                heading: "Aplikacija",
+                area: "general",
+                sections: [
+                    {
+                        title: "Zimski ugođaj",
+                        bullets: true,
+                        body: [
+                            "Snijeg, zimska pozadina i karte u zimskom ruhu.",
+                            "Uključuje se i isključuje u postavkama i u izborniku, zasebno na svakom uređaju.",
+                        ],
+                    },
+                ],
+            },
+            {
+                heading: "Turniri",
+                area: "tournaments",
+                sections: [
+                    {
+                        title: "Praćenje turnira",
+                        bullets: true,
+                        body: [
+                            "Na svakom turniru je oznaka kojom ga počneš ili prestaneš pratiti.",
+                            "Praćeni turniri su na vrhu popisa, a filter **Pratim** prikazuje samo njih.",
+                            "Svi praćeni turniri su i na tvom profilu.",
+                        ],
+                    },
+                    {
+                        title: "Popis turnira",
+                        bullets: true,
+                        body: [
+                            "Novi prikaz **Pločice**: više turnira na jednom ekranu.",
+                            "Pregledniji prikaz **Popis**.",
+                            "Tvoj turnir je prvi na popisu, sa zlatnim obrubom, a filter **Moji turniri** prikazuje samo tvoje.",
+                        ],
+                    },
+                    {
+                        title: "Detalji turnira",
+                        bullets: true,
+                        body: [
+                            "Na mobitelu plakat više ne zauzima cijeli ekran: prikazan je kao traka, a dodir otvara cijeli plakat.",
+                            "Lokacija je odmah ispod datuma i vremena početka.",
+                        ],
+                    },
+                    {
+                        title: "Za organizatore",
+                        bullets: true,
+                        body: [
+                            "Turnir možeš ručno označiti završenim, s pobjednikom ili bez njega.",
+                            "Turnir se sam označava završenim 24 sata nakon najavljenog početka ako se u njemu ne igra.",
+                            "U **Učitaj iz predloška** sada možeš pretraživati.",
+                        ],
+                    },
+                ],
+            },
+            {
+                heading: "Belot Games",
+                area: "game",
+                sections: [
+                    {
+                        title: "Igra",
+                        body: [
+                            "Zadnja karta štiha ostaje dulje na stolu, da stigneš vidjeti što je bačeno.",
+                        ],
+                    },
+                    {
+                        title: "Nauči kartati",
+                        bullets: true,
+                        body: [
+                            "Jednostavnija navigacija: jedan gumb **Dalje**, koji se otključa kad riješiš korak.",
+                            "Popis lekcija otvara se sa strane, bez izlaska iz lekcije.",
+                            "U probnoj partiji gumb **Savjet** je dolje po sredini.",
+                        ],
+                    },
+                ],
+            },
+        ],
+    },
+    {
+        version: "v5",
         date: "2026-09-28",
         title: "Novi logo i bolje karte",
         groups: [

@@ -111,8 +111,9 @@ import { useHomeWallpaper } from "../../components/wallpaper"
 
 /** Cards stay on the table this long before sliding to the winner. Counted
  *  from the moment TRICK_WON becomes the active event, i.e. AFTER the fourth
- *  card has had its own CARD_PLAYED dwell to land in. */
-const TRICK_HOLD_MS = 950
+ *  card has had its own CARD_PLAYED dwell to land in. 950 until 2026-12-02
+ *  (players: the last card was swept away before they had read it). */
+const TRICK_HOLD_MS = 1500
 
 /** The turn-clock haptic fires when this fraction of the turn is left — the
  *  same point `useTurnCountdown` flips `urgent` and the seat ring turns red,
@@ -647,7 +648,7 @@ export default function GameRoomPage() {
     const [collectTo, setCollectTo] = useState<Seat | null>(null)
     /* THE RUSH (2026-10-14, motion review F5, `MOTION.skipTrick`). When it
        is MY lead, a tap on a card during the previous trick's dwell (the
-       fourth card's 800 ms beat, then TRICK_WON's 1550 ms) does not wait it
+       fourth card's 800 ms beat, then TRICK_WON's 2100 ms) does not wait it
        out: the sweep runs now, fast (`RUSH_COLLECT_MS`, from wherever the
        cards are), the queue skips the rest of the dwell, and the card I
        tapped — sent at once, held pending in my hand — flies next. Every

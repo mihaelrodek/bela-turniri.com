@@ -4,6 +4,89 @@ import { LATEST_VERSION } from "./latestVersion"
 export const releasesEn: Release[] = [
     {
         version: LATEST_VERSION,
+        date: "2026-12-01",
+        title: "Winter mode and followed tournaments",
+        groups: [
+            {
+                heading: "App",
+                area: "general",
+                sections: [
+                    {
+                        title: "Winter mode",
+                        bullets: true,
+                        body: [
+                            "Snow, a winter backdrop and cards in winter dress.",
+                            "Turn it on or off in settings and in the menu, separately on each device.",
+                        ],
+                    },
+                ],
+            },
+            {
+                heading: "Tournaments",
+                area: "tournaments",
+                sections: [
+                    {
+                        title: "Following tournaments",
+                        bullets: true,
+                        body: [
+                            "Every tournament has a bookmark to follow or unfollow it.",
+                            "Followed tournaments are at the top of the list, and the **Following** filter shows only those.",
+                            "All your followed tournaments are on your profile too.",
+                        ],
+                    },
+                    {
+                        title: "Tournament list",
+                        bullets: true,
+                        body: [
+                            "New **Tiles** view: more tournaments on one screen.",
+                            "A clearer **List** view.",
+                            "Your own tournament comes first, with a gold frame, and the **My tournaments** filter shows only yours.",
+                        ],
+                    },
+                    {
+                        title: "Tournament details",
+                        bullets: true,
+                        body: [
+                            "On a phone the poster no longer fills the whole screen: it is shown as a strip, and a tap opens the full poster.",
+                            "The location sits right under the date and start time.",
+                        ],
+                    },
+                    {
+                        title: "For organisers",
+                        bullets: true,
+                        body: [
+                            "You can mark a tournament as finished by hand, with or without a winner.",
+                            "A tournament is marked as finished on its own 24 hours after its announced start if nobody is playing in it.",
+                            "**Load from preset** now has a search box.",
+                        ],
+                    },
+                ],
+            },
+            {
+                heading: "Belot Games",
+                area: "game",
+                sections: [
+                    {
+                        title: "Game",
+                        body: [
+                            "The last card of a trick stays on the table longer, so you have time to see what was played.",
+                        ],
+                    },
+                    {
+                        title: "Learn to play",
+                        bullets: true,
+                        body: [
+                            "Simpler navigation: one **Next** button, unlocked once you solve the step.",
+                            "The lesson list opens at the side, without leaving the lesson.",
+                            "In the practice game the **Hint** button is at the bottom centre.",
+                        ],
+                    },
+                ],
+            },
+        ],
+    },
+    {
+        version: "v5",
         date: "2026-09-28",
         title: "New logo and better maps",
         groups: [

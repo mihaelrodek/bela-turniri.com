@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Box, Flex, HStack, Image, Skeleton, Text, VStack } from "@chakra-ui/react"
 import { Link as RouterLink } from "react-router-dom"
+import { FaBookmark } from "react-icons/fa"
 import { FiClock, FiMapPin, FiNavigation, FiTarget } from "react-icons/fi"
 import { useTranslation } from "../i18n"
 import BrandMark from "./BrandMark"
@@ -266,11 +267,17 @@ export default function ListingCard({
     item,
     variant,
     priority = false,
+    mine = false,
+    followed = false,
 }: {
     item: ListingTournament
     variant: ListingVariant
     /** True for the first, above-the-fold card — its poster loads eagerly. */
     priority?: boolean
+    /** The viewer organised this tournament: it wears a "Moj turnir" pill. */
+    mine?: boolean
+    /** The viewer follows this tournament ("Pratim"). */
+    followed?: boolean
 }) {
     const { t } = useTranslation()
     const dateParts = useDateParts()
@@ -315,8 +322,11 @@ export default function ListingCard({
         >
             <Box
                 className="group"
-                borderWidth="1px"
-                borderColor="border.subtle"
+                // The viewer's own tournament wears a gold frame (2026-12-01,
+                // owner), on top of the "Moj turnir" pill — the pill names
+                // it, the frame is what the eye catches while scrolling.
+                borderWidth={mine ? "2px" : "1px"}
+                borderColor={mine ? "gold" : "border.subtle"}
                 rounded="l3" /* was xl */
                 overflow="hidden"
                 bg="bg.panel"
@@ -334,7 +344,7 @@ export default function ListingCard({
                 _hover={{
                     shadow: "raised",
                     transform: "translateY(-2px)",
-                    borderColor: "brand.emphasized",
+                    borderColor: mine ? "gold" : "brand.emphasized",
                     filter: "none",
                     opacity: 1,
                 }}
@@ -361,6 +371,43 @@ export default function ListingCard({
                         </Box>
                     ) : (
                         <Poster item={item} priority={priority} />
+                    )}
+
+                    {mine && (
+                        <Text
+                            position="absolute"
+                            bottom="3"
+                            left="3"
+                            px="2.5"
+                            py="1"
+                            rounded="l2"
+                            fontSize="xs"
+                            fontWeight="bold"
+                            bg="brand.solid"
+                            color="brand.contrast"
+                            boxShadow={SCRIM.tileShadow}
+                        >
+                            {t("pages.tournaments.mine.badge")}
+                        </Text>
+                    )}
+                    {followed && !mine && (
+                        <HStack
+                            position="absolute"
+                            bottom="3"
+                            left="3"
+                            gap="1.5"
+                            px="2.5"
+                            py="1"
+                            rounded="l2"
+                            fontSize="xs"
+                            fontWeight="bold"
+                            bg="bg.panel"
+                            color="brand.fg"
+                            boxShadow={SCRIM.tileShadow}
+                        >
+                            <FaBookmark size={11} />
+                            <Text>{t("pages.tournaments.follow.badge")}</Text>
+                        </HStack>
                     )}
 
                     {parts && (

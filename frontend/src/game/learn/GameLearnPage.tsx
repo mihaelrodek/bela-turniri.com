@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { Box, Button, Flex, HStack, Heading, IconButton, Text, VStack, chakra, useBreakpointValue } from "@chakra-ui/react"
-import { FiArrowLeft, FiArrowRight, FiCheck, FiChevronLeft, FiChevronRight, FiPlay, FiX } from "react-icons/fi"
+import { Box, Button, Drawer, Flex, HStack, Heading, IconButton, Portal, Text, VStack, chakra, useBreakpointValue } from "@chakra-ui/react"
+import { FiArrowLeft, FiArrowRight, FiCheck, FiChevronRight, FiList, FiPlay, FiX } from "react-icons/fi"
 import { useAuth } from "../../auth/authContextValue"
 import { useDocumentHead } from "../../hooks/useDocumentHead"
 import { usePlural, useTranslation } from "../../i18n"
@@ -65,6 +65,8 @@ export default function GameLearnPage() {
     const [solved, setSolved] = useState<readonly string[]>([])
     /** Bumped when a chapter is (re)opened, so its slides start clean. */
     const [run, setRun] = useState(0)
+    /** The lesson list as a side drawer, opened from inside a chapter. */
+    const [menuOpen, setMenuOpen] = useState(false)
 
     useDocumentHead({ title: t("game.learn.metaTitle"), description: t("game.learn.metaDescription") })
 
@@ -240,13 +242,24 @@ export default function GameLearnPage() {
             gap="2"
         >
             <HStack justify="space-between" gap="2">
-                <IconButton variant="ghost" size="sm" rounded="full" aria-label={t("game.learn.contents.title")} onClick={() => go({ kind: "contents" })}>
-                    <FiChevronLeft />
+                {/* The lesson list, drawn as a list (2026-12-02, owner: the
+                    navigation was not intuitive) — as a chevron it read as a
+                    second "back" next to the one in the bottom row. It opens
+                    the list as a drawer over the lesson (same day) instead of
+                    leaving the lesson for the contents page. */}
+                <IconButton variant="ghost" size="sm" rounded="full" aria-label={t("game.learn.contents.title")} title={t("game.learn.contents.title")} onClick={() => setMenuOpen(true)}>
+                    <FiList />
                 </IconButton>
-                <Text fontSize="xs" fontWeight="bold" textTransform="uppercase" letterSpacing="wider" color="fg.muted" textAlign="center" minW="0" lineClamp={1}>
+                <Text fontSize="xs" fontWeight="bold" textTransform="uppercase" letterSpacing="wider" color="fg.muted" textAlign="center" minW="0" flex="1" lineClamp={1}>
                     {view.chapter + 1} · {t(chapter.title)}
+                    <Box as="span" fontWeight="medium" fontVariantNumeric="tabular-nums" aria-hidden="true">
+                        {" · "}{view.slide + 1}/{chapter.slides.length}
+                    </Box>
                 </Text>
-                <IconButton asChild variant="ghost" size="sm" rounded="full" aria-label={t("game.learn.exit")}>
+                {/* No "Preskoči" here any more (2026-12-02, owner): one tap
+                    threw the learner out of the lesson and into the practice
+                    game. The contents list still reaches the practice. */}
+                <IconButton asChild variant="ghost" size="sm" rounded="full" aria-label={t("game.learn.exit")} title={t("game.learn.exit")}>
                     <Link to={gameLobbyPath}><FiX /></Link>
                 </IconButton>
             </HStack>
@@ -297,18 +310,15 @@ export default function GameLearnPage() {
                 />
             </Box>
 
-            {/* Natrag · Preskoči · Dalje — always on screen (2026-10-28,
-                owner): the last row of the viewport-high column, paying the
-                home-indicator inset itself. */}
-            <Box
+            {/* Natrag · Dalje — always on screen (2026-10-28, owner): the
+                last row of the viewport-high column, paying the
+                home-indicator inset itself. Two buttons only (2026-12-02,
+                owner): Back is a small outlined arrow, Next is the one wide,
+                filled button. It is disabled until the slide's task is done
+                (same day: "stalno se može dalje bez da se završi korak"); a
+                slide that asks nothing has it enabled from the start. */}
+            <HStack
                 flexShrink={0}
-                display="grid"
-                // The skip sits between Back and Next; from `md` up, where
-                // there is room, on the page's centre line whatever the two
-                // measure (on a phone "Sljedeće poglavlje" is too wide for
-                // an equal split).
-                gridTemplateColumns={{ base: "auto 1fr auto", md: "1fr auto 1fr" }}
-                alignItems="center"
                 gap="2"
                 pt="1"
                 pb="calc(8px + var(--safe-bottom))"
@@ -318,23 +328,111 @@ export default function GameLearnPage() {
                 bottom="0"
                 bg={{ md: "bg.canvas" }}
             >
-                {/* Three buttons in 358 px: on a phone Back is its arrow
-                    alone and the skip is just "Preskoči", so "Sljedeće
-                    poglavlje" still fits beside them. */}
-                <Button size={{ base: "sm", md: "md" }} variant="outline" justifySelf="start" onClick={back} aria-label={t("game.learn.back")} px={{ base: "3", md: "4" }}>
+                <Button size="lg" variant="outline" flexShrink={0} onClick={back} aria-label={t("game.learn.back")} px={{ base: "4", md: "5" }}>
                     <FiArrowLeft />
                     <Box as="span" display={{ base: "none", md: "inline" }}>{t("game.learn.back")}</Box>
                 </Button>
-                <Button size={{ base: "sm", md: "md" }} variant="outline" color="fg.muted" minW="0" justifySelf="center" onClick={() => go({ kind: "practice" })}>
-                    <FiPlay />
-                    <Box as="span" display={{ base: "inline", md: "none" }}>{t("game.learn.skipShort")}</Box>
-                    <Box as="span" display={{ base: "none", md: "inline" }}>{t("game.learn.skipToPractice")}</Box>
-                </Button>
-                <Button size={{ base: "sm", md: "md" }} colorPalette="brand" variant={answered ? "solid" : "outline"} justifySelf="end" onClick={next}>
+                <Button size="lg" flex="1" minW="0" colorPalette="brand" variant="solid" disabled={!answered} onClick={next}>
                     {isLast ? (lastChapter ? t("game.learn.toPractice") : t("game.learn.nextChapter")) : t("game.learn.next")}
                     <FiArrowRight />
                 </Button>
-            </Box>
+            </HStack>
+
+            <Drawer.Root open={menuOpen} onOpenChange={(e) => setMenuOpen(e.open)} placement="start" size="xs">
+                <Portal>
+                    <Drawer.Backdrop />
+                    <Drawer.Positioner>
+                        <Drawer.Content bg="bg.opaque" shadow="xl" css={{ paddingTop: "var(--safe-top)", paddingBottom: "var(--safe-bottom)", paddingLeft: "var(--safe-left)" }}>
+                            <Drawer.Header pb="2">
+                                <HStack justify="space-between" gap="2">
+                                    <Drawer.Title fontSize="md">{t("game.learn.contents.title")}</Drawer.Title>
+                                    <Drawer.CloseTrigger asChild position="static">
+                                        <IconButton variant="ghost" size="sm" rounded="full" aria-label={t("common.close")}>
+                                            <FiX />
+                                        </IconButton>
+                                    </Drawer.CloseTrigger>
+                                </HStack>
+                            </Drawer.Header>
+                            <Drawer.Body px="3">
+                                <VStack align="stretch" gap="1">
+                                    {CHAPTERS.map((item, index) => {
+                                        const finished = done.includes(item.id)
+                                        const current = index === view.chapter
+                                        return (
+                                            <chakra.button
+                                                key={item.id}
+                                                type="button"
+                                                onClick={() => {
+                                                    setMenuOpen(false)
+                                                    // The chapter already open stays where it is.
+                                                    if (!current) openChapter(index)
+                                                }}
+                                                aria-current={current ? "true" : undefined}
+                                                textAlign="start"
+                                                rounded="l2"
+                                                px="2.5"
+                                                py="2.5"
+                                                cursor="pointer"
+                                                bg={current ? "brand.subtle" : "transparent"}
+                                                _hover={{ bg: current ? "brand.subtle" : "bg.muted" }}
+                                                _focusVisible={{ outline: "2px solid", outlineColor: "brand.solid", outlineOffset: "2px" }}
+                                            >
+                                                <HStack gap="3" align="center">
+                                                    <Flex
+                                                        w="8"
+                                                        h="8"
+                                                        rounded="full"
+                                                        align="center"
+                                                        justify="center"
+                                                        flexShrink={0}
+                                                        bg={finished ? "brand.solid" : "bg.subtle"}
+                                                        color={finished ? "brand.contrast" : "fg.muted"}
+                                                        fontWeight="bold"
+                                                        fontFamily="mono"
+                                                        fontSize="sm"
+                                                    >
+                                                        {finished ? <FiCheck /> : index + 1}
+                                                    </Flex>
+                                                    <Box flex="1" minW="0">
+                                                        <Text fontWeight="semibold" lineHeight="1.3">{t(item.title)}</Text>
+                                                        <Text fontSize="xs" color="fg.muted">
+                                                            {plural("game.learn.contents.steps", item.slides.length)}
+                                                        </Text>
+                                                    </Box>
+                                                </HStack>
+                                            </chakra.button>
+                                        )
+                                    })}
+                                    <chakra.button
+                                        type="button"
+                                        onClick={() => {
+                                            setMenuOpen(false)
+                                            go({ kind: "practice" })
+                                        }}
+                                        textAlign="start"
+                                        rounded="l2"
+                                        px="2.5"
+                                        py="2.5"
+                                        mt="2"
+                                        cursor="pointer"
+                                        borderWidth="1px"
+                                        borderColor="brand.muted"
+                                        _hover={{ borderColor: "brand.solid" }}
+                                        _focusVisible={{ outline: "2px solid", outlineColor: "brand.solid", outlineOffset: "2px" }}
+                                    >
+                                        <HStack gap="3" align="center">
+                                            <Flex w="8" h="8" rounded="full" align="center" justify="center" flexShrink={0} bg="brand.solid" color="brand.contrast">
+                                                <FiPlay />
+                                            </Flex>
+                                            <Text fontWeight="semibold" lineHeight="1.3">{t("game.learn.practice.title")}</Text>
+                                        </HStack>
+                                    </chakra.button>
+                                </VStack>
+                            </Drawer.Body>
+                        </Drawer.Content>
+                    </Drawer.Positioner>
+                </Portal>
+            </Drawer.Root>
         </Flex>
     )
 }

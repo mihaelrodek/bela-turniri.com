@@ -196,6 +196,7 @@ export const tournament: TournamentDict = {
 
     "poster.allowedTypes": "Allowed: JPG, PNG or WEBP.",
     "poster.maxSize": "Maximum size is {mb} MB.",
+    "poster.open": "Show the full poster",
 
     // ═══════════════════════ Pairs tab ═══════════════════════
     "pairs.nameLabel": "Pair name",

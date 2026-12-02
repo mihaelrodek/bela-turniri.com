@@ -39,6 +39,7 @@ import { TournamentRow } from "./profile/TournamentRow"
 import { MyDataCard } from "./profile/MyDataCard"
 import { BlockedUsersCard } from "./profile/BlockedUsersCard"
 import { DeleteAccountCard } from "./profile/DeleteAccountCard"
+import { FollowedTournamentsCard } from "./profile/FollowedTournamentsCard"
 import { MyPairsCard } from "./profile/MyPairsCard"
 import { DrinkTemplateCard } from "./profile/DrinkTemplateCard"
 import { SettingsCard } from "./profile/SettingsCard"
@@ -466,6 +467,9 @@ export default function PublicProfilePage() {
                 </StickyPageHeader>
 
                 {/* === TURNIRI — full site only, see buildProfileSections === */}
+                {/* "Pratim" first: it is the shortcut the owner came for
+                    (2026-12-02); the played-tournaments history follows. */}
+                {profileTab === "turniri" && !isGamesSite && <FollowedTournamentsCard />}
                 {profileTab === "turniri" && tournamentsCard}
 
                 {/* === STATISTIKA IGRANJA — the online-bela stats, their own

@@ -241,7 +241,7 @@ export const game: GameDict = {
     "lobby.create.private": "Private game",
     "create.quick.name": "Quick 163",
     "create.quick.title": "Quick game",
-    "create.quick.description": "First to 163\nUp to 3 deals, after the third the pair with more points wins\nFirst dealer picked at random\nNo declarations, only bela counts",
+    "create.quick.description": "First to 163\nUp to 3 deals, after the third the pair with more points wins, first dealer picked at random\nNo declarations, only bela counts",
     "create.standard.title": "Classic game",
     "create.standard.description": "First to {target}\nDeals continue until one pair passes the target\nDeclarations and bela count\nChange the rules under “More options”",
     // Short label for the quick-play (163) discipline in tight stat pills —
@@ -658,7 +658,7 @@ export const game: GameDict = {
     "learn.title": "Learn to play Bela",
     "learn.metaTitle": "Learn to play Bela — lessons and a practice game",
     "learn.metaDescription": "Learn Bela step by step: suits, card strength, trump, declarations and scoring, then play a practice game against bots.",
-    "learn.settingsRow": "Learn to play Bela",
+    "learn.settingsRow": "Learn to play",
     "learn.settingsRowHint": "Short lessons and a practice game against bots.",
     "learn.prompt.title": "Do you know how to play Bela?",
     "learn.prompt.body": "If not, we'll teach you in a few minutes, and then there's a practice game against bots.",

@@ -1,5 +1,5 @@
-import { useMemo, type ReactNode } from "react"
-import { Badge, Box, Button, chakra, Flex, HStack, Image, Text, VStack } from "@chakra-ui/react"
+import { useMemo, useState, type ReactNode } from "react"
+import { Badge, Box, Button, chakra, Dialog, Flex, HStack, Image, Portal, Text, VStack } from "@chakra-ui/react"
 import {
     FiAward,
     FiCalendar,
@@ -11,6 +11,7 @@ import {
     FiGift,
     FiInfo,
     FiMapPin,
+    FiMaximize2,
     FiPhone,
     FiRotateCcw,
     FiRotateCw,
@@ -49,10 +50,12 @@ const fmtMoney = (n?: number | null) => formatAmount(n) ?? "—"
  * leave the facts a readable measure) is a narrow media column carrying
  * poster-over-QR beside a wide information column.
  *
- * Phones get one column ordered plakat → činjenice → QR: the poster is the
- * thing a player recognises the tournament by, the facts are what they came
- * for, and the QR is an organiser's tool — nobody scans the code on the very
- * phone that is showing it.
+ * Phones (under `md`, 2026-12-02, owner: the full-width plakat filled the
+ * whole first screen and the facts started a scroll away) get the poster as
+ * a 200 px strip cut from its top, then the facts, then the QR; a tap on the
+ * strip opens the whole poster over the page. A thumbnail beside a "kad i
+ * gdje" block was tried the same day and dropped — it repeated the tiles.
+ * Between `md` and `xl` it is one column with the poster shown whole.
  *
  * Without a poster the `poster` area is dropped from the template entirely
  * (rather than left empty, which would still cost a row gap and push the QR
@@ -73,6 +76,7 @@ export default function DetailsSection({
     // `DETAIL_POSTER_SIZES`, so a hover-warmed cache entry actually matches
     // what this `<img>` requests instead of triggering a second fetch.
     const poster = useMemo(() => posterSrcSet(t.bannerUrl, DETAIL_POSTER_SIZES), [t.bannerUrl])
+    const [posterOpen, setPosterOpen] = useState(false)
 
     /* Nagradni fond — type badge plus the three medal places. Memoised so a
        poll tick that leaves the reward fields untouched doesn't rebuild the
@@ -142,8 +146,10 @@ export default function DetailsSection({
                 fixed-height strip, so a portrait A3 poster and a landscape
                 banner are both shown whole. */}
             {t.bannerUrl && (
-                <Box
+                <chakra.button
+                    type="button"
                     gridArea="poster"
+                    position="relative"
                     rounded="l3" /* was xl */
                     overflow="hidden"
                     borderWidth="1px"
@@ -152,6 +158,14 @@ export default function DetailsSection({
                     shadow="card"
                     display="flex"
                     justifyContent="center"
+                    p="0"
+                    // A button only where it is a thumbnail: from md up the
+                    // poster is already shown whole.
+                    cursor={{ base: "zoom-in", md: "default" }}
+                    pointerEvents={{ base: "auto", md: "none" }}
+                    aria-label={tr("tournament.poster.open")}
+                    onClick={() => setPosterOpen(true)}
+                    _focusVisible={{ outline: "2px solid", outlineColor: "brand.focusRing", outlineOffset: "2px" }}
                 >
                     <Image
                         src={poster?.src ?? t.bannerUrl}
@@ -159,14 +173,14 @@ export default function DetailsSection({
                         sizes={poster?.srcSet ? poster.sizes : undefined}
                         alt={t.name}
                         display="block"
-                        w="auto"
-                        h="auto"
+                        // Phone: a full-width strip 200 px tall, cropped
+                        // from the top where a plakat carries its title.
+                        w={{ base: "full", md: "auto" }}
+                        h={{ base: "200px", md: "auto" }}
                         maxW="full"
-                        // 56vh on phones: tall enough to read a portrait
-                        // plakat, short enough that the facts below it are one
-                        // flick away.
-                        maxH={{ base: "56vh", xl: "70vh" }}
-                        objectFit="contain"
+                        maxH={{ base: "none", md: "56vh", xl: "70vh" }}
+                        objectFit={{ base: "cover", md: "contain" }}
+                        objectPosition="top"
                         draggable={false}
                         // This IS the detail page's LCP element on most
                         // tournaments — eager (default) load, high priority,
@@ -174,7 +188,92 @@ export default function DetailsSection({
                         fetchPriority="high"
                         decoding="async"
                     />
-                </Box>
+                    {/* The strip fades out where it is cut, and says so. */}
+                    <Flex
+                        aria-hidden="true"
+                        display={{ base: "flex", md: "none" }}
+                        position="absolute"
+                        insetX="0"
+                        bottom="0"
+                        h="72px"
+                        align="end"
+                        justify="center"
+                        pb="2.5"
+                        bgGradient="to-t"
+                        gradientFrom="blackAlpha.800"
+                        gradientTo="transparent"
+                    >
+                        <HStack
+                            gap="1.5"
+                            px="3"
+                            py="1.5"
+                            rounded="full"
+                            bg="blackAlpha.700"
+                            color="white"
+                            fontSize="sm"
+                            fontWeight="semibold"
+                        >
+                            <FiMaximize2 size={13} />
+                            <Text>{tr("tournament.poster.open")}</Text>
+                        </HStack>
+                    </Flex>
+                </chakra.button>
+            )}
+
+            {t.bannerUrl && (
+                <Dialog.Root
+                    open={posterOpen}
+                    onOpenChange={(e) => setPosterOpen(e.open)}
+                    placement="center"
+                    size="full"
+                >
+                    <Portal>
+                        <Dialog.Backdrop bg="blackAlpha.800" />
+                        <Dialog.Positioner>
+                            {/* The whole sheet closes it: there is nothing
+                                else on it to tap. */}
+                            <Dialog.Content
+                                bg="transparent"
+                                shadow="none"
+                                display="flex"
+                                alignItems="center"
+                                justifyContent="center"
+                                p="3"
+                                aria-label={t.name}
+                                onClick={() => setPosterOpen(false)}
+                            >
+                                <Image
+                                    src={t.bannerUrl}
+                                    alt={t.name}
+                                    maxW="full"
+                                    maxH="calc(100dvh - 24px)"
+                                    objectFit="contain"
+                                    rounded="l2"
+                                    draggable={false}
+                                />
+                                <Dialog.CloseTrigger asChild>
+                                    <chakra.button
+                                        type="button"
+                                        position="fixed"
+                                        top="calc(env(safe-area-inset-top, 0px) + 12px)"
+                                        insetEnd="12px"
+                                        w="40px"
+                                        h="40px"
+                                        rounded="full"
+                                        bg="blackAlpha.700"
+                                        color="white"
+                                        display="flex"
+                                        alignItems="center"
+                                        justifyContent="center"
+                                        aria-label={tr("common.close")}
+                                    >
+                                        <FiX size={20} />
+                                    </chakra.button>
+                                </Dialog.CloseTrigger>
+                            </Dialog.Content>
+                        </Dialog.Positioner>
+                    </Portal>
+                </Dialog.Root>
             )}
 
             {/* ── QR kod ──
@@ -197,6 +296,7 @@ export default function DetailsSection({
                 {/* Identity row — who is running it and how to reach them.
                     Two equal tiles with the brand stripe. */}
                 <Box
+                    order={{ base: -2, md: 0 }}
                     display="grid"
                     gridTemplateColumns="repeat(2, minmax(0, 1fr))"
                     gap="3"
@@ -244,6 +344,7 @@ export default function DetailsSection({
 
                 {/* When row — datum and vrijeme početka side by side. */}
                 <Box
+                    order={{ base: -2, md: 0 }}
                     display="grid"
                     gridTemplateColumns="repeat(2, minmax(0, 1fr))"
                     gap="3"
@@ -335,6 +436,10 @@ export default function DetailsSection({
                         rounded="l3" /* was xl */
                         shadow="card"
                         p="4"
+                        // Phone: right under the date row (2026-12-02, owner)
+                        // — when and where read together; the rows above carry
+                        // -2 so this -1 lands between them and the prices.
+                        order={{ base: -1, md: 0 }}
                         display="flex"
                         flexDirection={{ base: "column", sm: "row" }}
                         alignItems={{ base: "stretch", sm: "center" }}
