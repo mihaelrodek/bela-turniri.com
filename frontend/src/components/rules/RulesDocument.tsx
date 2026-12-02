@@ -300,40 +300,40 @@ export default function RulesDocument({ rules = null, game = GLOBAL_GAME_PARAMS,
                             </Text>
                         </Box>
                     ))}
-                    {/* Phone twin of the button: the next cell after the last tile
-                        (full row when the tile count is even). Not a tile — no-print,
-                        hidden from md up, and outside `data-n`. */}
-                    <Button
-                        className="no-print"
-                        display={{ base: "flex", md: "none" }}
-                        gridColumn={{ base: glanceKeys.length % 2 === 0 ? "1 / -1" : "auto", md: "auto" }}
-                        h="auto"
-                        minH="44px"
-                        rounded="l2" /* was lg */
-                        variant="outline"
-                        borderColor="border.subtle"
-                        bg="bg.panel"
-                        disabled={busy}
-                        onClick={downloadPdf}
-                    >
-                        {busy ? <Spinner size="sm" /> : <><FiDownload /> {t("legal.rules.download")}</>}
-                    </Button>
-                    {onEdit && (
+                    {/* Phone twin of the buttons: ONE full-width row under the
+                        tiles, "Preuzmi" and "Uredi" side by side (2026-12-02,
+                        owner — stacked, they pushed the rules themselves a
+                        whole row further down). Not tiles — no-print, hidden
+                        from md up, and outside `data-n`. */}
+                    <Flex className="no-print" display={{ base: "flex", md: "none" }} gridColumn="1 / -1" gap="2">
                         <Button
-                            className="no-print"
-                            display={{ base: "flex", md: "none" }}
-                            gridColumn={{ base: (glanceKeys.length + 1) % 2 === 0 ? "1 / -1" : "auto", md: "auto" }}
-                            h="auto"
+                            flex="1"
+                            minW="0"
                             minH="44px"
                             rounded="l2" /* was lg */
                             variant="outline"
                             borderColor="border.subtle"
                             bg="bg.panel"
-                            onClick={onEdit}
+                            disabled={busy}
+                            onClick={downloadPdf}
                         >
-                            <FiEdit2 /> {t("legal.rules.edit")}
+                            {busy ? <Spinner size="sm" /> : <><FiDownload /> {t("legal.rules.download")}</>}
                         </Button>
-                    )}
+                        {onEdit && (
+                            <Button
+                                flex="1"
+                                minW="0"
+                                minH="44px"
+                                rounded="l2" /* was lg */
+                                variant="outline"
+                                borderColor="border.subtle"
+                                bg="bg.panel"
+                                onClick={onEdit}
+                            >
+                                <FiEdit2 /> {t("legal.rules.edit")}
+                            </Button>
+                        )}
+                    </Flex>
                 </SimpleGrid>
                 {/* Desktop: the two actions to the right of the tiles, stacked so
                     they span both tile rows. "Uredi" only for the organiser/admin. */}

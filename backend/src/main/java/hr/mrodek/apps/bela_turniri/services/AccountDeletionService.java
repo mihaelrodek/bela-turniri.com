@@ -44,6 +44,8 @@ import java.util.List;
  *   <tr><td>{@code blok_sessions}</td>
  *       <td>rows DELETED: the personal scorepad history is the user's alone,
  *           nobody else's record depends on it.</td></tr>
+ *   <tr><td>{@code tournament_follows}</td>
+ *       <td>rows DELETED — the "Pratim" shortlist is the user's alone.</td></tr>
  *   <tr><td>{@code user_blocks}</td>
  *       <td>edges in BOTH directions DELETED — a block is a setting, and
  *           settings go with the account.</td></tr>
@@ -118,6 +120,7 @@ public class AccountDeletionService {
     @Inject PushDeviceRepository pushDeviceRepo;
     @Inject GameNameRepository gameNameRepo;
     @Inject UserBlockRepository blockRepo;
+    @Inject hr.mrodek.apps.bela_turniri.repository.TournamentFollowRepository followRepo;
     @Inject PairsRepository pairRepo;
     @Inject StorageService storageService;
     @Inject FcmSender fcm;
@@ -161,6 +164,7 @@ public class AccountDeletionService {
         pushDeviceRepo.delete("userUid", uid);
         gameNameRepo.delete("gameUid", uid);
         blockRepo.deleteInvolving(uid);
+        followRepo.deleteByUser(uid);
 
         // Personal scorepad history. Native query rather than the repository:
         // BlokSessionRepository is scoped by (uid, uuid) per series by design

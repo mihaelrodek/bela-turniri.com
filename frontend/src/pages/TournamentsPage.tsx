@@ -24,6 +24,8 @@ import {
     FiChevronDown,
     FiChevronUp,
     FiFilter,
+    FiBookmark,
+    FiUser,
     FiGrid,
     FiSquare,
     FiList,
@@ -33,7 +35,8 @@ import {
     FiSliders,
     FiX,
 } from "react-icons/fi"
-import { fetchTournaments, fetchTournamentsCount } from "../api/tournaments"
+import { fetchMyTournaments, fetchTournaments, fetchTournamentsCount } from "../api/tournaments"
+import { useFollowedTournaments } from "../hooks/useFollowedTournaments"
 import type { TournamentTargetScore } from "../types/tournaments"
 import { qk } from "../queryClient"
 import { useUserLocation } from "../hooks/useUserLocation"
@@ -48,6 +51,7 @@ import { useTranslation, usePlural } from "../i18n"
 import EmptyState from "../components/EmptyState"
 import { useHomeWallpaper } from "../components/wallpaper"
 import { SITE_DESIGN } from "../designFlagsSite"
+import { useAuth } from "../auth/authContextValue"
 import ListingCard, { ListingCardSkeleton } from "../components/ListingCard"
 import ListingRow, { ListingRowSkeleton } from "../components/ListingRow"
 import ListingTile, { ListingTileSkeleton } from "../components/ListingTile"
@@ -302,7 +306,7 @@ function ViewToggleButton({
             display="inline-flex"
             alignItems="center"
             gap="1.5"
-            px={{ base: "2.5", md: "3" }}
+            px={{ base: "2", md: "3" }}
             py="1.5"
             rounded="l2" /* was md */
             fontSize="xs"
@@ -393,6 +397,33 @@ export default function TournamentsPage() {
         queryKey: qk.tournamentsCount("finished"),
         queryFn: () => fetchTournamentsCount("finished"),
     })
+
+    /* "Moj turnir" (2026-12-01, owner): an organiser finds their own
+       tournament first. The public list carries no creator (it is cached for
+       everybody and must not), so the signed-in user's own set comes from
+       `/tournaments/mine` and is matched here by uuid. */
+    const { user } = useAuth()
+    const myUid = user?.uid ?? null
+    const mineQuery = useQuery({
+        queryKey: qk.myTournaments(myUid ?? ""),
+        queryFn: () => fetchMyTournaments(),
+        enabled: myUid !== null,
+    })
+    const myUuids = useMemo(
+        () => new Set(myUid === null ? [] : (mineQuery.data ?? []).map((m) => m.uuid)),
+        [mineQuery.data, myUid],
+    )
+    const hasMine = myUuids.size > 0
+    /** "Moji turniri": show only the viewer's own, in both sections. */
+    const [mineOnlyPicked, setMineOnly] = useState(false)
+    const mineOnly = mineOnlyPicked && hasMine
+
+    /* "Pratim" (2026-12-02, owner): the tournaments the viewer follows come
+       right after their own, and a toggle narrows both sections to them. */
+    const { uuids: followedUuids } = useFollowedTournaments()
+    const hasFollowed = followedUuids.size > 0
+    const [followedOnlyPicked, setFollowedOnly] = useState(false)
+    const followedOnly = followedOnlyPicked && hasFollowed
 
     const upcoming = (upcomingQuery.data ?? EMPTY_CARDS) as ListingTournament[]
     const finished = (finishedQuery.data ?? EMPTY_CARDS) as ListingTournament[]
@@ -783,8 +814,22 @@ export default function TournamentsPage() {
 
     const { visible: filteredUpcoming, missingLocationCount } = useMemo(() => {
         const { visible, missingLocationCount } = filterListing(upcoming, filterOpts)
-        return { visible: sortTournaments(visible, sortMode, intlTag(locale)), missingLocationCount }
-    }, [upcoming, filterOpts, sortMode, locale])
+        const sorted = sortTournaments(visible, sortMode, intlTag(locale))
+        // The viewer's own tournaments lead, each group keeping the chosen order.
+        // Then the ones they follow. With both toggles on, either qualifies.
+        const own = sorted.filter((item) => myUuids.has(item.uuid))
+        const followed = sorted.filter((item) => !myUuids.has(item.uuid) && followedUuids.has(item.uuid))
+        const rest = sorted.filter((item) => !myUuids.has(item.uuid) && !followedUuids.has(item.uuid))
+        const narrowed = mineOnly || followedOnly
+        return {
+            visible: [
+                ...(narrowed && !mineOnly ? [] : own),
+                ...(narrowed && !followedOnly ? [] : followed),
+                ...(narrowed ? [] : rest),
+            ],
+            missingLocationCount,
+        }
+    }, [upcoming, filterOpts, sortMode, locale, myUuids, mineOnly, followedUuids, followedOnly])
 
     // Distinguishes the two empty-result reasons: nothing within the radius
     // (widen it) vs. the generic "no filter matches" (clear them).
@@ -795,10 +840,22 @@ export default function TournamentsPage() {
     // predicate as "Nadolazeći", just without a resort (backend order stands).
     // `missingLocationCount` is intentionally unused here: the radius filter
     // on a mostly-past event list is a minor case, not worth a second banner.
-    const { visible: filteredFinished } = useMemo(
-        () => filterListing(finished, filterOpts),
-        [finished, filterOpts],
-    )
+    const { visible: filteredFinished } = useMemo(() => {
+        const { visible } = filterListing(finished, filterOpts)
+        if (!mineOnly && !followedOnly) return { visible }
+        return {
+            visible: visible.filter((item) =>
+                (mineOnly && myUuids.has(item.uuid)) || (followedOnly && followedUuids.has(item.uuid))),
+        }
+    }, [finished, filterOpts, mineOnly, myUuids, followedOnly, followedUuids])
+
+    // "Završeni" arrives a page at a time; with "Moji turniri" on, the
+    // viewer's own may sit on a later page, so fetch the whole bucket once
+    // (the same widening the tour does).
+    useEffect(() => {
+        if ((!mineOnly && !followedOnly) || finishedTotal === 0) return
+        setFinishedLimit((n) => Math.max(n, finishedTotal, 200))
+    }, [mineOnly, followedOnly, finishedTotal])
     const { visible: filteredSearchFinished } = useMemo(
         () => filterListing(searchFinishedResults, filterOpts),
         [searchFinishedResults, filterOpts],
@@ -820,7 +877,7 @@ export default function TournamentsPage() {
                                     : undefined
                             }
                         >
-                            <ListingTile item={item} variant={variant} priority={idx < 6} />
+                            <ListingTile item={item} variant={variant} priority={idx < 6} mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />
                         </Box>
                     ))}
                 </Grid>
@@ -838,7 +895,7 @@ export default function TournamentsPage() {
                                     : undefined
                             }
                         >
-                            <ListingRow item={item} variant={variant} />
+                            <ListingRow item={item} variant={variant} mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />
                         </Box>
                     ))}
                 </VStack>
@@ -858,7 +915,7 @@ export default function TournamentsPage() {
                             variant === "upcoming" && idx === 0 ? "turniri-first-card" : undefined
                         }
                     >
-                        <ListingCard item={item} variant={variant} priority={idx === 0} />
+                        <ListingCard item={item} variant={variant} priority={idx === 0} mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />
                     </Box>
                 ))}
             </Grid>
@@ -1064,6 +1121,12 @@ export default function TournamentsPage() {
                                     bg={activeFilterCount > 0 ? undefined : "bg.panel"}
                                     rounded="l2" /* was lg */
                                     fontWeight="semibold"
+                                    // Phone (2026-12-02, owner: "Fil…" and
+                                    // "Najranij…" were cut off once the third
+                                    // view button joined the row): 12 px
+                                    // labels, a tighter gap and no chevrons.
+                                    fontSize={{ base: "xs", md: "sm" }}
+                                    gap={{ base: "1.5", md: "2" }}
                                     onClick={() => setFiltersOpen((v) => !v)}
                                     aria-expanded={filtersOpen}
                                     css={SL_TOOL_BUTTON}
@@ -1092,10 +1155,65 @@ export default function TournamentsPage() {
                                             {activeFilterCount}
                                         </Box>
                                     )}
-                                    <Box flexShrink="0" display="inline-flex">
+                                    <Box flexShrink="0" display={{ base: "none", md: "inline-flex" }}>
                                         {filtersOpen ? <FiChevronUp /> : <FiChevronDown />}
                                     </Box>
                                 </Button>
+
+                                {/* Only for somebody who has organised at least
+                                    one tournament; a toggle, like "Filteri". */}
+                                {hasMine && (
+                                    <Button
+                                        size={{ base: "sm", md: "md" }}
+                                        h={{ base: "36px", md: "44px" }}
+                                        px={{ base: "2", md: "4" }}
+                                        minW="0"
+                                        flexShrink="0"
+                                        variant={mineOnly ? "solid" : "outline"}
+                                        colorPalette={mineOnly ? "brand" : "gray"}
+                                        bg={mineOnly ? undefined : "bg.panel"}
+                                        rounded="l2"
+                                        fontWeight="semibold"
+                                        aria-pressed={mineOnly}
+                                        aria-label={tt("pages.tournaments.mine.filter")}
+                                        title={tt("pages.tournaments.mine.filter")}
+                                        onClick={() => setMineOnly((v) => !v)}
+                                        css={SL_TOOL_BUTTON}
+                                    >
+                                        <Box flexShrink="0" display="inline-flex">
+                                            <FiUser />
+                                        </Box>
+                                        <Box as="span" display={{ base: "none", md: "inline" }}>
+                                            {tt("pages.tournaments.mine.filter")}
+                                        </Box>
+                                    </Button>
+                                )}
+                                {hasFollowed && (
+                                    <Button
+                                        size={{ base: "sm", md: "md" }}
+                                        h={{ base: "36px", md: "44px" }}
+                                        px={{ base: "2", md: "4" }}
+                                        minW="0"
+                                        flexShrink="0"
+                                        variant={followedOnly ? "solid" : "outline"}
+                                        colorPalette={followedOnly ? "brand" : "gray"}
+                                        bg={followedOnly ? undefined : "bg.panel"}
+                                        rounded="l2"
+                                        fontWeight="semibold"
+                                        aria-pressed={followedOnly}
+                                        aria-label={tt("pages.tournaments.follow.filter")}
+                                        title={tt("pages.tournaments.follow.filter")}
+                                        onClick={() => setFollowedOnly((v) => !v)}
+                                        css={SL_TOOL_BUTTON}
+                                    >
+                                        <Box flexShrink="0" display="inline-flex">
+                                            <FiBookmark />
+                                        </Box>
+                                        <Box as="span" display={{ base: "none", md: "inline" }}>
+                                            {tt("pages.tournaments.follow.filter")}
+                                        </Box>
+                                    </Button>
+                                )}
 
                                 <Menu.Root>
                                     <Menu.Trigger asChild>
@@ -1119,6 +1237,8 @@ export default function TournamentsPage() {
                                             bg="bg.panel"
                                             rounded="l2" /* was lg */
                                             fontWeight="semibold"
+                                            fontSize={{ base: "xs", md: "sm" }}
+                                            gap={{ base: "1.5", md: "2" }}
                                             aria-label={tt("pages.tournaments.sort.label")}
                                         >
                                             <Box flexShrink="0" display="inline-flex">
@@ -1136,7 +1256,7 @@ export default function TournamentsPage() {
                                                     {sortLabel}
                                                 </Box>
                                             </Box>
-                                            <Box flexShrink="0" display="inline-flex">
+                                            <Box flexShrink="0" display={{ base: "none", md: "inline-flex" }}>
                                                 <FiChevronDown />
                                             </Box>
                                         </Button>
@@ -1654,7 +1774,9 @@ export default function TournamentsPage() {
                             )
                             const anchorIdx = demoIdx >= 0 ? demoIdx : 0
                             const wrap = (node: React.ReactNode, idx: number) => (
-                                <Box data-tour={idx === anchorIdx ? "turniri-demo-card" : undefined}>
+                                // Full height: without it a tile with a winner line
+                                // was taller than its neighbours in the same row.
+                                <Box h="100%" data-tour={idx === anchorIdx ? "turniri-demo-card" : undefined}>
                                     {node}
                                 </Box>
                             )
@@ -1663,7 +1785,7 @@ export default function TournamentsPage() {
                                     <Grid templateColumns={TILE_GRID_COLUMNS} gap={{ base: "2", md: "3" }}>
                                         {filteredFinished.map((item, idx) => (
                                             <Box key={item.uuid} minW="0">
-                                                {wrap(<ListingTile item={item} variant="finished" />, idx)}
+                                                {wrap(<ListingTile item={item} variant="finished" mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />, idx)}
                                             </Box>
                                         ))}
                                     </Grid>
@@ -1674,7 +1796,7 @@ export default function TournamentsPage() {
                                     <VStack align="stretch" gap="2">
                                         {filteredFinished.map((item, idx) => (
                                             <Box key={item.uuid}>
-                                                {wrap(<ListingRow item={item} variant="finished" />, idx)}
+                                                {wrap(<ListingRow item={item} variant="finished" mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />, idx)}
                                             </Box>
                                         ))}
                                     </VStack>
@@ -1684,7 +1806,7 @@ export default function TournamentsPage() {
                                 <Grid className="responsive-card-grid" gap="4">
                                     {filteredFinished.map((item, idx) => (
                                         <Box key={item.uuid}>
-                                            {wrap(<ListingCard item={item} variant="finished" />, idx)}
+                                            {wrap(<ListingCard item={item} variant="finished" mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />, idx)}
                                         </Box>
                                     ))}
                                 </Grid>

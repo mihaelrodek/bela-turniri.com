@@ -418,35 +418,13 @@ export default function PracticeGame({ reducedMotion, onLessons }: {
                 <Box aria-hidden="true" css={TABLETOP_HINGE} />
                 <Box ref={tableScale.lowerRef} css={TABLETOP_LOWER}>
 
-                    {/* The pill on the centre line, the hint pinned to the right
-                        edge (2026-10-28, owner): the label changes width every
-                        turn ("Tvoj potez" / "Čekaj…" / "Zove Marko"), and a
-                        button that rode beside it jumped with every change. */}
-                    <Box
-                        display="grid"
-                        gridTemplateColumns="minmax(0, 1fr) auto minmax(0, 1fr)"
-                        alignItems="center"
-                        gap="2"
-                        px="2"
-                        flexShrink={0}
-                        minH="32px"
-                    >
-                        <Box gridColumn="2" minW="0">
-                            <TurnPill tone={tone} label={turnLabel} />
-                        </Box>
-                        <Button
-                            gridColumn="3"
-                            justifySelf="end"
-                            size="xs"
-                            rounded="full"
-                            variant={game.playHint !== null || game.bidHint !== null ? "subtle" : "outline"}
-                            colorPalette="yellow"
-                            disabled={!game.myTurn}
-                            onClick={game.askHint}
-                        >
-                            <FiHelpCircle /> {t("game.learn.practice.hint")}
-                        </Button>
-                    </Box>
+                    {/* The pill alone on the centre line. "Savjet" used to be
+                        pinned to this row's right edge; it moved to the bottom
+                        (2026-12-02, owner: "smeta ovdje, neka bude dolje po
+                        sredini"). */}
+                    <Flex justify="center" align="center" px="2" flexShrink={0} minH="32px">
+                        <TurnPill tone={tone} label={turnLabel} />
+                    </Flex>
 
                     <Box position="relative" px="2" flexShrink={0}>
                         <PracticeHand
@@ -463,8 +441,7 @@ export default function PracticeGame({ reducedMotion, onLessons }: {
                         the iPhone home indicator — same rule as the real room.
                         It keeps the bidding row's height while nobody bids, so
                         calling trump never shifts the felt. */}
-                    <Box px="2" pt="1" flexShrink={0} minH={ROW_H}
-                        css={{ paddingBottom: "calc(4px + var(--safe-bottom))" }}>
+                    <Box px="2" pt="1" pb="1" flexShrink={0} minH={ROW_H}>
                         {bidding ? (
                             <BiddingPanel view={view} busy={!game.myTurn} onBid={game.bid} onPass={game.pass} />
                         ) : ownLost ? (
@@ -473,6 +450,22 @@ export default function PracticeGame({ reducedMotion, onLessons }: {
                             </Text>
                         ) : null}
                     </Box>
+
+                    {/* "Savjet", bottom centre — now the LAST row, so it is the
+                        one that pays for the iPhone home indicator. */}
+                    <Flex justify="center" px="2" flexShrink={0}
+                        css={{ paddingBottom: "calc(6px + var(--safe-bottom))" }}>
+                        <Button
+                            size="sm"
+                            rounded="full"
+                            variant={game.playHint !== null || game.bidHint !== null ? "subtle" : "outline"}
+                            colorPalette="yellow"
+                            disabled={!game.myTurn}
+                            onClick={game.askHint}
+                        >
+                            <FiHelpCircle /> {t("game.learn.practice.hint")}
+                        </Button>
+                    </Flex>
                 </Box>
             </Flex>
 

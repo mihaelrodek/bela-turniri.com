@@ -172,6 +172,7 @@ export const tournament: TournamentDict = {
 
     "poster.allowedTypes": "Dozvoljeno: JPG, PNG ili WEBP.",
     "poster.maxSize": "Maksimalna veličina je {mb} MB.",
+    "poster.open": "Prikaži ceo plakat",
 
     // ═══════════════════════ Parovi tab ═══════════════════════
     "pairs.nameLabel": "Ime para",

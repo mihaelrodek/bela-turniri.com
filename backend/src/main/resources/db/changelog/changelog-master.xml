@@ -223,4 +223,7 @@
     <!-- 2026-11-11: tournaments.started_at — real start instant, set on DRAFT -> STARTED, cleared on reset; no backfill. Append-only. -->
     <include file="db/changelog/tournaments_started_at.xml" relativeToChangelogFile="false"/>
 
+    <!-- 2026-12-02: tournament_follows — a user's "Pratim" shortlist of tournaments. Append-only. -->
+    <include file="db/changelog/tournament_follows.xml" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

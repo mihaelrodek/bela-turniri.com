@@ -20,10 +20,10 @@ type Section = {
 const SECTIONS: Section[] = [
     { headingKey: "service", bodyKeys: ["body"] },
     { headingKey: "accounts", bodyKeys: ["body1", "body2", "body3"] },
-    { headingKey: "organiserContent", bodyKeys: ["body1", "body2", "body3"] },
+    { headingKey: "organiserContent", bodyKeys: ["body1", "body2", "body3", "body4", "body5"] },
     { headingKey: "prohibitedConduct", bodyKeys: ["body"] },
     { headingKey: "reportsAndBlocking", bodyKeys: ["body"] },
-    { headingKey: "onlineGame", bodyKeys: ["body1", "body2"] },
+    { headingKey: "onlineGame", bodyKeys: ["body1", "body2", "body3"] },
     { headingKey: "payments", bodyKeys: ["body"] },
     { headingKey: "ip", bodyKeys: ["body"] },
     { headingKey: "liability", bodyKeys: ["body"] },

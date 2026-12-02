@@ -42,6 +42,7 @@ const DELETED_ITEMS: { key: string; fullOnly?: true }[] = [
     { key: "push" },
     { key: "blok" },
     { key: "blocks" },
+    { key: "follows", fullOnly: true },
     { key: "reliability" },
     { key: "pairPhone", fullOnly: true },
     { key: "pairRequests", fullOnly: true },

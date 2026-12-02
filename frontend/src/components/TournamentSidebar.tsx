@@ -5,6 +5,15 @@ import { SITE_DESIGN } from "../designFlagsSite"
 import { CONTENT_STICKY_TOP, NAVBAR_H, SITE_FOOTER_H } from "./navChrome"
 import { StickyHeaderStrip, StickyPageHeader } from "./StickyPageHeader"
 
+/** The tournament name in the sidebar / mobile header. No `textStyle="title"`
+ *  any more (2026-12-01, owner: "preveliko"): that style's own 30 px won over
+ *  the 20 px asked for beside it, so "3. memorijalni turnir "Nenad Psarić –
+ *  Pero"…" filled three lines of a 244 px column and was still cut. The size
+ *  now steps down with the length instead: 18 px, 16 px past 28 characters. */
+function titleSize(name: string): "md" | "lg" {
+    return name.length > 28 ? "md" : "lg"
+}
+
 /* ──────────────────────────────────────────────────────────────────────────
    TournamentSidebar — the navigation shell of the tournament detail screen.
 
@@ -209,7 +218,7 @@ export function TournamentSidebar({
                     <Heading
                         as="h1"
                         {...(SITE_DESIGN.typeScale
-                            ? { textStyle: "title", fontSize: "xl", lineHeight: "1.2", letterSpacing: "-0.02em", textWrap: "balance" } as const
+                            ? { fontSize: titleSize(name), fontWeight: "bold", lineHeight: "1.25", letterSpacing: "-0.02em", textWrap: "balance" } as const
                             : { size: "sm", lineHeight: "1.3", letterSpacing: "-0.015em" } as const)}
                         px="1"
                         lineClamp={3}
@@ -294,7 +303,7 @@ export function TournamentMobileBar({
                     <Heading
                         as="h1"
                         {...(SITE_DESIGN.typeScale
-                            ? { textStyle: "title", fontSize: "xl", lineHeight: "1.2", letterSpacing: "-0.02em", textWrap: "balance" } as const
+                            ? { fontSize: titleSize(name), fontWeight: "bold", lineHeight: "1.25", letterSpacing: "-0.02em", textWrap: "balance" } as const
                             : { size: name.length > 34 ? "sm" : "md", lineHeight: "1.25", letterSpacing: "-0.015em" } as const)}
                         lineClamp={2}
                     >

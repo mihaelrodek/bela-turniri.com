@@ -155,7 +155,7 @@ public class PublicReadCacheFilter implements ContainerResponseFilter {
      * reads as one complete set rather than being split across two places.
      */
     private static final Set<String> TOURNAMENTS_NON_DETAIL_SEGMENTS = Set.of(
-            "count", "mine", "multipart", "geocode-missing"
+            "count", "mine", "followed", "multipart", "geocode-missing"
     );
 
     private static final String PUBLIC_USERS_PREFIX = "public/users/";

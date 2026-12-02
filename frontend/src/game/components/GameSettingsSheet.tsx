@@ -13,7 +13,7 @@ import { useGameSocket } from "../hooks/useGameSocket"
 import { readGuest, saveGuest } from "../hooks/guestIdentity"
 import PlayingCard from "./PlayingCard"
 import GameOption from "./GameOption"
-import { FiBookOpen, FiChevronRight, FiFileText, FiInfo, FiLogOut } from "react-icons/fi"
+import { FiBookOpen, FiFileText, FiInfo, FiLogOut } from "react-icons/fi"
 import { Link } from "react-router-dom"
 import { gameLearnPath, gameLobbyPath, gameRulesPath } from "../../site"
 import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
@@ -419,46 +419,36 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
                                 {canEditRoom ? (
                                     <RoomSettings room={room} onChange={onChangeOptions} />
                                 ) : null}
-                                {/* "Nauči kartati belu" (2026-09-29): the
-                                    tutorial the lobby offers once, here for
-                                    good. Lobby only — inside a room it would
-                                    be a link that walks a seated player away
-                                    from their table. */}
+                                {/* "Nauči kartati belu" (2026-09-29) and "Pravila
+                                    igre" (2026-10-28): the tutorial the lobby
+                                    offers once and the reference page, here for
+                                    good. Lobby only — inside a room they would
+                                    be links that walk a seated player away from
+                                    their table. One row of two compact buttons
+                                    (2026-12-02, owner): as two full-width boxes
+                                    with a hint line each they were what made
+                                    this sheet scroll; the hint is the tooltip. */}
                                 {room == null && (
-                                    <Button asChild variant="outline" h="auto" minH="44px" px="3" py="2.5" rounded="lg"
-                                        justifyContent="space-between" onClick={onClose}>
-                                        <Link to={gameLearnPath}>
-                                            <HStack gap="2" minW="0">
+                                    <HStack gap="2" align="stretch">
+                                        <Button asChild variant="outline" flex="1" minW="0" h="auto" minH="44px" px="3" py="2" rounded="lg"
+                                            justifyContent="flex-start" title={t("game.learn.settingsRowHint")} onClick={onClose}>
+                                            <Link to={gameLearnPath}>
                                                 <FiBookOpen />
-                                                <Box textAlign="start" minW="0">
-                                                    <Text fontSize="sm" fontWeight="semibold">{t("game.learn.settingsRow")}</Text>
-                                                    <Text fontSize="xs" color="fg.muted" fontWeight="normal" whiteSpace="normal">
-                                                        {t("game.learn.settingsRowHint")}
-                                                    </Text>
-                                                </Box>
-                                            </HStack>
-                                            <FiChevronRight />
-                                        </Link>
-                                    </Button>
-                                )}
-                                {/* "Pravila igre" (2026-10-28): the reference
-                                    page. Lobby only, like the lessons. */}
-                                {room == null && (
-                                    <Button asChild variant="outline" h="auto" minH="44px" px="3" py="2.5" rounded="lg"
-                                        justifyContent="space-between" onClick={onClose}>
-                                        <Link to={gameRulesPath}>
-                                            <HStack gap="2" minW="0">
+                                                <Text fontSize="sm" fontWeight="semibold" whiteSpace="normal" textAlign="start" lineHeight="1.2">
+                                                    {t("game.learn.settingsRow")}
+                                                </Text>
+                                            </Link>
+                                        </Button>
+                                        <Button asChild variant="outline" flex="1" minW="0" h="auto" minH="44px" px="3" py="2" rounded="lg"
+                                            justifyContent="flex-start" title={t("game.rulesPage.settingsRowHint")} onClick={onClose}>
+                                            <Link to={gameRulesPath}>
                                                 <FiFileText />
-                                                <Box textAlign="start" minW="0">
-                                                    <Text fontSize="sm" fontWeight="semibold">{t("game.rulesPage.settingsRow")}</Text>
-                                                    <Text fontSize="xs" color="fg.muted" fontWeight="normal" whiteSpace="normal">
-                                                        {t("game.rulesPage.settingsRowHint")}
-                                                    </Text>
-                                                </Box>
-                                            </HStack>
-                                            <FiChevronRight />
-                                        </Link>
-                                    </Button>
+                                                <Text fontSize="sm" fontWeight="semibold" whiteSpace="normal" textAlign="start" lineHeight="1.2">
+                                                    {t("game.rulesPage.settingsRow")}
+                                                </Text>
+                                            </Link>
+                                        </Button>
+                                    </HStack>
                                 )}
                                 <GameOption label={t("game.settings.alwaysReady")} hint={t("game.settings.alwaysReadyHint")}
                                     checked={prefs.alwaysReady} onChange={(alwaysReady) => setPrefs({ alwaysReady })} />

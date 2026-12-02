@@ -20,6 +20,9 @@ export function invalidateTournamentLists(): void {
     // `qk.tournaments({...})` and `qk.tournamentsCount(...)` variant.
     void queryClient.invalidateQueries({ queryKey: ["tournaments"] })
     void queryClient.invalidateQueries({ queryKey: ["tournamentsCount"] })
+    // The organiser's own set ("Moj turnir" on the listing): a tournament
+    // just created or deleted has to join or leave it.
+    void queryClient.invalidateQueries({ queryKey: ["myTournaments"] })
     void queryClient.invalidateQueries({ queryKey: qk.calendar })
     void queryClient.invalidateQueries({ queryKey: qk.map })
 }

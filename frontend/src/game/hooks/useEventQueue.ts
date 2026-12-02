@@ -55,13 +55,13 @@ export const EVENT_DWELL_MS: Record<GameEvent["type"], number> = {
     /** Belot ends the game; let the full-hand celebration finish first
      *  (`BelotShowcase` times its fade-out off this number). */
     BELOT: 7600,
-    /** 950 ms holding the four cards (TRICK_HOLD_MS in GameRoomPage) plus the
+    /** 1500 ms holding the four cards (TRICK_HOLD_MS in GameRoomPage) plus the
      *  500 ms they take to slide to the winner and fade, and a little slack.
      *  Shorter than the sum and the next card is dealt over a trick still
      *  leaving the table. The fourth card got its own landing beat before this
      *  event ever became active, so the full read is: card lands → beat →
      *  four cards held → winner sweeps them up. */
-    TRICK_WON: 1550,
+    TRICK_WON: 2100,
     /** The declarations overlay before the first card — 4 s, or until it is
      *  closed explicitly (game/DESIGN.md §2.7). Sized so the overlay ends
      *  WITH the server's own 8 s no-play window (`declarationsMs`), not 1.2 s
@@ -112,7 +112,7 @@ export interface EventQueue {
     /** End the CURRENT event's dwell now and move on to the next one; the
      *  order of events never changes (2026-10-14, motion review F5 —
      *  `MOTION.skipTrick`: the leader's tap sweeps the previous trick away
-     *  instead of waiting out 800 + 1550 ms). A no-op while idle. */
+     *  instead of waiting out 800 + 2100 ms). A no-op while idle. */
     skip: () => void
 }
 

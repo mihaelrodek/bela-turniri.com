@@ -103,6 +103,17 @@ export const pages: PagesDict = {
     "tournaments.view.grid": "Grid",
     "tournaments.view.compact": "Tiles",
     "tournaments.view.list": "List",
+    "tournaments.mine.badge": "My tournament",
+    "tournaments.mine.filter": "My tournaments",
+    "tournaments.follow.follow": "Follow tournament",
+    "tournaments.follow.unfollow": "Unfollow",
+    "tournaments.follow.filter": "Following",
+    "tournaments.follow.badge": "Following",
+    "tournaments.follow.heading": "Followed tournaments",
+    "tournaments.follow.empty": "You are not following any tournament yet. Open a tournament and tap the bookmark.",
+    "tournaments.follow.followed": "You are following this tournament",
+    "tournaments.follow.followedHint": "You will find it at the top of the list and on your profile.",
+    "tournaments.follow.unfollowed": "You no longer follow this tournament",
 
     // --- Tournament card -----------------------------------------------------
     "tournaments.card.fillLabel": "Filled",

@@ -13,7 +13,7 @@ export const legal: LegalDict = {
     "privacy.documentDescription":
         "Politika privatnosti sajta bela-turniri.com: koje podatke prikupljamo, zašto ih obrađujemo i koja prava imate.",
     "privacy.title": "Politika privatnosti",
-    "privacy.lastUpdated": "Poslednja izmena: 13. 9. 2026.",
+    "privacy.lastUpdated": "Poslednja izmena: 1. 12. 2026.",
     "privacy.intro":
         "Ovaj dokument opisuje koje podatke o ličnosti prikupljamo putem sajta bela-turniri.com i naših mobilnih aplikacija, u koje svrhe ih obrađujemo i koja prava imate u vezi s njima.",
 
@@ -27,11 +27,13 @@ export const legal: LegalDict = {
     "privacy.dataCollected.item.account":
         "Podaci o nalogu — putem usluge Firebase Authentication prijavljujete se e-poštom i lozinkom, Google nalogom ili (na iOS uređajima) Apple ID-om; čuvamo vašu e-poštu, ime i jedinstveni identifikator korisnika (UID).",
     "privacy.dataCollected.item.profile":
-        "Podaci profila — javno prikazano ime, adresa profila (slug), neobavezan broj telefona i država, neobavezna profilna fotografija (čuva se na sopstvenom serveru za skladištenje objekata (MinIO), a ne kod treće strane), neobavezno izabrani crtani avatar, korisničko ime za online belot, izabrani jezik i tema interfejsa.",
+        "Podaci profila — javno prikazano ime, adresa profila (slug), neobavezan broj telefona i država, neobavezna profilna fotografija, neobavezno izabrani crtani avatar, korisničko ime za online belot, izabrani jezik i tema interfejsa. Adresa profila pravi se automatski iz dela vaše e-pošte ispred znaka @ i javno je vidljiva u linku ka profilu. Broj telefona vidite samo vi, osim ako sami uključite njegov prikaz prijavljenim korisnicima koji otvore vaš profil.",
     "privacy.dataCollected.item.tournament":
-        "Podaci o turnirima — naziv turnira, plakat, lokacija i cenovnik koje unosi organizator, kao i nazivi parova. Anonimna prijava para (bez prijave na nalog) prikuplja i kontakt broj telefona koji je vidljiv isključivo organizatoru turnira, i generiše jedinstveni link za preuzimanje (claim link) tog para.",
+        "Podaci o turnirima — naziv turnira, plakat, lokacija i cenovnik koje unosi organizator, kao i nazivi parova. Anonimna prijava para (bez prijave na nalog) prikuplja i kontakt broj telefona koji je vidljiv isključivo organizatoru turnira, i generiše jedinstveni link za preuzimanje (claim link) tog para. Operater sajta može i sam da unese javno najavljen turnir na osnovu javno objavljenog plakata, zajedno sa kontakt podacima navedenim na tom plakatu; organizator može preko kontakt obrasca da zatraži preuzimanje takvog turnira ili njegovo uklanjanje.",
+    "privacy.dataCollected.item.follows":
+        "Praćeni turniri — ako označite da pratite turnir, taj spisak se čuva uz vaš nalog kako bi vam praćeni turniri bili na vrhu spiska i na profilu. Spisak vidite samo vi; organizator ne vidi ko prati njegov turnir.",
     "privacy.dataCollected.item.media":
-        "Fotografije i plakati — plakati turnira i profilne slike čuvaju se na serveru za skladištenje objekata (MinIO) na infrastrukturi operatera sajta.",
+        "Fotografije i plakati — plakati turnira i profilne slike čuvaju se u usluzi za skladištenje objekata Cloudflare R2 (Cloudflare, Inc.), u privatnom skladištu, a prikazuju se preko našeg servera.",
     "privacy.dataCollected.item.location":
         "Lokacija uređaja — funkcija \"turniri u blizini\" na vaš zahtev traži približnu (gradsku) lokaciju vašeg uređaja i koristi je isključivo lokalno, na uređaju, za sortiranje i filtriranje liste turnira; ta lokacija se nikada ne šalje na naš server.",
     "privacy.dataCollected.item.addressSearch":
@@ -39,11 +41,11 @@ export const legal: LegalDict = {
     "privacy.dataCollected.item.mapTiles":
         "Mapa — delovi mape (map tiles) preuzimaju se sa usluga CARTO ili OpenFreeMap; svaki takav zahtev tim uslugama otkriva približno područje mape koje gledate i vašu IP adresu.",
     "privacy.dataCollected.item.push":
-        "Push obaveštenja — ako odobrite primanje obaveštenja, čuvamo tehničku pretplatu: adresu (endpoint) Web Push pretplate u pregledaču, odnosno token uređaja usluge Firebase Cloud Messaging (FCM) u mobilnim aplikacijama, a tokom online igre i token za Live Activity (iOS) odnosno Android Live Update. Token brišemo kada isključite obaveštenja, kada server pošiljaoca javi da je token nevažeći, ili prilikom brisanja naloga.",
+        "Push obaveštenja — ako odobrite primanje obaveštenja, čuvamo tehničku pretplatu: adresu (endpoint) Web Push pretplate u pregledaču, odnosno token uređaja usluge Firebase Cloud Messaging (FCM) u mobilnim aplikacijama, a tokom online igre i token za Live Activity (iOS) odnosno Android Live Update. Token brišemo kada isključite obaveštenja, kada server pošiljaoca javi da je token nevažeći, ili prilikom brisanja naloga. Na Huawei uređajima bez Google usluga umesto FCM-a koristi se Huawei Push Kit.",
     "privacy.dataCollected.item.game":
         "Podaci o igri — pristupni kodovi konobara, računi za piće i rezultati mečeva koje organizatori i konobari unose tokom turnira.",
     "privacy.dataCollected.item.onlineGame":
-        "Online belot — ako igrate online belot, rezultati partija i statistika čuvaju se uz vaš nalog. Ako igrate kao gost, dodeljuje se anonimni identifikator koji se čuva lokalno u pregledaču, a na iOS uređajima u sistemu Keychain kako bi identifikator ostao sačuvan i posle ponovne instalacije aplikacije. Ime koje koristite u igri možete promeniti najviše jednom u 7 dana.",
+        "Online belot — ako igrate online belot, rezultati partija i statistika čuvaju se uz vaš nalog. Ako igrate kao gost, dodeljuje se anonimni identifikator koji se čuva lokalno u pregledaču, a na iOS uređajima u sistemu Keychain kako bi identifikator ostao sačuvan i posle ponovne instalacije aplikacije. Ime koje koristite u igri možete promeniti najviše jednom u 7 dana. Uz partiju čuvamo i zapis njenog toka (odigrane karte), koji čuvamo 180 dana radi rešavanja prijava i otklanjanja poteškoća, kao i zapise o napuštanju partija iz kojih se računa ocena pouzdanosti (\"karma\") vidljiva igračima za istim stolom. Beležimo i tehničke događaje igre (otvaranje sobe, početak, završetak ili prekid partije) radi praćenja rada usluge.",
     "privacy.dataCollected.item.analytics":
         "Analitika — Google Analytics 4 koristimo isključivo na veb-sajtu bela-turniri.com, i to tek nakon što date pristanak putem trake za pristanak; analitika se ne koristi u mobilnim aplikacijama.",
     "privacy.dataCollected.item.logs":
@@ -51,7 +53,7 @@ export const legal: LegalDict = {
     "privacy.dataCollected.item.device":
         "Podaci na uređaju — lokalno skladište (localStorage) i keš za rad van mreže čuvaju se isključivo na vašem uređaju.",
     "privacy.dataCollected.item.contactForm":
-        "Kontakt obrazac — ime, e-pošta, naslov, poruka i vaša IP adresa. IP adresu brišemo najkasnije 30 dana od prijema poruke, a celu poruku najkasnije 12 meseci od prijema.",
+        "Kontakt obrazac — ime, e-pošta, naslov, poruka i vaša IP adresa. IP adresu brišemo najkasnije 30 dana od prijema poruke, a celu poruku najkasnije 12 meseci od prijema. Poruka se operateru sajta prosleđuje e-poštom preko usluge Resend.",
     "privacy.dataCollected.item.reports":
         "Prijave i blokiranja — kada prijavite turnir, par ili profil, čuvamo razlog prijave, vašu neobaveznu poruku i identifikator vašeg naloga kao podnosioca prijave, dok se prijava ne reši. Blokiranje drugog korisnika čuva se uz vaš nalog radi sprovođenja blokade; prijave pregleda operater sajta.",
 
@@ -73,9 +75,11 @@ export const legal: LegalDict = {
     "privacy.recipients.body3":
         "Za prikaz mape koristimo pružaoce delova mape CARTO ili OpenFreeMap, kojima se pri svakom prikazu mape otkriva vaša IP adresa i približno prikazano područje.",
     "privacy.recipients.body4":
-        "Za slanje push obaveštenja koristimo standardne usluge pregledača (Web Push), Firebase Cloud Messaging (Google), a za iOS Live Activity i Android Live Update odgovarajuće sisteme proizvođača uređaja i operativnog sistema.",
+        "Za slanje push obaveštenja koristimo standardne usluge pregledača (Web Push), Firebase Cloud Messaging (Google), a za iOS Live Activity i Android Live Update odgovarajuće sisteme proizvođača uređaja i operativnog sistema. Na Huawei uređajima obaveštenja se šalju preko usluge Huawei Push Kit (Huawei).",
     "privacy.recipients.body5":
         "Sajt se nalazi na serveru kojim upravlja operater sajta; podaci se ne prodaju niti ustupaju trećim licima u marketinške svrhe.",
+    "privacy.recipients.body7":
+        "Fotografije i plakate čuvamo u usluzi Cloudflare R2 (Cloudflare, Inc.), a poruke sa kontakt obrasca operateru prosleđujemo e-poštom preko usluge Resend (Resend, Inc.). Ti pružaoci podatke obrađuju kao obrađivači, u naše ime.",
     "privacy.recipients.body6":
         "Javne stranice turnira i profila igrača dostupne su svima na internetu i mogu ih indeksirati pretraživači (npr. Google) — objavljujte samo podatke koje ste spremni da učinite javnim.",
 
@@ -83,13 +87,13 @@ export const legal: LegalDict = {
     "privacy.retention.body":
         "Podatke čuvamo dok god je vaš nalog aktivan ili dok postoji legitimna svrha za njihovo čuvanje (npr. istorija turnira). Nakon brisanja naloga ili na vaš zahtev, podatke o ličnosti brišemo ili anonimizujemo u razumnom roku, osim ako je duže čuvanje propisano zakonom.",
     "privacy.retention.body2":
-        "Izuzeci sa tačno određenim rokovima: IP adresa iz kontakt obrasca briše se najkasnije 30 dana od prijema poruke, a cela poruka najkasnije 12 meseci od prijema; prijave korisnika čuvamo dok se ne reše.",
+        "Izuzeci sa tačno određenim rokovima: IP adresa iz kontakt obrasca briše se najkasnije 30 dana od prijema poruke, a cela poruka najkasnije 12 meseci od prijema; prijave korisnika čuvamo dok se ne reše. Zapis toka partije online belota čuvamo 180 dana.",
 
     "privacy.accountDeletion.heading": "Brisanje naloga",
     "privacy.accountDeletion.body1":
         "Brisanje naloga možete sami pokrenuti, u svakom trenutku, na stranici profila putem opcije \"Brisanje naloga\".",
     "privacy.accountDeletion.body2":
-        "Brisanje je anonimizacija: uklanjamo podatke profila, fotografiju, broj telefona, podešavanja, sačuvanu istoriju Blok beležnice rezultata i push pretplate, a vaš Firebase nalog se briše.",
+        "Brisanje je anonimizacija: uklanjamo podatke profila, fotografiju, broj telefona, podešavanja, sačuvanu istoriju Blok beležnice rezultata i push pretplate, a vaš Firebase nalog se briše. Briše se i spisak praćenih turnira.",
     "privacy.accountDeletion.body3":
         "Turniri koje ste organizovali i rezultati u kojima su učestvovali drugi igrači se zadržavaju, sa oznakom \"Obrisani korisnik\" umesto vašeg imena — jer podaci i istorija turnira drugih igrača moraju ostati netaknuti.",
 
@@ -121,13 +125,13 @@ export const legal: LegalDict = {
     "terms.documentTitle": "Uslovi korišćenja — bela-turniri.com",
     "terms.documentDescription": "Uslovi korišćenja sajta bela-turniri.com.",
     "terms.title": "Uslovi korišćenja",
-    "terms.lastUpdated": "Poslednja izmena: 13. 9. 2026.",
+    "terms.lastUpdated": "Poslednja izmena: 1. 12. 2026.",
     "terms.intro":
         "Korišćenjem sajta bela-turniri.com i naših mobilnih aplikacija prihvatate ove uslove korišćenja. Ako se s njima ne slažete, molimo vas da ne koristite uslugu.",
 
     "terms.service.heading": "Opis usluge",
     "terms.service.body":
-        "bela-turniri.com je besplatna platforma za organizaciju turnira u belotu: prijavu i pregled turnira, prijavu parova, izvlačenje kola, unos rezultata, obračun pića, javne profile igrača i online igru belota.",
+        "bela-turniri.com je besplatna platforma za organizaciju turnira u belotu: prijavu i pregled turnira, prijavu parova, izvlačenje kola, unos rezultata, obračun pića, javne profile igrača i online igru belota. Usluga uključuje i praćenje izabranih turnira i Blok beležnicu za vođenje rezultata.",
 
     "terms.accounts.heading": "Nalozi",
     "terms.accounts.body1":
@@ -144,6 +148,10 @@ export const legal: LegalDict = {
         "Ako organizator unosi podatke o ličnosti trećih lica (npr. imena i brojeve telefona igrača ili kontakt osoba), dužan je da za to prethodno pribavi njihov pristanak i da ih obavesti o obradi tih podataka u skladu sa propisima o zaštiti podataka o ličnosti.",
     "terms.organiserContent.body3":
         "Kontakt broj telefona unet prilikom anonimne prijave para vidljiv je isključivo organizatoru turnira.",
+    "terms.organiserContent.body4":
+        "Operater sajta može i sam da objavi javno najavljen turnir na osnovu javno objavljenog plakata. Organizator takvog turnira može da zatraži da mu se turnir prenese na njegov nalog ili da se ukloni.",
+    "terms.organiserContent.body5":
+        "Turnir koji nije označen kao završen automatski se označava kao završen 24 sata nakon najavljenog početka, ako u njemu u tom periodu nije bilo aktivnosti. Organizator može turnir i sam ručno da označi kao završen.",
 
     "terms.prohibitedConduct.heading": "Zabranjeno ponašanje",
     "terms.prohibitedConduct.body":
@@ -151,13 +159,15 @@ export const legal: LegalDict = {
 
     "terms.reportsAndBlocking.heading": "Prijave i blokiranje korisnika",
     "terms.reportsAndBlocking.body":
-        "Korisnici mogu prijaviti turnir, par ili profil koji krši ove uslove, uz razlog i neobaveznu poruku, i blokirati druge korisnike. Prijave pregleda operater sajta i po potrebi preduzima odgovarajuće mere, uključujući gašenje naloga iz odeljka \"Gašenje naloga\".",
+        "Korisnici mogu prijaviti turnir, par ili profil koji krši ove uslove, uz razlog i neobaveznu poruku, i blokirati druge korisnike. Prijave pregleda operater sajta i po potrebi preduzima odgovarajuće mere, uključujući gašenje naloga iz odeljka \"Gašenje naloga\". Isto važi za igrače u online igri belota.",
 
     "terms.onlineGame.heading": "Online igra belota",
     "terms.onlineGame.body1":
         "bela-turniri.com nudi i online igru belota, u okviru koje se rezultati partija i statistika čuvaju uz vaš nalog ili, ako igrate kao gost, uz anonimni identifikator uređaja.",
     "terms.onlineGame.body2":
         "Igra ne uključuje kupovine unutar aplikacije niti igranje za novac ili drugu imovinsku vrednost — igra se isključivo radi zabave i vođenja statistike.",
+    "terms.onlineGame.body3":
+        "Napuštanje partije u toku se beleži i smanjuje ocenu pouzdanosti (\"karma\") koju vide igrači za istim stolom. Zapis toka partije čuvamo 180 dana i možemo da ga pregledamo pri rešavanju prijava.",
 
     "terms.payments.heading": "Plaćanja",
     "terms.payments.body":
@@ -191,7 +201,7 @@ export const legal: LegalDict = {
     "deletion.documentDescription":
         "Kako obrisati korisnički nalog na {site}: koji se podaci brišu, šta ostaje i kako zatražiti brisanje bez instalirane aplikacije.",
     "deletion.title": "Brisanje naloga",
-    "deletion.lastUpdated": "Poslednja izmena: 20. 9. 2026.",
+    "deletion.lastUpdated": "Poslednja izmena: 1. 12. 2026.",
     "deletion.intro":
         "Na ovoj stranici piše kako da obrišeš svoj korisnički nalog na {site}, koji se podaci pritom brišu, šta ostaje i zašto, i kako da zatražiš brisanje ako nemaš instaliranu aplikaciju.",
 
@@ -229,6 +239,8 @@ export const legal: LegalDict = {
         "Blok beležnica — sačuvana istorija rezultata, i na serveru i lokalno na uređaju sa kog brišeš.",
     "deletion.deleted.item.blocks":
         "Blokirani korisnici — lista se briše u oba smera.",
+    "deletion.deleted.item.follows":
+        "Praćeni turniri — spisak turnira koje pratiš.",
     "deletion.deleted.item.reliability":
         "Karma i zapisi o napuštanju partija u online belotu.",
     "deletion.deleted.item.pairPhone":

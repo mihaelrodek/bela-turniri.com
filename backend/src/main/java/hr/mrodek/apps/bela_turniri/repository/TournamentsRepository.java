@@ -297,4 +297,17 @@ public class TournamentsRepository implements AppRepository<Tournaments, Long> {
                 order by t.startAt desc
                 """, uid);
     }
+
+    /**
+     * Tournaments this user follows, newest start first. Soft-deleted rows
+     * are left out by the entity's {@code @Where}; their follow rows stay.
+     */
+    public List<Tournaments> findFollowedByOrderByStartAtDesc(String uid) {
+        return list("""
+                from Tournaments t
+                left join fetch t.resource
+                where t.id in (select f.tournamentId from TournamentFollow f where f.userUid = ?1)
+                order by t.startAt desc
+                """, uid);
+    }
 }

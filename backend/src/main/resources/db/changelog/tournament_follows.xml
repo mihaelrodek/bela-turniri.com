@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      "Pratim" — a signed-in user's own shortlist of tournaments, shown first
+      on the listing and on their profile. The pair is the primary key, so
+      following twice is one row. Rows go with the tournament (FK cascade);
+      a soft-deleted tournament keeps its rows and is simply never listed.
+    -->
+    <changeSet id="2026-12-02-tournament-follows" author="mrodek">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="tournament_follows"/>
+            </not>
+        </preConditions>
+
+        <createTable tableName="tournament_follows">
+            <column name="user_uid" type="varchar(128)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="tournament_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addPrimaryKey tableName="tournament_follows"
+                       columnNames="user_uid, tournament_id"
+                       constraintName="pk_tournament_follows"/>
+
+        <addForeignKeyConstraint baseTableName="tournament_follows"
+                                 baseColumnNames="tournament_id"
+                                 referencedTableName="tournaments"
+                                 referencedColumnNames="id"
+                                 onDelete="CASCADE"
+                                 constraintName="fk_tournament_follows_tournament"/>
+
+        <createIndex tableName="tournament_follows" indexName="idx_tournament_follows_tournament_id">
+            <column name="tournament_id"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>
