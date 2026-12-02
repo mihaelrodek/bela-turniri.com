@@ -1,4 +1,4 @@
-import { AVATAR_IDS, type AvatarId } from "../../components/avatars/avatarArt"
+import { BASE_AVATAR_IDS as AVATAR_IDS, type AvatarId } from "../../components/avatars/avatarArt"
 
 /**
  * Give every bot one of the app's illustrated faces. The choice is derived

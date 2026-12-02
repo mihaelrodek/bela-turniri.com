@@ -133,6 +133,12 @@ export const profile = {
     "avatar.name.profa": "Profa",
     "avatar.name.mornar": "Mornar",
     "avatar.name.seka": "Seka",
+    "avatar.name.djedmraz": "Djed Mraz",
+    "avatar.name.krampus": "Krampus",
+    "avatar.name.nikola": "Sveti Nikola",
+    "avatar.name.snjesko": "Snješko",
+    "avatar.name.vilenjak": "Vilenjak",
+    "avatar.name.sob": "Sob",
     // Photo always wins over a picked character while both exist
     // (AvatarPresetService.presetFor) — shown only when the user has a photo,
     // so a picked face that doesn't visibly apply isn't a silent no-op.
@@ -261,6 +267,9 @@ export const profile = {
 
     // --- Turniri tab › Statistika igranja (owner) -----------------------
     "gameStats.title": "Statistika igranja",
+    "gameStats.since": "Statistika se vodi od {date}",
+    "gameStats.legacy.title": "Stara statistika",
+    "gameStats.legacy.until": "Do {date}",
     "gameStats.loadFailed": "Greška pri dohvaćanju statistike.",
     "gameStats.emptyNoGames": "Još nema odigranih partija.",
     "gameStats.games.one": "{n} partija",

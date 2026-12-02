@@ -361,6 +361,11 @@ export const common = {
     "cover.them": "ONI",
     "winter.toggle": "Zimski ugođaj",
     "winter.toggleHint": "Snijeg i zimske karte. Vrijedi na ovom uređaju.",
+    // --- Holiday greetings (holiday/HolidayOverlay.tsx, 2026-12-02) -------
+    "holiday.christmas.title": "Sretan Božić!",
+    "holiday.christmas.body": "{site} želi svim pripadnicima katoličke vjeroispovijesti sretan i blagoslovljen Božić.",
+    "holiday.newYear.title": "Sretna nova {year}. godina!",
+    "holiday.newYear.body": "{site} ti želi puno dobrih karata u novoj godini.",
 }
 
 /** Contract every other locale's `common` namespace must satisfy. */

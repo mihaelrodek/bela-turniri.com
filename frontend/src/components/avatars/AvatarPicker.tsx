@@ -1,6 +1,7 @@
 import { Box, SimpleGrid } from "@chakra-ui/react"
 import { useTranslation } from "../../i18n"
-import { AVATAR_IDS, type AvatarId } from "./avatarArt"
+import { isWinterSeason } from "../../winter/winterMode"
+import { pickableAvatarIds, type AvatarId } from "./avatarArt"
 import BelaAvatar from "./BelaAvatar"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -35,7 +36,8 @@ export default function AvatarPicker({ value, onChange, size = "56px", label }: 
             columns={{ base: 4, sm: 6, md: 8 }}
             gap="2"
         >
-            {AVATAR_IDS.map((id) => {
+            {/* Holiday faces join the grid in the winter season only. */}
+            {pickableAvatarIds(isWinterSeason(), value).map((id) => {
                 const selected = value === id
                 return (
                     <Box

@@ -111,6 +111,12 @@ export const profile: ProfileDict = {
     "avatar.name.profa": "Profa",
     "avatar.name.mornar": "Mornar",
     "avatar.name.seka": "Seka",
+    "avatar.name.djedmraz": "Deda Mraz",
+    "avatar.name.krampus": "Krampus",
+    "avatar.name.nikola": "Sveti Nikola",
+    "avatar.name.snjesko": "Sneško",
+    "avatar.name.vilenjak": "Vilenjak",
+    "avatar.name.sob": "Irvas",
     "avatar.choosePhotoNotice": "Trenutno prikazuješ fotografiju — ona ima prednost. Izabrani lik prikazaće se tek kad ukloniš fotografiju.",
     "avatar.pickFailed": "Čuvanje lika nije uspelo",
     "avatar.invalidPreset": "Taj lik više ne postoji. Osveži stranicu i pokušaj ponovo.",
@@ -231,6 +237,9 @@ export const profile: ProfileDict = {
 
     // --- Turniri tab › Statistika igranja ------------------------------------------
     "gameStats.title": "Statistika igranja",
+    "gameStats.since": "Statistika se vodi od {date}",
+    "gameStats.legacy.title": "Stara statistika",
+    "gameStats.legacy.until": "Do {date}",
     "gameStats.loadFailed": "Greška pri preuzimanju statistike.",
     "gameStats.emptyNoGames": "Još nema odigranih partija.",
     "gameStats.games.one": "{n} partija",

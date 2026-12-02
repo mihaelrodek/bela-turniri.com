@@ -29,6 +29,7 @@ import { createLiveActivityNotifier, LiveActivityHub } from "./liveActivity.js"
 import type { LiveActivityNotifier } from "./liveActivity.js"
 import { Lobby } from "./lobby.js"
 import { log, setLogLevel } from "./log.js"
+import { flushGameResults } from "./statsReporter.js"
 import { Hub } from "./ws.js"
 
 /** Paths accepted for the websocket upgrade. */
@@ -37,6 +38,8 @@ const WS_PATHS: ReadonlySet<string> = new Set(["/ws/game", "/ws/game/", "/", ""]
 /** Max frame size — every legitimate client frame is tiny (a move, a room
  *  name, a Live Activity token); this is generous headroom, not a budget. */
 const MAX_PAYLOAD = 32 * 1024
+/** Last-chance delivery of queued game results on shutdown (`close`). */
+const SHUTDOWN_FLUSH_MS = 3_000
 
 export interface ServerOptions {
     /** Overrides `GAME_PORT`; use 0 for an ephemeral port. */
@@ -242,6 +245,12 @@ export async function createServer(options: ServerOptions = {}): Promise<GameSer
     const close = async (): Promise<void> => {
         if (closed) return
         closed = true
+        // 2026-12-02: a game result still waiting for a retry gets one last
+        // try before the process exits (README §8.4 "Dostava"). Started first
+        // and awaited last, so a socket close that drags on cannot eat its
+        // window; short on purpose — well inside Docker's 10 s stop grace —
+        // and a no-op when nothing is pending.
+        const flushing = flushGameResults(SHUTDOWN_FLUSH_MS)
         // Before the lobby: the director must stop pointing at rooms that are
         // about to be disposed.
         demoDirector?.stop()
@@ -254,6 +263,7 @@ export async function createServer(options: ServerOptions = {}): Promise<GameSer
         await new Promise<void>((resolve) => {
             httpServer.close(() => resolve())
         })
+        await flushing
     }
 
     return {

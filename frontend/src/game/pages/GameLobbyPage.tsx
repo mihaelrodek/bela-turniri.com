@@ -558,7 +558,12 @@ export default function GameLobbyPage() {
                         status={active.status}
                         holdUntil={active.holdUntil}
                         onResume={() => navigate(`/igra/soba/${active.roomId}${mock ? "?mock=1" : ""}`)}
-                        onLeave={() => socket.leaveRoom()}
+                        // `forfeit`: this tab can still be attached to the room
+                        // (lobby opened without leaving the table). A plain
+                        // leave then only started the two-minute hold and the
+                        // card came back — "Napusti" took two clicks
+                        // (2026-12-02).
+                        onLeave={() => socket.leaveRoom({ forfeit: true })}
                     />
                 )}
                 {/* Search and filters share one strip (2026-09-21, user

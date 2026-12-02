@@ -117,6 +117,12 @@ export const profile: ProfileDict = {
     "avatar.name.profa": "Profesor",
     "avatar.name.mornar": "Mornar",
     "avatar.name.seka": "Sestrica",
+    "avatar.name.djedmraz": "Božiček",
+    "avatar.name.krampus": "Parkelj",
+    "avatar.name.nikola": "Sveti Miklavž",
+    "avatar.name.snjesko": "Snežak",
+    "avatar.name.vilenjak": "Škrat",
+    "avatar.name.sob": "Jelenček",
     "avatar.choosePhotoNotice": "Trenutno prikazuješ fotografijo — ta ima prednost. Izbrani lik se bo prikazal šele, ko fotografijo odstraniš.",
     "avatar.pickFailed": "Shranjevanje lika ni uspelo",
     "avatar.invalidPreset": "Ta lik ne obstaja več. Osveži stran in poskusi znova.",
@@ -237,6 +243,9 @@ export const profile: ProfileDict = {
 
     // --- Turnirji tab › Statistika igranja -----------------------------------
     "gameStats.title": "Statistika igranja",
+    "gameStats.since": "Statistika se vodi od {date}",
+    "gameStats.legacy.title": "Stara statistika",
+    "gameStats.legacy.until": "Do {date}",
     "gameStats.loadFailed": "Napaka pri pridobivanju statistike.",
     "gameStats.emptyNoGames": "Še ni odigranih partij.",
     "gameStats.games.one": "{n} partija",

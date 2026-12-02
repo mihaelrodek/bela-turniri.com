@@ -61,6 +61,7 @@ import { log } from "./log.js"
 import type { Room } from "./room.js"
 import { ReplayRecorder } from "./replay.js"
 import { reportGameResult } from "./statsReporter.js"
+import type { SeatLeaver } from "./statsReporter.js"
 import type { Connection } from "./ws.js"
 
 
@@ -105,6 +106,13 @@ export class GameRoom {
      * at GAME_OVER, to travel with the stats report (README §8.8).
      */
     private readonly replay: ReplayRecorder
+    /**
+     * 2026-12-02: the last real person who gave each seat up for good during
+     * THIS run (`noteAbandoned`). Per GameRoom, and a GameRoom is one run, so
+     * a rematch starts with none. Read once, at GAME_OVER, so the leaver is
+     * reported in his own seat instead of the bot that finished it.
+     */
+    private readonly leavers = new Map<Seat, SeatLeaver>()
 
     constructor(room: Room, timings: Timings) {
         this.room = room
@@ -138,6 +146,16 @@ export class GameRoom {
     /** Stable id for lifecycle reports belonging to this one started game. */
     get runId(): string {
         return this.analyticsRunId
+    }
+
+    /**
+     * A real person confirmed-abandoned `seat` mid-game (README §8.4,
+     * `abandoned`). The last one wins: whoever left the seat most recently is
+     * the one whose cards the bot played to the end.
+     */
+    noteAbandoned(seat: Seat, leaver: SeatLeaver): void {
+        if (this.state.phase === "GAME_OVER") return
+        this.leavers.set(seat, leaver)
     }
 
     /** First broadcast + first timer, right after `room.start`. */
@@ -499,7 +517,7 @@ export class GameRoom {
             // see their guards), so this is exactly-once, not per-broadcast.
             this.analyticsTerminalReported = true
             reportGameCompleted(this.analyticsRunId, this.room, st, this.startedAt, this.autoPlayedActions)
-            reportGameResult(this.room, st, this.analyticsRunId, this.replay.build(this.room, st))
+            reportGameResult(this.room, st, this.analyticsRunId, this.replay.build(this.room, st), this.leavers)
             this.room.liveActivity?.endAll(this.room, this.liveSnapshot())
             this.room.onGameOver(st.winner)
             return

@@ -1,11 +1,12 @@
 import { Box, Card, Heading, HStack, SimpleGrid, Skeleton, Text, VStack } from "@chakra-ui/react"
 import { FiAlertCircle } from "react-icons/fi"
 import { useQuery } from "@tanstack/react-query"
-import { fetchMyGameReliability, fetchMyGameStats, fetchMyGameStatsDetails } from "../../api/userMe"
+import { fetchMyGameReliability, fetchMyGameStats, fetchMyGameStatsDetails, type GameStatCategory, type GameStatsDto } from "../../api/userMe"
 import GameStatsDetails from "./GameStatsDetails"
 import { useAuth } from "../../auth/authContextValue"
 import { useTranslation, usePlural } from "../../i18n"
 import { qk } from "../../queryClient"
+import { formatDateLong } from "../../utils/format"
 import { TABLET, useTablet } from "../../utils/tablet"
 
 /**
@@ -71,6 +72,15 @@ export function GameStatsCard() {
         )
     }
 
+    // Period start line and the previous period's block (2027 statistics
+    // reset). Both optional: an older backend omits `since` and `legacy`.
+    const sinceLine = stats.since
+        ? <Text fontSize="xs" color="fg.muted">{t("profile.gameStats.since", { date: formatDateLong(stats.since) })}</Text>
+        : null
+    const legacyBlock = stats.legacy && stats.legacy.global.games > 0
+        ? <LegacyStatsBlock legacy={stats.legacy} plural={plural} t={t} />
+        : null
+
     // Empty state: no games played yet
     // Bot games are practice and live outside `stats.global` (§8.1), so a
     // player who has only played bots still gets the detailed half.
@@ -80,6 +90,7 @@ export function GameStatsCard() {
                 <Card.Body p={{ base: "4", md: "5" }}>
                     <VStack align="stretch" gap="3">
                         <Heading textStyle="heading" fontSize="lg" /* was size="md" */>{t("profile.gameStats.title")}</Heading>
+                        {sinceLine}
                         <Box
                             borderWidth="1px"
                             borderColor="border.emphasized"
@@ -93,6 +104,7 @@ export function GameStatsCard() {
                                 {t("profile.gameStats.emptyNoGames")}
                             </Text>
                         </Box>
+                        {legacyBlock}
                     </VStack>
                 </Card.Body>
             </Card.Root>
@@ -100,23 +112,7 @@ export function GameStatsCard() {
     }
 
     const categories = (
-        <>
-        {/* Per discipline (163 / 501 / 701 / 1001) — a small card each,
-            the rate as a headline with a meter, like the cards
-            above (2026-10-28, owner: "bolje prikaži"). */}
-        {stats.byTargetScore && Object.keys(stats.byTargetScore).length > 0 && (
-            <VStack align="stretch" gap="2">
-                <Text fontSize="sm" fontWeight="semibold">{t("profile.gameStats.byCategory")}</Text>
-                <SimpleGrid columns={{ base: 2, md: 4 }} gap="3" css={details ? { [TABLET]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } } : undefined}>
-                    {(["163", "501", "701", "1001"] as const).map((score) => {
-                        const category = stats.byTargetScore?.[score]
-                        if (!category) return null
-                        return <CategoryRow key={score} targetScore={score} stats={category} plural={plural} t={t} />
-                    })}
-                </SimpleGrid>
-            </VStack>
-        )}
-        </>
+        <CategoryGrid byTargetScore={stats.byTargetScore} compact={!!details} plural={plural} t={t} />
     )
     // 2026-10-29, owner: on a tablet the discipline cards move beside the
     // activity calendar (GameStatsDetails `aside`).
@@ -127,6 +123,7 @@ export function GameStatsCard() {
             <Card.Body p={{ base: "4", md: "5" }}>
                 <VStack align="stretch" gap="4">
                     <Heading textStyle="heading" fontSize="lg" /* was size="md" */>{t("profile.gameStats.title")}</Heading>
+                    {sinceLine}
 
                     {details
                         ? <GameStatsDetails details={details} aside={sideCategories ? categories : undefined} />
@@ -179,9 +176,66 @@ export function GameStatsCard() {
                     )}
 
                     {!sideCategories && categories}
+                    {legacyBlock}
                 </VStack>
             </Card.Body>
         </Card.Root>
+    )
+}
+
+/**
+ * "Stara statistika" — the statistics before 1 Jan 2027, same markup as the
+ * current totals (global row + discipline grid), under a divider.
+ */
+function LegacyStatsBlock({
+    legacy,
+    plural,
+    t,
+}: {
+    legacy: NonNullable<GameStatsDto["legacy"]>
+    plural: (baseKey: string, n: number, params?: Record<string, string | number>) => string
+    t: (key: string, params?: Record<string, string | number>) => string
+}) {
+    return (
+        <VStack align="stretch" gap="3" pt="4" borderTopWidth="1px" borderColor="border.subtle">
+            <VStack align="stretch" gap="0.5">
+                <Heading textStyle="heading" fontSize="md">{t("profile.gameStats.legacy.title")}</Heading>
+                <Text fontSize="xs" color="fg.muted">{t("profile.gameStats.legacy.until", { date: formatDateLong(legacy.until) })}</Text>
+            </VStack>
+            <GlobalStatsRow stats={legacy.global} plural={plural} t={t} />
+            <CategoryGrid byTargetScore={legacy.byTargetScore} compact={false} plural={plural} t={t} />
+        </VStack>
+    )
+}
+
+/**
+ * Per discipline (163 / 501 / 701 / 1001) — a small card each, the rate as a
+ * headline with a meter, like the cards above (2026-10-28, owner: "bolje
+ * prikaži"). Renders nothing when there is no discipline data.
+ */
+function CategoryGrid({
+    byTargetScore,
+    compact,
+    plural,
+    t,
+}: {
+    byTargetScore?: Partial<Record<"163" | "501" | "701" | "1001", GameStatCategory>> | Record<string, GameStatCategory>
+    compact: boolean
+    plural: (baseKey: string, n: number, params?: Record<string, string | number>) => string
+    t: (key: string, params?: Record<string, string | number>) => string
+}) {
+    if (!byTargetScore || Object.keys(byTargetScore).length === 0) return null
+    return (
+        <VStack align="stretch" gap="2">
+            <Text fontSize="sm" fontWeight="semibold">{t("profile.gameStats.byCategory")}</Text>
+            <SimpleGrid columns={{ base: 2, md: 4 }} gap="3" css={compact ? { [TABLET]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } } : undefined}>
+                {(["163", "501", "701", "1001"] as const).map((score) => {
+                    const category = byTargetScore[score]
+                    if (!category) return null
+                    return <CategoryRow key={score} targetScore={score} stats={category} plural={plural} t={t} />
+                })}
+            </SimpleGrid>
+        </VStack>
     )
 }
 

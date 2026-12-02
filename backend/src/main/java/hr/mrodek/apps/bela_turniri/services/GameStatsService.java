@@ -49,6 +49,12 @@ import java.util.UUID;
  * {@link #statsFor} and everything behind {@code GameReliabilityService}
  * count eligible games only, exactly as before; {@link #adminPlayers} counts
  * everything, and reports the eligible subset next to it.
+ *
+ * <p>PERIODS (2026-12-02): {@link #statsFor} and {@link #detailsFor} cover
+ * the CURRENT statistics period only, and {@code statsFor} adds the user's
+ * "legacy" bucket once a new season has started. The rules live in
+ * {@link GameStatsPeriod}; karma, the admin lists and BR rating are not
+ * period-scoped.
  */
 @ApplicationScoped
 public class GameStatsService {
@@ -84,6 +90,7 @@ public class GameStatsService {
     @Inject GameNameRepository gameNames;
     @Inject UserProfileRepository profiles;
     @Inject GameReliabilityService reliability;
+    @Inject GameStatsPeriod period;
 
     /**
      * Record one finished game.
@@ -131,7 +138,10 @@ public class GameStatsService {
             row.setPlayerKind(kindOf(p));
             // Denormalised on write — the only place the two can be derived
             // from each other, so they can never disagree later.
-            row.setWon(winnerTeam.equals(p.team()));
+            // An abandoned seat is a loss whatever the team's result.
+            boolean abandoned = Boolean.TRUE.equals(p.abandoned());
+            row.setAbandoned(abandoned);
+            row.setWon(!abandoned && winnerTeam.equals(p.team()));
             playerRepo.persist(row);
             // Nothing else to do per seat: since 2026-09-21 a finished game
             // earns no karma back (the "+1 per three games" recovery rule is
@@ -215,8 +225,20 @@ public class GameStatsService {
      * plain eligible rule.
      */
     public GameStatsDto statsFor(String uid) {
-        var tallies = playerRepo.tallyByTargetScore(uid);
+        var current = fold(playerRepo.tallyByTargetScore(uid, period.currentFrom(), null));
 
+        GameStatsDto.Legacy legacy = null;
+        if (period.seasonStarted()) {
+            var old = fold(playerRepo.tallyByTargetScore(uid, null, period.seasonStart()));
+            if (old.global().games() > 0) {
+                legacy = new GameStatsDto.Legacy(period.legacyUntil().toString(), old.global(), old.byTargetScore());
+            }
+        }
+        return new GameStatsDto(current.global(), current.byTargetScore(), period.since().toString(), legacy);
+    }
+
+    /** Folds per-category tallies into the global bucket plus the played categories. */
+    private static Folded fold(List<GameResultPlayerRepository.TargetScoreTally> tallies) {
         Map<Integer, GameResultPlayerRepository.TargetScoreTally> byScore = new LinkedHashMap<>();
         long totalGames = 0;
         long totalWins = 0;
@@ -226,7 +248,7 @@ public class GameStatsService {
             totalWins += t.wins();
         }
 
-        // Fixed order (501, 701, 1001) regardless of what the user played
+        // Fixed order (163, 501, 701, 1001) regardless of what the user played
         // first, and categories with no games are left out entirely.
         Map<String, GameStatsDto.Bucket> buckets = new LinkedHashMap<>();
         for (int category : CATEGORIES) {
@@ -234,9 +256,10 @@ public class GameStatsService {
             if (t == null || t.games() == 0) continue;
             buckets.put(String.valueOf(category), GameStatsDto.Bucket.of(t.games(), t.wins()));
         }
-
-        return new GameStatsDto(GameStatsDto.Bucket.of(totalGames, totalWins), buckets);
+        return new Folded(GameStatsDto.Bucket.of(totalGames, totalWins), buckets);
     }
+
+    private record Folded(GameStatsDto.Bucket global, Map<String, GameStatsDto.Bucket> byTargetScore) {}
 
     private static final int RECENT_FORM_SIZE = 10;
 
@@ -253,7 +276,7 @@ public class GameStatsService {
      * {@link #statsFor}.
      */
     public GameStatsDetailsDto detailsFor(String uid) {
-        var s = playerRepo.detailsSummary(uid, RECENT_FORM_SIZE);
+        var s = playerRepo.detailsSummary(uid, RECENT_FORM_SIZE, period.currentFrom());
 
         List<GameStatsDetailsDto.FormEntry> form = new ArrayList<>(s.recentForm().size());
         for (var g : s.recentForm()) {
@@ -453,6 +476,10 @@ public class GameStatsService {
 
             boolean isBot = Boolean.TRUE.equals(p.isBot());
             boolean hasUid = p.uid() != null && !p.uid().isBlank();
+            if (Boolean.TRUE.equals(p.abandoned())
+                    && (isBot || "BOT".equals(p.kind()) || "DEMO".equals(p.kind()))) {
+                throw new BadRequestException("seat " + seat + " is a bot/demo seat and cannot be abandoned");
+            }
             // `kind` is the newer, more precise way to say the same thing;
             // when it is present it wins, so a reporter that stops sending
             // the legacy `isGuest` flag stays correct.

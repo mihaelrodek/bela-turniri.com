@@ -71,8 +71,18 @@ export type WinRateRequirement = (typeof WIN_RATE_REQUIREMENTS)[number]
 export const AVATAR_PRESETS = [
     "kralj", "baba", "decko", "dida", "baka", "gazda", "konobar", "cura",
     "momak", "kibic", "gospon", "sudac", "teta", "profa", "mornar", "seka",
+    // Holiday set (2026-12-02) — pickable, never handed out at random.
+    "djedmraz", "krampus", "nikola", "snjesko", "vilenjak", "sob",
 ] as const
 export type AvatarPreset = (typeof AVATAR_PRESETS)[number]
+
+/**
+ * The pool for faces nobody picked: bots, demo players, a guest without a
+ * choice. It is the ORIGINAL sixteen and stays that size — `avatarPresetForUid`
+ * hashes into it by index, so growing it would re-face every guest, and the
+ * holiday characters are picked on purpose, not dealt.
+ */
+export const DEFAULT_AVATAR_PRESETS: readonly AvatarPreset[] = AVATAR_PRESETS.slice(0, 16)
 
 export const TRICK_REVIEWS: readonly TrickReview[] = ["off", "leaderPair", "all"]
 export const DEFAULT_TRICK_REVIEW: TrickReview = "off"

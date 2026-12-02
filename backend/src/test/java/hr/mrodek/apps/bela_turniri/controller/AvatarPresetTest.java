@@ -185,7 +185,7 @@ class AvatarPresetTest {
         String first = presets.defaultFor(uid);
         assertEquals(first, presets.defaultFor(uid));
         assertTrue(presets.isValid(first), "defaultFor produced an id outside PRESETS: " + first);
-        assertEquals(16, AvatarPresetService.PRESETS.size(), "PRESETS drifted from the 16 drawn faces");
+        assertEquals(22, AvatarPresetService.PRESETS.size(), "PRESETS drifted from the 16 + 6 holiday drawn faces");
     }
 
     /* ---------- 3. a new profile gets a face, and keeps it ---------- */

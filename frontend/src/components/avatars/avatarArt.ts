@@ -60,6 +60,14 @@ const C = {
     navyDeep: "#1E2B38",
     plum: "#6B3550",
     slate: "#4A5A63",
+    // Holiday set (2026-12-02): snow for beards and the snowman, two furs
+    // for the reindeer and Krampus, bone for horns and antlers.
+    snow: "#FBF8F1",
+    fur: "#9A6B43",
+    furLight: "#DDB98E",
+    furDark: "#4A3A36",
+    bone: "#E9DFC6",
+    carrot: "#E8822A",
 } as const
 
 /* ───────────────────────── suit watermarks ───────────────────────── */
@@ -82,11 +90,18 @@ type Suit = keyof typeof SUITS
 type Hair = "short" | "long" | "bun" | "ponytail" | "swept" | "none"
 type Face = "clean" | "moustache" | "beard" | "goatee" | "stubble"
 type Hat = "none" | "crown" | "flatcap" | "beanie" | "scarf" | "visor"
-type Extra = "none" | "monocle" | "glasses" | "earring" | "chain" | "pipe"
+    | "santa" | "mitre" | "elf" | "tophat" | "antlers" | "horns"
+type Extra = "none" | "monocle" | "glasses" | "earring" | "chain" | "pipe" | "muffler"
+/** Holiday characters are not all people, so the three things the base set
+ *  shares — round ears, a shaded nose line, ink eyes — became options. Every
+ *  one of them is optional on the spec and defaults to the base drawing, so
+ *  the original sixteen render byte-identically. */
+type Ears = "round" | "pointy" | "deer" | "none"
+type Nose = "line" | "carrot" | "red"
 /** Faces are what keep twelve avatars from reading as one avatar in twelve
  *  hats — the head, eyes and skin are shared geometry, so the mouth and the
  *  brows are doing all the work of telling people apart. */
-type Mouth = "smile" | "grin" | "flat" | "smirk" | "open"
+type Mouth = "smile" | "grin" | "flat" | "smirk" | "open" | "coal" | "tongue"
 type Brow = "none" | "flat" | "raised" | "furrowed"
 
 function hair(kind: Hair, colour: string): string {
@@ -150,8 +165,65 @@ function hat(kind: Hat, colour: string, accent: string): string {
             return `<path d="M33 38C33 21 45 13 64 13s31 8 31 25z" fill="${colour}"/>`
                 + `<path d="M31 38h66v6a4 4 0 0 1-4 4H35a4 4 0 0 1-4-4z" fill="${accent}"/>`
                 + `<circle cx="64" cy="26" r="6" fill="${accent}"/>`
+        case "santa":
+            // Cap, the tail flopping to the right, then the fur band and
+            // the pom on top of both.
+            return `<path d="M32 40C32 21 45 11 64 11s32 10 32 29z" fill="${colour}"/>`
+                + `<path d="M76 13c16 0 27 9 29 25h-9c-2-9-9-14-20-14z" fill="${colour}"/>`
+                + `<rect x="28" y="36" width="72" height="12" rx="6" fill="${accent}"/>`
+                + `<circle cx="101" cy="42" r="7.5" fill="${accent}"/>`
+        case "mitre":
+            return `<path d="M38 38C38 22 50 10 64 3c14 7 26 19 26 35z" fill="${colour}"/>`
+                + `<rect x="60" y="8" width="8" height="26" fill="${accent}"/>`
+                + `<rect x="36" y="31" width="56" height="9" rx="4.5" fill="${accent}"/>`
+        case "elf":
+            return `<path d="M32 42C33 26 44 15 58 13L82 6c-2 6-1 11 2 15 7 5 11 12 12 21z" fill="${colour}"/>`
+                + `<rect x="29" y="38" width="70" height="10" rx="5" fill="${accent}"/>`
+                + `<circle cx="84" cy="8" r="4.5" fill="${C.gold}"/>`
+        case "tophat":
+            return `<rect x="44" y="6" width="40" height="28" rx="3" fill="${colour}"/>`
+                + `<rect x="44" y="22" width="40" height="8" fill="${accent}"/>`
+                + `<rect x="30" y="30" width="68" height="8" rx="4" fill="${colour}"/>`
+        case "antlers":
+            return `<path d="M46 30C43 20 40 14 34 10M41 19c-5 0-8-2-11-5M44 23c0-6 2-9 5-12`
+                + `M82 30C85 20 88 14 94 10M87 19c5 0 8-2 11-5M84 23c0-6-2-9-5-12"`
+                + ` fill="none" stroke="${colour}" stroke-width="5" stroke-linecap="round"/>`
+        case "horns":
+            return `<path d="M42 32C33 28 28 20 32 9c7 5 14 11 19 19z" fill="${colour}"/>`
+                + `<path d="M86 32C95 28 100 20 96 9c-7 5-14 11-19 19z" fill="${colour}"/>`
+                + `<path d="M34 16c3 2 6 3 9 3M94 16c-3 2-6 3-9 3" fill="none" stroke="${accent}" stroke-width="2.5" stroke-linecap="round"/>`
         case "none":
             return ""
+    }
+}
+
+function ears(kind: Ears, colour: string, inner: string): string {
+    switch (kind) {
+        case "round":
+            return `<circle cx="35" cy="60" r="7" fill="${colour}"/>`
+                + `<circle cx="93" cy="60" r="7" fill="${colour}"/>`
+        case "pointy":
+            return `<path d="M37 50 19 42 35 70z" fill="${colour}"/>`
+                + `<path d="M91 50 109 42 93 70z" fill="${colour}"/>`
+        case "deer":
+            return `<ellipse cx="27" cy="46" rx="12" ry="6.5" transform="rotate(20 27 46)" fill="${colour}"/>`
+                + `<ellipse cx="101" cy="46" rx="12" ry="6.5" transform="rotate(-20 101 46)" fill="${colour}"/>`
+                + `<ellipse cx="28" cy="46" rx="7" ry="3" transform="rotate(20 28 46)" fill="${inner}"/>`
+                + `<ellipse cx="100" cy="46" rx="7" ry="3" transform="rotate(-20 100 46)" fill="${inner}"/>`
+        case "none":
+            return ""
+    }
+}
+
+function nose(kind: Nose): string {
+    switch (kind) {
+        case "line":
+            return `<path d="M64 62v7" stroke="${C.shade}" stroke-width="4" stroke-linecap="round"/>`
+        case "carrot":
+            return `<path d="M62 61 84 67 62 71z" fill="${C.carrot}"/>`
+        case "red":
+            return `<circle cx="64" cy="67" r="6.5" fill="${C.red}"/>`
+                + `<circle cx="62" cy="65" r="2" fill="#FFFFFF" opacity="0.55"/>`
     }
 }
 
@@ -175,6 +247,9 @@ function extra(kind: Extra): string {
         case "pipe":
             return `<path d="M76 82c8 0 12 3 13 8" fill="none" stroke="${C.hairBrown}" stroke-width="3.5" stroke-linecap="round"/>`
                 + `<path d="M86 88h12v9a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z" fill="${C.hairBrown}"/>`
+        case "muffler":
+            return `<rect x="70" y="96" width="11" height="24" rx="4" fill="${C.redDeep}"/>`
+                + `<rect x="42" y="87" width="44" height="13" rx="6.5" fill="${C.red}"/>`
         case "none":
             return ""
     }
@@ -195,6 +270,16 @@ function mouth(kind: Mouth, beardy: boolean): string {
             return `<path d="M${64 - w} 76c${w} 4 ${w * 2} 1 ${w * 2} -4" fill="none" stroke="${C.ink}" stroke-width="3" stroke-linecap="round"/>`
         case "open":
             return `<ellipse cx="64" cy="76" rx="${w - 1}" ry="5" fill="${C.ink}"/>`
+        case "coal":
+            // The snowman's smile: five lumps of coal on an arc.
+            return [[53, 73], [58, 77], [64, 78.5], [70, 77], [75, 73]]
+                .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="${C.ink}"/>`).join("")
+        case "tongue":
+            // Krampus: open mouth, two fangs, the tongue hanging past the chin.
+            return `<path d="M51 72h26a13 11 0 0 1-26 0z" fill="${C.ink}"/>`
+                + `<path d="M54 72l3 6 3-6zM68 72l3 6 3-6z" fill="${C.snow}"/>`
+                + `<path d="M59 77h10v13a5 5 0 0 1-10 0z" fill="${C.red}"/>`
+                + `<path d="M64 79v9" stroke="${C.redDeep}" stroke-width="2" stroke-linecap="round"/>`
     }
 }
 
@@ -233,6 +318,15 @@ export interface AvatarSpec {
     extra: Extra
     mouth: Mouth
     brows: Brow
+    /** Holiday-set options; each defaults to the base drawing. */
+    ears?: Ears
+    nose?: Nose
+    /** Eye colour — ink unless the face itself is dark (Krampus). */
+    eyes?: string
+    /** Lighter patch around the nose and mouth (the reindeer). */
+    muzzle?: string
+    /** Rosy cheeks. */
+    cheeks?: boolean
 }
 
 /**
@@ -357,12 +451,90 @@ export const AVATARS = {
         clothes: C.cream, collar: C.red, extra: "earring",
         mouth: "grin", brows: "raised",
     },
+    /* ── Holiday set (2026-12-02) — see HOLIDAY_AVATAR_IDS below ── */
+    djedmraz: {
+        bg: C.greenDeep, suit: "herc", skin: C.skinLight,
+        hair: "none", hairColour: C.snow, face: "beard",
+        hat: "santa", hatColour: C.red, hatAccent: C.snow,
+        clothes: C.red, collar: C.snow, extra: "none",
+        mouth: "smile", brows: "flat", cheeks: true,
+    },
+    krampus: {
+        bg: C.redDeep, suit: "pik", skin: C.furDark,
+        hair: "none", hairColour: C.ink, face: "clean",
+        hat: "horns", hatColour: C.bone, hatAccent: C.hairGrey,
+        clothes: C.ink, collar: C.furDark, extra: "chain",
+        mouth: "tongue", brows: "furrowed", ears: "pointy", eyes: C.gold,
+    },
+    nikola: {
+        bg: C.navyDeep, suit: "zir", skin: C.skinLight,
+        hair: "none", hairColour: C.snow, face: "beard",
+        hat: "mitre", hatColour: C.red, hatAccent: C.gold,
+        clothes: C.red, collar: C.gold, extra: "none",
+        mouth: "smile", brows: "raised",
+    },
+    snjesko: {
+        bg: C.navy, suit: "bundeva", skin: C.snow,
+        hair: "none", hairColour: C.ink, face: "clean",
+        hat: "tophat", hatColour: C.ink, hatAccent: C.red,
+        clothes: C.snow, collar: C.snow, extra: "muffler",
+        mouth: "coal", brows: "none", ears: "none", nose: "carrot",
+    },
+    vilenjak: {
+        bg: C.red, suit: "herc", skin: C.skinMid,
+        hair: "short", hairColour: C.hairGinger, face: "clean",
+        hat: "elf", hatColour: C.green, hatAccent: C.redDeep,
+        clothes: C.green, collar: C.gold, extra: "none",
+        mouth: "grin", brows: "none", ears: "pointy", cheeks: true,
+    },
+    sob: {
+        bg: C.greenDark, suit: "zir", skin: C.fur,
+        hair: "none", hairColour: C.hairBrown, face: "clean",
+        hat: "antlers", hatColour: C.bone, hatAccent: C.bone,
+        clothes: C.hairBrown, collar: C.red, extra: "chain",
+        mouth: "smile", brows: "none", ears: "deer", nose: "red", muzzle: C.furLight,
+    },
 } as const satisfies Record<string, AvatarSpec>
 
 export type AvatarId = keyof typeof AVATARS
 
-/** Stable order for the picker grid — 12 reads as 6×2 or 4×3, both fine. */
+/** Every drawable id — what `isAvatarId` accepts and what a stored pick may
+ *  be. NOT the pool for random faces and not the picker's list: see the two
+ *  lists below. */
 export const AVATAR_IDS = Object.keys(AVATARS) as AvatarId[]
+
+/**
+ * The holiday characters. Two rules hang on this list:
+ *
+ *  - they are never handed out at random (bots, guests without a pick, new
+ *    profiles) — nobody should be dealt Krampus in July, and keeping the
+ *    random pool at the original sixteen also means no guest's hashed face
+ *    moved when the set grew;
+ *  - the picker offers them only in the winter season (`pickableAvatarIds`).
+ *    A pick stays stored and keeps rendering all year.
+ *
+ * Mirrored in `@bela/protocol` (`AVATAR_PRESETS` / `DEFAULT_AVATAR_PRESETS`)
+ * and in the backend's `AvatarPresetService`.
+ */
+export const HOLIDAY_AVATAR_IDS: readonly AvatarId[] = [
+    "djedmraz", "krampus", "nikola", "snjesko", "vilenjak", "sob",
+]
+
+/** The original sixteen — the only pool random assignment draws from. */
+export const BASE_AVATAR_IDS: readonly AvatarId[] =
+    AVATAR_IDS.filter((id) => !HOLIDAY_AVATAR_IDS.includes(id))
+
+/**
+ * What the picker shows: the base set, plus the holiday set while it is in
+ * season. Out of season a holiday face is still listed if it is the current
+ * pick, so the picker never shows "nothing selected" for someone wearing one.
+ */
+export function pickableAvatarIds(inSeason: boolean, current?: string | null): AvatarId[] {
+    const holiday = inSeason
+        ? HOLIDAY_AVATAR_IDS
+        : HOLIDAY_AVATAR_IDS.filter((id) => id === current)
+    return [...BASE_AVATAR_IDS, ...holiday]
+}
 
 /** Is this string one of ours? Anything stored on a profile has to survive a
  *  future rename of the set, so every read goes through here. */
@@ -398,16 +570,20 @@ export function buildAvatarSvg(id: AvatarId, idSuffix: string = id): string {
         `<rect x="55" y="78" width="18" height="20" rx="7" fill="${a.skin}"/>`,
         `<rect x="55" y="78" width="18" height="10" fill="${C.shade}"/>`,
         // Head, ears, hair.
-        `<circle cx="35" cy="60" r="7" fill="${a.skin}"/>`,
-        `<circle cx="93" cy="60" r="7" fill="${a.skin}"/>`,
+        ears(a.ears ?? "round", a.skin, a.muzzle ?? a.skin),
         `<rect x="34" y="26" width="60" height="64" rx="23" fill="${a.skin}"/>`,
         hair(a.hair, a.hairColour),
         // Face. Beards are drawn before the mouth so the mouth sits on top.
         facialHair(a.face, a.hairColour),
         brows(a.brows, a.hairColour),
-        `<circle cx="52" cy="58" r="4.5" fill="${C.ink}"/>`,
-        `<circle cx="76" cy="58" r="4.5" fill="${C.ink}"/>`,
-        `<path d="M64 62v7" stroke="${C.shade}" stroke-width="4" stroke-linecap="round"/>`,
+        a.muzzle ? `<ellipse cx="64" cy="74" rx="20" ry="13" fill="${a.muzzle}"/>` : "",
+        a.cheeks
+            ? `<circle cx="43" cy="68" r="5" fill="${C.red}" opacity="0.28"/>`
+                + `<circle cx="85" cy="68" r="5" fill="${C.red}" opacity="0.28"/>`
+            : "",
+        `<circle cx="52" cy="58" r="4.5" fill="${a.eyes ?? C.ink}"/>`,
+        `<circle cx="76" cy="58" r="4.5" fill="${a.eyes ?? C.ink}"/>`,
+        nose(a.nose ?? "line"),
         mouth(a.mouth, a.face === "beard" || a.face === "goatee" || a.face === "moustache"),
         hat(a.hat, a.hatColour, a.hatAccent),
         extra(a.extra),

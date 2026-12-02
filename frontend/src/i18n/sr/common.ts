@@ -322,4 +322,8 @@ export const common: CommonDict = {
     "cover.them": "ONI",
     "winter.toggle": "Zimski ugođaj",
     "winter.toggleHint": "Sneg i zimske karte. Važi na ovom uređaju.",
+    "holiday.christmas.title": "Srećan Božić!",
+    "holiday.christmas.body": "{site} želi svim pripadnicima katoličke veroispovesti srećan i blagosloven Božić.",
+    "holiday.newYear.title": "Srećna nova {year}. godina!",
+    "holiday.newYear.body": "{site} ti želi mnogo dobrih karata u novoj godini.",
 }

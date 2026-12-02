@@ -8,7 +8,7 @@
 import { createBot } from "@bela/bots"
 import type { Bot } from "@bela/bots"
 import type { Card, LegalBids, PlayerView, Suit } from "@bela/engine"
-import { AVATAR_PRESETS } from "@bela/protocol"
+import { DEFAULT_AVATAR_PRESETS as AVATAR_PRESETS } from "@bela/protocol"
 import type { AvatarPreset } from "@bela/protocol"
 
 export type { Bot } from "@bela/bots"
@@ -28,7 +28,7 @@ export function botName(usedNames: readonly string[] = []): string {
 }
 
 export function botAvatar(): AvatarPreset {
-    return AVATAR_PRESETS[Math.floor(Math.random() * AVATAR_PRESETS.length)] ?? AVATAR_PRESETS[0]
+    return AVATAR_PRESETS[Math.floor(Math.random() * AVATAR_PRESETS.length)] ?? "kralj"
 }
 
 export function makeBot(): Bot {

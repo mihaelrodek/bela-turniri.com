@@ -17,7 +17,7 @@
    same person a new face each time the socket dropped.
    ────────────────────────────────────────────────────────────────────── */
 
-import { AVATAR_PRESETS } from "@bela/protocol"
+import { DEFAULT_AVATAR_PRESETS as AVATAR_PRESETS } from "@bela/protocol"
 import type { AvatarPreset } from "@bela/protocol"
 
 /**
@@ -41,5 +41,5 @@ export function avatarPresetForUid(uid: string): AvatarPreset {
     const preset = AVATAR_PRESETS[hash32(uid) % AVATAR_PRESETS.length]
     // `%` over a non-empty frozen tuple always lands in range; the fallback is
     // only here so the return type needs no assertion.
-    return preset ?? AVATAR_PRESETS[0]
+    return preset ?? "kralj"
 }

@@ -107,6 +107,7 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
                 from game_result_players p
                 join game_results g on g.id = p.game_result_id
                 where p.uid = :uid
+                  and (cast(:from as timestamptz) is null or g.played_at >= cast(:from as timestamptz))
             ),
             with_people as (
                 select o.game_result_id as id
@@ -170,8 +171,9 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
             """;
 
     /** See {@link #DETAILS_SQL}. */
-    public DetailsSummary detailsSummary(String uid, int recentFormSize) {
-        List<?> rows = getEntityManager().createNativeQuery(DETAILS_SQL)
+    public DetailsSummary detailsSummary(String uid, int recentFormSize, Instant from) {
+        List<?> rows = typedBounds(getEntityManager().createNativeQuery(DETAILS_SQL)
+                .unwrap(org.hibernate.query.NativeQuery.class), from, null, true)
                 .setParameter("uid", uid)
                 .setParameter("formSize", recentFormSize)
                 .getResultList();
@@ -260,6 +262,8 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
                 from game_result_players p
                 join game_results g on g.id = p.game_result_id
                 where p.uid = :uid
+                  and (cast(:from as timestamptz) is null or g.played_at >= cast(:from as timestamptz))
+                  and (cast(:to as timestamptz) is null or g.played_at < cast(:to as timestamptz))
             ),
             with_people as (
                 select o.game_result_id as id
@@ -277,9 +281,28 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
             order by m.target_score
             """;
 
+    /** Binds the period bounds with an explicit type, so a null is still a timestamptz. */
+    @SuppressWarnings("rawtypes")
+    private static org.hibernate.query.NativeQuery typedBounds(org.hibernate.query.NativeQuery q,
+                                                                Instant from, Instant to, boolean fromOnly) {
+        q.setParameter("from", from == null ? null : from.atOffset(ZoneOffset.UTC), OffsetDateTime.class);
+        if (!fromOnly) q.setParameter("to", to == null ? null : to.atOffset(ZoneOffset.UTC), OffsetDateTime.class);
+        return q;
+    }
+
     /** See {@link #TALLY_SQL}. */
     public List<TargetScoreTally> tallyByTargetScore(String uid) {
-        List<?> rows = getEntityManager().createNativeQuery(TALLY_SQL)
+        return tallyByTargetScore(uid, null, null);
+    }
+
+    /**
+     * Same, limited to games with {@code from <= played_at < to}; either bound
+     * may be null (unbounded). The bounds are typed explicitly and cast in the
+     * SQL because Postgres cannot infer the type of an untyped NULL parameter.
+     */
+    public List<TargetScoreTally> tallyByTargetScore(String uid, Instant from, Instant to) {
+        List<?> rows = typedBounds(getEntityManager().createNativeQuery(TALLY_SQL)
+                .unwrap(org.hibernate.query.NativeQuery.class), from, to, false)
                 .setParameter("uid", uid)
                 .getResultList();
 

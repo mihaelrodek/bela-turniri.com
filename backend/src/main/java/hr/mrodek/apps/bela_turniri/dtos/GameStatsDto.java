@@ -7,7 +7,9 @@ import java.util.Map;
  *
  * <pre>
  * { "global":       { "games": 42, "wins": 25, "losses": 17, "winRate": 0.595 },
- *   "byTargetScore": { "501": { … }, "701": { … }, "1001": { … } } }
+ *   "byTargetScore": { "501": { … }, "701": { … }, "1001": { … } },
+ *   "since": "2026-12-01",
+ *   "legacy": null | { "until": "2026-12-31", "global": { … }, "byTargetScore": { … } } }
  * </pre>
  *
  * <p>{@code byTargetScore} is keyed by the category as a STRING ("163" /
@@ -24,8 +26,20 @@ import java.util.Map;
  */
 public record GameStatsDto(
         Bucket global,
-        Map<String, Bucket> byTargetScore
+        Map<String, Bucket> byTargetScore,
+        /** ISO local date the current period counts from. */
+        String since,
+        /** Pre-season record; null before the season starts or with no old games. */
+        Legacy legacy
 ) {
+
+    /** Games played before the current season, same "normal games only" rule. */
+    public record Legacy(
+            /** Last day of the legacy period (season start minus one day), ISO date. */
+            String until,
+            Bucket global,
+            Map<String, Bucket> byTargetScore
+    ) {}
 
     /**
      * @param winRate wins / games, rounded to three decimals; {@code 0} when

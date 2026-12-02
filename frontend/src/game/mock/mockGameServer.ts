@@ -29,7 +29,7 @@ import type {
     WonTrick,
 } from "@bela/engine"
 import { QUICK_MAX_DEALS, findBelot, isQuickGame } from "@bela/engine"
-import { AVATAR_IDS, isAvatarId } from "../../components/avatars/avatarArt"
+import { BASE_AVATAR_IDS as AVATAR_IDS, isAvatarId } from "../../components/avatars/avatarArt"
 import { t } from "../../i18n"
 import { SUITS, cardRank, cardSuit, makeCard } from "../util/cards"
 import { SEATS, nextSeat, teamOf } from "../util/seats"

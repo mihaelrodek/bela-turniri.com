@@ -57,7 +57,14 @@ public class GameResultPlayer {
     @Column(name = "is_bot", nullable = false)
     private boolean bot;
 
-    /** Denormalised {@code team = gameResult.winnerTeam}. */
+    /**
+     * The human who left this seat for good mid-game (a bot finished it).
+     * For such a row {@link #won} is always false: leaving is a loss.
+     */
+    @Column(name = "abandoned", nullable = false)
+    private boolean abandoned;
+
+    /** Denormalised {@code team = gameResult.winnerTeam}, except false when {@link #abandoned}. */
     @Column(name = "won", nullable = false)
     private boolean won;
 

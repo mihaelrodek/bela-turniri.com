@@ -23,6 +23,7 @@ import { system } from "./system"
 import NativeShell from "./platform/NativeShell"
 import AppBackground from "./components/AppBackground"
 import WinterSnow from "./winter/WinterSnow"
+import HolidayGreetingMount from "./holiday/HolidayGreetingMount"
 import { AuthProvider } from "./auth/AuthContext"
 import AppToaster from "./components/AppToaster"
 import StatusBarSafeArea from "./components/StatusBarSafeArea"
@@ -134,6 +135,10 @@ const rootTree = (
                 {/* Winter snow canvas: in front of the page, under dialogs and
                     toasts (layering in winter/SnowOverlay.tsx). Null when off. */}
                 <WinterSnow />
+                {/* Christmas / New Year greeting, once per device and year
+                    (holiday/holidayGreeting.ts). Above the snow, under
+                    Chakra dialogs; renders nothing on any other day. */}
+                <HolidayGreetingMount />
                 {withQueryCache}
             </ColorModeProvider>
             {/* Toast viewport. Mounted at root so toasts survive route

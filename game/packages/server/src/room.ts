@@ -809,6 +809,7 @@ export class Room {
         const seat = this.seatOfUid(uid)
         if (seat === null) return
         this.reportConfirmedAbandonment(uid)
+        this.noteAbandonedSeat(seat)
         this.endLiveActivity(uid)
         this.releaseSeat(uid)
         if (this.isHost(uid)) this.transferHost(uid)
@@ -940,6 +941,7 @@ export class Room {
             // for good; in the lobby the seat simply opens up again.
             this.endLiveActivity(uid)
             this.reportConfirmedAbandonment(uid)
+            this.noteAbandonedSeat(seat)
             this.seats[seat] = this.vacatedSlot(seat)
             if (this.isHost(uid)) this.transferHost(uid)
             log.info("seat.holdExpired", { room: this.id, seat, uid, reason })
@@ -967,6 +969,22 @@ export class Room {
         if (this.status === "PLAYING" && this.game && this.otherRealHumanCount(uid) > 0) {
             reportGameAbandonment(this.game.runId, uid)
         }
+    }
+
+    /**
+     * Tell the running game who is giving `seat` up for good, BEFORE the
+     * chair is handed to a bot (2026-12-02). Without it the result at
+     * GAME_OVER read the bot in that chair: the leaver got no row and no
+     * loss, and a team whose only human left was reported as a bot team, so
+     * the game moved to "vs bots" for everyone who stayed. Unlike karma
+     * (`reportConfirmedAbandonment`) this is recorded for a solo table too
+     * and for guests: it is the leaver's own result, not a penalty.
+     */
+    private noteAbandonedSeat(seat: Seat): void {
+        if (this.status !== "PLAYING" || !this.game) return
+        const slot = this.seats[seat]
+        if (!slot || slot.kind !== "PLAYER") return
+        this.game.noteAbandoned(seat, { uid: slot.uid, guest: slot.user.guest === true, name: slot.user.name })
     }
 
     /** `end` for one seated uid, only while a game is actually running. */

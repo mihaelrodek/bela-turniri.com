@@ -226,4 +226,7 @@
     <!-- 2026-12-02: tournament_follows — a user's "Pratim" shortlist of tournaments. Append-only. -->
     <include file="db/changelog/tournament_follows.xml" relativeToChangelogFile="false"/>
 
+    <!-- 2026-12-02: game_result_players.abandoned. Append-only. -->
+    <include file="db/changelog/game_result_players_abandoned.xml" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

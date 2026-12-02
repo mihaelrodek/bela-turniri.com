@@ -142,7 +142,9 @@ export default function ActiveRoomWidget() {
                 destructive
                 onConfirm={() => {
                     setLeaveOpen(false)
-                    socket.leaveRoom()
+                    // Confirmed exit from a running game: give the seat up
+                    // now, not after a second click (see GameLobbyPage).
+                    socket.leaveRoom({ forfeit: true })
                 }}
                 onCancel={() => setLeaveOpen(false)}
             />

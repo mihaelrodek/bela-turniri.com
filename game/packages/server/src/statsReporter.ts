@@ -19,6 +19,13 @@
    backend down, missing token) must never affect the room, the socket, or
    anything a player can see. `reportGameResult` therefore never throws and
    its caller never needs to await it.
+
+   2026-12-02: "best-effort" no longer means "one try". The body is built
+   here, synchronously, at GAME_OVER and handed to `resultDelivery.ts`, which
+   retries it while the backend is away (README §8.4 "Dostava"). And a player
+   who walked out mid-game is no longer erased from his own result: the seat
+   is reported as HIS, flagged `abandoned`, rather than as the bot that
+   finished it (`reportedRoster`).
    ────────────────────────────────────────────────────────────────────── */
 
 import { createHash, randomUUID } from "node:crypto"
@@ -29,6 +36,7 @@ import { loadConfig } from "./config.js"
 import { isDemoUid } from "./demo/types.js"
 import { log } from "./log.js"
 import type { GameReplay } from "./replay.js"
+import { ResultDeliveryQueue } from "./resultDelivery.js"
 import type { Room, SeatSlot } from "./room.js"
 
 const SEATS: readonly Seat[] = [0, 1, 2, 3]
@@ -41,25 +49,36 @@ function isHumanSlot(slot: SeatSlot): slot is Extract<SeatSlot, { kind: "PLAYER"
     return slot !== null && slot.kind === "PLAYER"
 }
 
-function isHumanSeat(room: Room, seat: Seat): boolean {
-    return isHumanSlot(room.slotAt(seat))
-}
-
-/** README §8.1, NORMATIVE: counted only if both teams have >= 1 human seat. */
-function isEligible(room: Room): boolean {
-    const teamAHasHuman = isHumanSeat(room, 0) || isHumanSeat(room, 2)
-    const teamBHasHuman = isHumanSeat(room, 1) || isHumanSeat(room, 3)
-    return teamAHasHuman && teamBHasHuman
+/** A row that stands for a real person: an account or a guest. */
+function isHumanRow(player: ResultPlayer): boolean {
+    return player.kind === "PLAYER" || player.kind === "GUEST"
 }
 
 /**
- * README §8.7: is there any REAL person at this table at all? A `PLAYER` slot
- * is one, whether they signed in or are playing as a guest; a `BOT` is not,
- * and neither is a `DEMO` seat (a fake person from the demo lobby — it looks
- * like a player on the wire, but nobody is sitting there).
+ * README §8.1, NORMATIVE: counted only if both teams have >= 1 human seat.
+ *
+ * 2026-12-02: judged on the REPORTED roster, not on the chairs at GAME_OVER.
+ * A player who abandoned is still the human of his team for this rule — the
+ * bot that finished his cards must not turn a real game into a "game vs
+ * bots" for the people who stayed. A `DEMO` row is not human here, exactly
+ * as before: karma depends on that plain rule.
  */
-function hasAnyHuman(room: Room): boolean {
-    return SEATS.some((seat) => isHumanSeat(room, seat))
+function isEligible(players: readonly ResultPlayer[]): boolean {
+    const human = (seat: Seat) => players.some((p) => p.seat === seat && isHumanRow(p))
+    return (human(0) || human(2)) && (human(1) || human(3))
+}
+
+/**
+ * README §8.7: is there any REAL person in this result at all? A `PLAYER` or
+ * `GUEST` row is one, including (2026-12-02) a player who abandoned and whose
+ * seat a bot finished — so a table everybody walked out of still records the
+ * leavers' losses. A `BOT` is not, and neither is a `DEMO` seat (a fake
+ * person from the demo lobby — it looks like a player on the wire, but nobody
+ * is sitting there). A scenery table of bots and fake people has no
+ * abandonment by a real person, so it stays unreported.
+ */
+function hasAnyHuman(players: readonly ResultPlayer[]): boolean {
+    return players.some(isHumanRow)
 }
 
 /** What kind of thing occupies a seat, as recorded for analytics (§8.7). */
@@ -78,7 +97,27 @@ interface ResultPlayer {
      */
     name: string
     kind: SeatKindWire
+    /**
+     * 2026-12-02: this real person gave the seat up for good during the game
+     * (`Room.abandonSeat` or an expired reconnect hold) and a bot played it
+     * to the end. Present only when true. The backend records the row as a
+     * loss whatever the score says — leaving is not a way to share a win.
+     */
+    abandoned?: true
 }
+
+/**
+ * The last real person who confirmed-abandoned a seat during ONE game run,
+ * as remembered by `GameRoom` (2026-12-02). Raw uid, guest or not: the guest
+ * filtering happens here, in the one place that writes the wire.
+ */
+export interface SeatLeaver {
+    uid: string
+    guest: boolean
+    name: string
+}
+
+export type SeatLeavers = ReadonlyMap<Seat, SeatLeaver>
 
 /** The exact wire shape from README §8.4. */
 export interface GameResultBody {
@@ -154,23 +193,67 @@ function seatPlayer(room: Room, seat: Seat): ResultPlayer {
     return { seat, team, uid: null, isBot: true, name: "Bot", kind: "BOT" }
 }
 
+/** The leaver's row: his seat, his identity, flagged — never the bot's. */
+function leaverPlayer(seat: Seat, leaver: SeatLeaver): ResultPlayer {
+    return {
+        seat,
+        team: teamOf(seat),
+        uid: leaver.guest ? null : leaver.uid,
+        ...(leaver.guest ? { isGuest: true } : {}),
+        isBot: false,
+        name: trimName(leaver.name, leaver.guest ? "Gost" : "Igrač"),
+        kind: leaver.guest ? "GUEST" : "PLAYER",
+        abandoned: true,
+    }
+}
+
+/**
+ * The four rows as they are reported (2026-12-02, owner's policy):
+ *   • a real person in the chair at the end → reported as today;
+ *   • a bot (or an empty chair, which is bot-driven) at the end, and a real
+ *     person abandoned that seat during this run → that person, `abandoned`;
+ *   • anything else (a bot from the start, a `DEMO` person) → as today.
+ * A `DEMO` occupant deliberately wins over the leaver: in a demo room the
+ * director replaces a leaver with another fake person, and that seat is
+ * reported as the fake person it ended as.
+ */
+function reportedRoster(room: Room, leavers?: SeatLeavers): ResultPlayer[] {
+    // Uids still seated at the end. A person cannot hold two chairs, but a
+    // second row for the same uid would be a second loss, so it is checked.
+    const seated = new Set<string>()
+    for (const seat of SEATS) {
+        const slot = room.slotAt(seat)
+        if (isHumanSlot(slot)) seated.add(slot.uid)
+    }
+    return SEATS.map((seat) => {
+        const slot = room.slotAt(seat)
+        const leaver = leavers?.get(seat)
+        const botAtEnd = slot === null || slot.kind === "BOT"
+        if (leaver && botAtEnd && !seated.has(leaver.uid)) return leaverPlayer(seat, leaver)
+        return seatPlayer(room, seat)
+    })
+}
+
 function buildBody(
     room: Room,
     state: GameState,
     winner: Team,
+    players: ResultPlayer[],
     resultId?: string,
     replay?: GameReplay | null,
 ): GameResultBody {
     return {
         resultId: resultId ?? randomUUID(),
+        // Built once, at GAME_OVER (2026-12-02): with the retry queue this is
+        // still the moment the game ended, not the moment a retry got through.
         playedAt: new Date().toISOString(),
         targetScore: room.targetScore,
         winnerTeam: winner,
         scoreA: state.score.A,
         scoreB: state.score.B,
         dealsCount: state.history.length,
-        eligible: isEligible(room),
-        players: SEATS.map((seat) => seatPlayer(room, seat)),
+        eligible: isEligible(players),
+        players,
         ...(replay ? { replay } : {}),
     }
 }
@@ -193,20 +276,51 @@ function withinSizeLimit(body: GameResultBody): GameResultBody {
 
 let warnedNoToken = false
 
+/** One queue per process: every finished game's report goes through it. */
+const resultQueue = new ResultDeliveryQueue<GameResultBody>()
+
 /**
  * Report a finished game to the backend's internal stats endpoint
  * (`POST {backendInternalUrl}/internal/game-results`, README §8.4).
  * Fire-and-forget: never throws, callers don't need to await it.
+ *
+ * `leavers` (2026-12-02): who abandoned which seat during this run, from
+ * `GameRoom`. Optional so a caller without one reports the chairs as they are.
  */
 export function reportGameResult(
     room: Room,
     state: GameState,
     resultId?: string,
     replay?: GameReplay | null,
+    leavers?: SeatLeavers,
 ): void {
-    doReport(room, state, resultId, replay).catch((err: unknown) => {
+    try {
+        prepareReport(room, state, resultId, replay, leavers)
+    } catch (err) {
         log.error("stats.report.unexpected", { err })
-    })
+    }
+}
+
+/**
+ * Shutdown hook (`server.close`): one last attempt for every report still
+ * waiting for a retry, bounded by `deadlineMs`. Never rejects.
+ */
+export async function flushGameResults(deadlineMs: number): Promise<void> {
+    try {
+        await resultQueue.flush(deadlineMs)
+    } catch (err) {
+        log.error("stats.report.flushFailed", { err })
+    }
+}
+
+/** Reports still waiting for the backend. Tests and diagnostics. */
+export function pendingGameResults(): number {
+    return resultQueue.size()
+}
+
+/** Forget every queued report without sending it. Tests only. */
+export function resetGameResultQueue(): void {
+    resultQueue.clear()
 }
 
 /**
@@ -251,13 +365,20 @@ async function doReportAbandonment(runId: string, uid: string): Promise<void> {
     if (!res.ok) log.warn("reliability.report.badStatus", { status: res.status })
 }
 
-async function doReport(
+/**
+ * Decide, build and queue — all synchronously, at GAME_OVER. Synchronous on
+ * purpose (2026-12-02): the body has to capture the room before anyone can
+ * move in the finished room, and `playedAt` has to be the end of the game.
+ */
+function prepareReport(
     room: Room,
     state: GameState,
     resultId?: string,
     replay?: GameReplay | null,
-): Promise<void> {
+    leavers?: SeatLeavers,
+): void {
     const cfg = loadConfig(process.env)
+    const players = reportedRoster(room, leavers)
 
     // §8.7: report everything a real person actually played. Eligibility
     // (§8.1) is decided here too, but it travels in the body as `eligible`
@@ -270,7 +391,7 @@ async function doReport(
     // is the one exception, for deliberately collecting a BASELINE to measure
     // human games against; at its default of 0 this branch behaves exactly as
     // it did before.
-    if (!hasAnyHuman(room)) {
+    if (!hasAnyHuman(players)) {
         if (!(replay && cfg.replayBotSample > 0 && Math.random() < cfg.replayBotSample)) {
             log.debug("stats.report.skipped", { reason: "no-human" })
             return
@@ -294,23 +415,9 @@ async function doReport(
         return
     }
 
-    const body = withinSizeLimit(buildBody(room, state, state.winner, resultId, replay))
-    let res: Response
-    try {
-        res = await fetch(`${cfg.backendInternalUrl}/internal/game-results`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-Internal-Token": cfg.gameResultsToken,
-            },
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(5_000),
-        })
-    } catch (err) {
-        log.warn("stats.report.networkError", { err })
-        return
-    }
-    if (!res.ok) {
-        log.warn("stats.report.badStatus", { status: res.status })
-    }
+    const body = withinSizeLimit(buildBody(room, state, state.winner, players, resultId, replay))
+    resultQueue.enqueue(
+        { url: `${cfg.backendInternalUrl}/internal/game-results`, token: cfg.gameResultsToken },
+        body,
+    )
 }

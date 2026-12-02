@@ -327,4 +327,8 @@ export const common: CommonDict = {
     "cover.them": "THEM",
     "winter.toggle": "Winter mood",
     "winter.toggleHint": "Snow and winter cards. Applies to this device.",
+    "holiday.christmas.title": "Merry Christmas!",
+    "holiday.christmas.body": "{site} wishes all members of the Catholic faith a merry and blessed Christmas.",
+    "holiday.newYear.title": "Happy New Year {year}!",
+    "holiday.newYear.body": "{site} wishes you plenty of good cards in the new year.",
 }

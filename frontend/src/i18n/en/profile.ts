@@ -113,6 +113,12 @@ export const profile: ProfileDict = {
     "avatar.name.profa": "Prof",
     "avatar.name.mornar": "Sailor",
     "avatar.name.seka": "Sis",
+    "avatar.name.djedmraz": "Santa",
+    "avatar.name.krampus": "Krampus",
+    "avatar.name.nikola": "Saint Nicholas",
+    "avatar.name.snjesko": "Snowman",
+    "avatar.name.vilenjak": "Elf",
+    "avatar.name.sob": "Reindeer",
     // Photo always wins over a picked character while both exist
     // (AvatarPresetService.presetFor) — shown only when the user has a photo,
     // so a picked face that doesn't visibly apply isn't a silent no-op.
@@ -241,6 +247,9 @@ export const profile: ProfileDict = {
 
     // --- Turniri tab › Statistika igranja (owner) -----------------------------
     "gameStats.title": "Game stats",
+    "gameStats.since": "Statistics are counted from {date}.",
+    "gameStats.legacy.title": "Previous statistics",
+    "gameStats.legacy.until": "Until {date}.",
     "gameStats.loadFailed": "Failed to load stats.",
     "gameStats.emptyNoGames": "No games played yet.",
     "gameStats.games.one": "{n} game",

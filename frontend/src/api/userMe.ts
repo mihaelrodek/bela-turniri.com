@@ -63,6 +63,15 @@ export type GameStatCategory = {
 export type GameStatsDto = {
     global: GameStatCategory
     byTargetScore?: Partial<Record<"163" | "501" | "701" | "1001", GameStatCategory>>
+    /** ISO date ("2026-12-01"): the day the current statistics period started. Optional: an older backend omits it. */
+    since?: string | null
+    /** The OLD statistics, null/absent until 1 Jan 2027. Optional: an older backend omits it. */
+    legacy?: {
+        /** ISO date ("2026-12-31"): the last day the legacy statistics cover. */
+        until: string
+        global: GameStatCategory
+        byTargetScore: Record<string, GameStatCategory>
+    } | null
 }
 
 export type GameReliabilityDto = {

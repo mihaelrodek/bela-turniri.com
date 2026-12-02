@@ -1299,7 +1299,8 @@ ista env varijabla na oba servisa; 401 bez nje/pogrešne. Caddy mora **blokirati
 ovaj put izvana** (404), isto kao `/api/q/*` — interni promet ide preko
 `bela_internal` docker mreže, token je dodatni sloj obrane, ne jedini.
 
-Tijelo (Node šalje ovo TOČNO nakon `GAME_OVER`, samo ako §8.1 kaže da se broji):
+Tijelo (Node šalje ovo TOČNO nakon `GAME_OVER` za svaku partiju s barem jednim
+pravim čovjekom — §8.7; §8.1 putuje kao `eligible`):
 ```json
 {
   "resultId": "uuid-v4",
@@ -1313,7 +1314,7 @@ Tijelo (Node šalje ovo TOČNO nakon `GAME_OVER`, samo ako §8.1 kaže da se bro
     { "seat": 0, "team": "A", "uid": "firebase-uid-1", "isBot": false, "name": "Ivan",  "kind": "PLAYER" },
     { "seat": 1, "team": "B", "uid": null, "isBot": false, "isGuest": true, "name": "Gost123", "kind": "GUEST" },
     { "seat": 2, "team": "A", "uid": null, "isBot": true,  "name": "Bot Marko", "kind": "BOT" },
-    { "seat": 3, "team": "B", "uid": "firebase-uid-3", "isBot": false, "name": "Ana", "kind": "PLAYER" }
+    { "seat": 3, "team": "B", "uid": "firebase-uid-3", "isBot": false, "name": "Ana", "kind": "PLAYER", "abandoned": true }
   ]
 }
 ```
@@ -1330,9 +1331,54 @@ uid lažne osobe (`demo:`) **nikad** ne napušta Node proces.
 Backend: upsert na `uuid` (ON CONFLICT DO NOTHING, isti obrazac kao
 `IdempotencyService` — retry s istim `resultId` ne smije duplo zabrojiti,
 Node ne pamti je li POST prošao ako veza padne usred odgovora).
-Odgovor `200 { "recorded": true|false }`. Node best-effort: ako POST padne
-(backend dolje), zabilježi grešku i nastavi — gubitak jedne partije statistike
-nije kritičan, partija za igrače nije pogođena.
+Odgovor `200 { "recorded": true|false }`.
+
+**Napuštena sjedala — `abandoned` (2026-12-02).** Igrač koji tijekom partije
+konačno preda sjedalo (`Room.abandonSeat` — „Napusti igru“ — ili istek
+reconnect holda) više ne nestaje iz rezultata. `GameRoom` za svaku partiju
+(run) pamti po sjedalu **zadnjeg** pravog čovjeka (račun ili gost) koji ga je
+napustio. Na `GAME_OVER`, po sjedalu:
+- na kraju sjedi pravi čovjek (`PLAYER`) → javlja se on, kao i dosad (i kad je
+  prije njega netko drugi napustio to sjedalo);
+- na kraju sjedi bot (ili je stolica prazna, što je također bot) i čovjek je to
+  sjedalo napustio u ovoj partiji → javlja se **taj čovjek** u svom sjedalu:
+  `kind: "PLAYER"`/`"GUEST"`, njegov `uid` (gost bez uida, s `isGuest`), ime,
+  `isBot: false` i **`"abandoned": true`**;
+- inače kao i dosad. **Demo lutka ima prednost** pred napuštačem: u demo sobi
+  direktor napuštenu stolicu popuni novom lažnom osobom i to se sjedalo javlja
+  kao `DEMO`, bez napuštača.
+
+`abandoned` se šalje samo kad je `true` (inače ga nema). Backend za takav red
+**uvijek** sprema `won = false` — napustiti partiju nije način da se podijeli
+pobjeda. §8.1 (`eligible`) i §8.7 („ima li ijednog čovjeka“) računaju se nad
+**javljenim** popisom, pa je napuštač i dalje čovjek svog tima: partija iz koje
+je izašao jedini čovjek jednog tima ostaje `eligible` za one koji su ostali,
+umjesto da im se pretvori u „partiju protiv botova“, a stol koji su svi
+napustili i botovi dovršili ipak se javlja (napuštači dobiju poraz). Stol samih
+botova/demo lutaka bez napuštača i dalje se ne javlja. Karma je odvojena
+(§8.6, `reportConfirmedAbandonment`) i ne mijenja se.
+
+**Dostava (2026-12-02, `resultDelivery.ts`).** Tijelo se gradi **jednom**, na
+`GAME_OVER` (soba se poslije mijenja), pa je `playedAt` uvijek trenutak kraja
+partije, ne trenutak uspjelog ponovnog slanja. Zatim ide u memorijski red u
+procesu koji ga šalje dok ga backend ne primi:
+- ponovni pokušaj na mrežnu grešku, timeout (5 s), `408`, `429` i `5xx`;
+  eksponencijalni backoff od 2 s, udvostručuje se do najviše 60 s, s
+  „equal jitter“ (pola fiksno, pola slučajno); `Retry-After` u sekundama se
+  poštuje do iste granice;
+- **nikad** ponovno na ostale `4xx` — to je greška ugovora Node↔Java, logira
+  se kao ERROR (`stats.report.rejected`, status + `resultId`) i odbacuje;
+- odustaje nakon ~30 min od kraja partije ili kad red ima 200 tijela (odbacuje
+  se najstarije) — WARN (`stats.report.gaveUp` / `stats.report.dropped`) s
+  `resultId`;
+- svi timeri su `unref`; na SIGTERM `server.close` pokuša još jednom sve što
+  čeka (najviše 3 s) i logira `resultId`-ove koji nisu prošli
+  (`stats.report.lostOnShutdown`).
+
+Ponavljanje je sigurno jer je backend idempotentan po `resultId`. Red živi samo
+u memoriji: pad samog game servera gubi ono što čeka (kao i partije u tijeku).
+I dalje vrijedi: ništa od ovoga ne baca iznimku prema sobi i ne utječe na
+partiju.
 
 ### 8.5 Korisnički endpoint (čitanje, Firebase auth)
 `GET /user/me/game-stats` (postojeći `UserMeController`, `@Authenticated`):

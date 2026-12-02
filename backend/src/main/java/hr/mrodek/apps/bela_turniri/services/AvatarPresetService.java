@@ -38,7 +38,17 @@ public class AvatarPresetService {
      */
     public static final List<String> PRESETS = List.of(
             "kralj", "baba", "decko", "dida", "baka", "gazda", "konobar", "cura",
-            "momak", "kibic", "gospon", "sudac", "teta", "profa", "mornar", "seka");
+            "momak", "kibic", "gospon", "sudac", "teta", "profa", "mornar", "seka",
+            // Holiday set (2026-12-02): pickable, never assigned by default.
+            "djedmraz", "krampus", "nikola", "snjesko", "vilenjak", "sob");
+
+    /**
+     * How many leading entries of {@link #PRESETS} a default face is drawn
+     * from. Fixed at the original sixteen: the SQL backfill hard-codes
+     * {@code % 16}, and a holiday character is something a player picks, not
+     * something a new account is handed.
+     */
+    static final int DEFAULT_POOL_SIZE = 16;
 
     /** Bare wire code for an id the renderer would not know what to do with. */
     public static final String INVALID_CODE = "INVALID_AVATAR_PRESET";
@@ -80,7 +90,7 @@ public class AvatarPresetService {
      */
     public String defaultFor(String uid) {
         if (uid == null || uid.isBlank()) return PRESETS.get(0);
-        long bucket = Long.parseLong(md5Hex(uid).substring(0, 7), 16) % PRESETS.size();
+        long bucket = Long.parseLong(md5Hex(uid).substring(0, 7), 16) % DEFAULT_POOL_SIZE;
         return PRESETS.get((int) bucket);
     }
 

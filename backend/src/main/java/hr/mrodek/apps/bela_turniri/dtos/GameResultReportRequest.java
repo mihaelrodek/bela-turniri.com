@@ -144,6 +144,15 @@ public record GameResultReportRequest(
              */
             @Pattern(regexp = "^(PLAYER|GUEST|BOT|DEMO)$",
                     message = "kind must be PLAYER, GUEST, BOT or DEMO")
-            String kind
+            String kind,
+
+            /**
+             * OPTIONAL; absent = false. The account (or guest) that gave up
+             * this seat for good mid-game, reported in place of the bot that
+             * finished the game for him. Only a human seat can abandon: a
+             * BOT/DEMO seat with this flag is a 400. The stored {@code won}
+             * of an abandoned seat is always false, whatever the team did.
+             */
+            Boolean abandoned
     ) {}
 }

@@ -26,7 +26,7 @@
         out and gets played for by the bot would look broken, not slow.
    ────────────────────────────────────────────────────────────────────── */
 
-import { AVATAR_PRESETS, DEFAULTS, KARMA_MAX, LIMITS, validatePlayerName } from "@bela/protocol"
+import { DEFAULT_AVATAR_PRESETS, DEFAULTS, KARMA_MAX, LIMITS, validatePlayerName } from "@bela/protocol"
 import type { GameStatRecord, PlayerGameStats, PlayerReliability } from "@bela/protocol"
 import { DEMO_FIRST_NAMES, DEMO_NICKNAMES, DEMO_SURNAMES } from "./names.js"
 import { DEMO_UID_PREFIX } from "./types.js"
@@ -331,7 +331,7 @@ export function createIdentityPool(rng: () => number, size = 90, clock?: DemoClo
             identity: {
                 uid,
                 name,
-                avatarPreset: pick(rng, AVATAR_PRESETS) ?? "kralj",
+                avatarPreset: pick(rng, DEFAULT_AVATAR_PRESETS) ?? "kralj",
                 gameStats: makeGameStats(rng),
                 karma,
                 reliability: makeReliability(rng, karma),

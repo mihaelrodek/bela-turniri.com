@@ -35,7 +35,7 @@ class GameStatsNormalGamesTest {
     private static PlayerDto seat(int seat, String kind, String uid) {
         String team = seat % 2 == 0 ? "A" : "B";
         boolean bot = kind.equals("BOT") || kind.equals("DEMO");
-        return new PlayerDto(seat, team, uid, bot, kind.equals("GUEST"), kind + seat, kind);
+        return new PlayerDto(seat, team, uid, bot, kind.equals("GUEST"), kind + seat, kind, null);
     }
 
     private void record(boolean eligible, String winner, int scoreA, int scoreB, int deals, String opponentKind, String partnerKind) {
