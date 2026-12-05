@@ -108,7 +108,13 @@ import { formatDateTime } from "../utils/format"
 const SITE_FOOTER_H = 64
 /** Height of the pinned quick-add card (measured, see `qaRef`), CSS var set on the root. */
 const QA_H = "var(--pairs-qa-h, 0px)"
-const PANE_MAX_H = `calc(100dvh - ${NAVBAR_H.md + 24}px - ${QA_H} - 24px - ${SITE_FOOTER_H}px - var(--safe-top))`
+/** Whatever sits above this section on the tab (the organiser's visibility
+ *  strip, `data-pairs-pre`), measured with its bottom margin. It holds the
+ *  panes that much lower at the top of the page, where their last rows went
+ *  behind the pinned footer (2026-12-05, reported) — the panes scroll with
+ *  `overscroll-behavior: contain`, so the wheel never moved the page to free them. */
+const PRE_H = "var(--pairs-pre-h, 0px)"
+const PANE_MAX_H = `calc(100dvh - ${NAVBAR_H.md + 24}px - ${PRE_H} - ${QA_H} - 24px - ${SITE_FOOTER_H}px - var(--safe-top))`
 /** Height of the tournament page's pinned mobile band (title + section pills),
  *  measured into a CSS var; 0 on lg+, where it is display:none. */
 const BAND_H = "var(--pairs-band-h, 0px)"
@@ -721,8 +727,13 @@ export default function PairsSection(props: PairsSectionProps) {
         const el = qaRef.current
         const root = rootRef.current
         const band = document.querySelector<HTMLElement>("[data-tournament-band]")
+        const pre = document.querySelector<HTMLElement>("[data-pairs-pre]")
         if (!root) return
         const apply = () => {
+            const preH = pre
+                ? Math.ceil(pre.getBoundingClientRect().height + (parseFloat(getComputedStyle(pre).marginBottom) || 0))
+                : 0
+            root.style.setProperty("--pairs-pre-h", `${preH}px`)
             root.style.setProperty("--pairs-qa-h", el ? `${Math.ceil(el.getBoundingClientRect().height)}px` : "0px")
             root.style.setProperty("--pairs-band-h", band ? `${Math.ceil(band.getBoundingClientRect().height)}px` : "0px")
         }
@@ -730,6 +741,7 @@ export default function PairsSection(props: PairsSectionProps) {
         const ro = new ResizeObserver(apply)
         if (el) ro.observe(el)
         if (band) ro.observe(band)
+        if (pre) ro.observe(pre)
         window.addEventListener("resize", apply)
         return () => {
             ro.disconnect()

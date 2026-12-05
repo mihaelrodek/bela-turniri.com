@@ -242,12 +242,14 @@ export default function PairsSectionContainer({
     return (
         <>
             {canEditTournament && (
-                <HStack mb="4" p="3" rounded="l3" /* was xl */ bg="bg.panel" borderWidth="1px" borderColor="border.subtle" justify="space-between" flexWrap="wrap" gap="3">
-                    <HStack gap="2" color="fg.muted">
-                        {t.pairsPublic === false ? <FiEyeOff /> : <FiEye />}
-                        <Text fontSize="sm">{tr(t.pairsPublic === false ? "tournament.pairs.visibilityHidden" : "tournament.pairs.visibilityPublic")}</Text>
+                // Compact strip (2026-12-05, owner). `data-pairs-pre`: PairsSection
+                // measures it, because it pushes the pinned panes down the page.
+                <HStack data-pairs-pre position="relative" zIndex={7} /* above the quick-add card's canvas strip, which reaches 24px up */ mb="3" pl="3" pr="1.5" py="1.5" rounded="l2" bg="bg.panel" borderWidth="1px" borderColor="border.subtle" justify="space-between" flexWrap="wrap" gap="2" rowGap="1">
+                    <HStack gap="2" color="fg.muted" minW="0">
+                        {t.pairsPublic === false ? <FiEyeOff size={14} /> : <FiEye size={14} />}
+                        <Text fontSize="xs">{tr(t.pairsPublic === false ? "tournament.pairs.visibilityHidden" : "tournament.pairs.visibilityPublic")}</Text>
                     </HStack>
-                    <Button size="sm" variant="outline" loading={savingVisibility} disabled={!online || savingVisibility || savingPairs} onClick={() => void toggleVisibility()}>
+                    <Button size="xs" variant="ghost" loading={savingVisibility} disabled={!online || savingVisibility || savingPairs} onClick={() => void toggleVisibility()}>
                         {tr(t.pairsPublic === false ? "tournament.pairs.showPublic" : "tournament.pairs.hidePublic")}
                     </Button>
                 </HStack>

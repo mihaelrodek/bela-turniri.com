@@ -21,6 +21,7 @@ import {
     FiX,
 } from "react-icons/fi"
 import { FaTrophy } from "react-icons/fa"
+import ContactActions from "../../../components/ContactActions"
 
 import DetailTile from "../../../components/DetailTile"
 import TournamentQrCard from "../../../components/TournamentQrCard"
@@ -332,6 +333,7 @@ export default function DetailsSection({
                                             {t.contactPhone}
                                         </chakra.a>
                                     )}
+                                    {t.contactPhone && <ContactActions phone={t.contactPhone} />}
                                 </VStack>
                             ) : (
                                 <Text color="fg.muted" fontWeight="normal">
@@ -750,6 +752,7 @@ function DetailsFactList({
                                     {t.contactPhone}
                                 </chakra.a>
                             )}
+                            {t.contactPhone && <ContactActions phone={t.contactPhone} justify="flex-end" />}
                         </Flex>
                     ) : (
                         <Text as="span" color="fg.muted" fontWeight="normal">

@@ -80,6 +80,8 @@ export const tournament: TournamentDict = {
 
     "tile.pairs": "Parovi",
     "tile.contact": "Kontakt",
+    "contact.call": "Pozovi",
+    "contact.whatsapp": "WhatsApp",
     "tile.notSpecified": "Nije navedeno",
 
     "qr.cardTitle": "QR kod",
@@ -314,7 +316,7 @@ export const tournament: TournamentDict = {
     // ═══════════════════════ Žreb tab ═══════════════════════
     "bracket.bye": "Slobodni",
     "bracket.notStartedTitle": "Turnir još nije počeo",
-    "bracket.notStartedOwner": "Klikni \"Pokreni turnir\" iznad kad su svi parovi spremni.",
+    "bracket.notStartedOwner": "Kad su svi parovi spremni, pokreni turnir pa generiši prvu rundu.",
     "bracket.notStartedViewer": "Organizator još nije pokrenuo turnir. Proveri kasnije.",
     "bracket.finishedWithoutPlayTitle": "Turnir nije odigran",
     "bracket.finishedWithoutPlayDescription": "Turnir je završen bez odigranih mečeva.",

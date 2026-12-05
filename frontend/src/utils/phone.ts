@@ -54,3 +54,29 @@ export function joinPhone(country: string, local: string): string | null {
     const rest = local.trim()
     return rest ? `${country} ${rest}` : null
 }
+
+/**
+ * Digits for a `https://wa.me/<number>` link, which wants the full
+ * international number with no "+", spaces or leading zeros. Numbers saved
+ * before the dial-code select existed are local ("091 140 40 44"): a leading
+ * 0 is read as the default country's trunk prefix. Null when there is nothing
+ * diallable.
+ */
+export function whatsappNumber(stored?: string | null): string | null {
+    const raw = (stored ?? "").trim()
+    if (!raw) return null
+    const digits = raw.replace(/\D/g, "")
+    if (!digits) return null
+    const defaultCode = DEFAULT_DIAL_CODE.slice(1)
+    let full: string
+    if (raw.startsWith("+")) full = digits
+    else if (digits.startsWith("00")) full = digits.slice(2)
+    else if (digits.startsWith("0")) full = defaultCode + digits.slice(1)
+    else full = defaultCode + digits
+    // "+385 091 …": a trunk zero typed after the dial code.
+    for (const c of PHONE_COUNTRIES) {
+        const code = c.value.slice(1)
+        if (full.startsWith(code + "0")) return code + full.slice(code.length + 1)
+    }
+    return full.length >= 8 ? full : null
+}

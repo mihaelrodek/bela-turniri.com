@@ -124,6 +124,8 @@ export const tournament = {
 
     "tile.pairs": "Parovi",
     "tile.contact": "Kontakt",
+    "contact.call": "Nazovi",
+    "contact.whatsapp": "WhatsApp",
     /* Placeholder in a tile whose field the organiser left empty — the
        organiser tile and the contact tile are always rendered so the identity
        row keeps its four-across rhythm, so both need something to say. */
@@ -402,7 +404,7 @@ export const tournament = {
        it. The long form ("Slobodan prolaz") did neither. */
     "bracket.bye": "Slobodni",
     "bracket.notStartedTitle": "Turnir još nije započeo",
-    "bracket.notStartedOwner": "Klikni \"Startaj turnir\" iznad kad su svi parovi spremni.",
+    "bracket.notStartedOwner": "Kad su svi parovi spremni, pokreni turnir pa generiraj prvu rundu.",
     "bracket.notStartedViewer": "Organizator još nije pokrenuo turnir. Provjeri kasnije.",
     "bracket.finishedWithoutPlayTitle": "Turnir nije odigran",
     "bracket.finishedWithoutPlayDescription": "Turnir je završen bez odigranih mečeva.",

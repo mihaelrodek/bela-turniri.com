@@ -1,7 +1,12 @@
 import { Box, SimpleGrid } from "@chakra-ui/react"
+import { FaSnowflake } from "react-icons/fa"
 import { useTranslation } from "../../i18n"
 import { isWinterSeason } from "../../winter/winterMode"
-import { pickableAvatarIds, type AvatarId } from "./avatarArt"
+import { HOLIDAY_AVATAR_IDS, pickableAvatarIds, type AvatarId } from "./avatarArt"
+
+/** Frost blue of the holiday faces' ring — a seasonal mark, deliberately not
+ *  a theme token: it means "winter set" in both colour modes. */
+const FROST = "#8CC4E8"
 import BelaAvatar from "./BelaAvatar"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -39,6 +44,7 @@ export default function AvatarPicker({ value, onChange, size = "56px", label }: 
             {/* Holiday faces join the grid in the winter season only. */}
             {pickableAvatarIds(isWinterSeason(), value).map((id) => {
                 const selected = value === id
+                const holiday = HOLIDAY_AVATAR_IDS.includes(id)
                 return (
                     <Box
                         key={id}
@@ -65,9 +71,14 @@ export default function AvatarPicker({ value, onChange, size = "56px", label }: 
                         lineHeight="0"
                         p="1"
                         borderWidth="3px"
-                        borderColor="transparent"
+                        // Holiday set (2026-12-02, owner): an icy ring and a
+                        // snowflake set them apart from the sixteen regulars.
+                        // The selected ring below still wins.
+                        borderColor={holiday ? FROST : "transparent"}
+                        boxShadow={holiday ? `0 0 0 3px ${FROST}40` : undefined}
+                        position="relative"
                         transition="border-color 120ms, box-shadow 120ms, transform 120ms"
-                        _hover={{ borderColor: "border.emphasized" }}
+                        _hover={{ borderColor: holiday ? FROST : "border.emphasized" }}
                         /* The ring is the ONLY thing marking the pick, so it has
                            to win over the hover rule above — hence the attribute
                            selector rather than a plain `_selected` prop. A 2 px
@@ -85,6 +96,25 @@ export default function AvatarPicker({ value, onChange, size = "56px", label }: 
                         }}
                     >
                         <BelaAvatar id={id} size={size} />
+                        {holiday && (
+                            <Box
+                                as="span"
+                                aria-hidden
+                                position="absolute"
+                                top="-5px"
+                                right="-5px"
+                                boxSize="18px"
+                                display="grid"
+                                placeItems="center"
+                                rounded="full"
+                                bg="bg.panel"
+                                color={FROST}
+                                borderWidth="1.5px"
+                                borderColor={FROST}
+                            >
+                                <FaSnowflake size={10} />
+                            </Box>
+                        )}
                     </Box>
                 )
             })}

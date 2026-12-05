@@ -6,6 +6,7 @@ import { FiAward, FiClock, FiMapPin, FiUsers } from "react-icons/fi"
 import { useTranslation } from "../i18n"
 import { posterSrcSet } from "../utils/imageUrl"
 import {
+    fillRatio,
     positiveAmount,
     shortLocation,
     useDateParts,
@@ -22,8 +23,8 @@ import SuitMark from "./SuitMark"
    long scroll; six small ones to a row on a desktop, two on a phone).
 
    A third of a `ListingCard`: the poster, a small date chip on it, then the
-   name, one line of "day · time · place" and the kotizacija. No capacity
-   bar, no rules line, no distance — the tile is for finding a tournament by
+   name, "day · time", place, a thin capacity bar and the kotizacija. No
+   rules line, no distance — the tile is for finding a tournament by
    its poster and date; everything else is one tap away.
 
    The chip sits on a photograph, so its colours are the same fixed literals
@@ -238,7 +239,36 @@ export default function ListingTile({
                         where, how many pairs — then the fees. */}
                     <TileFact icon={<FiClock size={11} />} numeric>{when || "—"}</TileFact>
                     {place && <TileFact icon={<FiMapPin size={11} />}>{place}</TileFact>}
-                    {pairs && <TileFact icon={<FiUsers size={11} />} numeric>{pairs}</TileFact>}
+                    {/* Capacity bar, as on the big card (2026-12-05, owner).
+                        Every upcoming tile draws it, an empty track included,
+                        so the price lines stay level across a row. */}
+                    {!finished && (
+                        <HStack gap="1.5" align="center" minW="0" pt="0.5">
+                            <Box flex="1" minW="0" h="4px" bg="bg.muted" rounded="full" overflow="hidden">
+                                <Box
+                                    h="100%"
+                                    w={`${Math.round(fillRatio(item) * 100)}%`}
+                                    rounded="full"
+                                    bg={status.kind === "full" ? "live" : "brand.solid"}
+                                    transition="width .2s ease"
+                                />
+                            </Box>
+                            {pairs && (
+                                <HStack
+                                    gap="1"
+                                    flexShrink="0"
+                                    color="fg.muted"
+                                    fontSize="2xs"
+                                    fontFamily="mono"
+                                    fontVariantNumeric="tabular-nums"
+                                    aria-label={t("pages.tournaments.card.fillLabel")}
+                                >
+                                    <FiUsers size={11} />
+                                    <Text>{pairs}</Text>
+                                </HStack>
+                            )}
+                        </HStack>
+                    )}
                     {finished ? (
                         winner && (
                             <HStack gap="1" color="yellow.fg" fontSize="2xs" fontWeight="semibold" minW="0" mt="auto" pt="1">

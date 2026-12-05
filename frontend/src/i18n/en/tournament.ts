@@ -97,6 +97,8 @@ export const tournament: TournamentDict = {
 
     "tile.pairs": "Pairs",
     "tile.contact": "Contact",
+    "contact.call": "Call",
+    "contact.whatsapp": "WhatsApp",
     "tile.notSpecified": "Not specified",
 
     "qr.cardTitle": "QR code",
@@ -357,7 +359,7 @@ export const tournament: TournamentDict = {
        it. The long form ("Bye — no opponent") did neither. */
     "bracket.bye": "Bye",
     "bracket.notStartedTitle": "Tournament hasn't started yet",
-    "bracket.notStartedOwner": "Click \"Start tournament\" above once all pairs are ready.",
+    "bracket.notStartedOwner": "Once all pairs are ready, start the tournament, then generate the first round.",
     "bracket.notStartedViewer": "The organizer hasn't started the tournament yet. Check back later.",
     "bracket.finishedWithoutPlayTitle": "Tournament wasn't played",
     "bracket.finishedWithoutPlayDescription": "The tournament finished without any matches played.",

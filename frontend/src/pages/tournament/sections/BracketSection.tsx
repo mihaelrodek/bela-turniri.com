@@ -23,6 +23,7 @@ import {
     FiCheckCircle,
     FiChevronDown,
     FiChevronRight,
+    FiAlertTriangle,
     FiChevronUp,
     FiFlag,
     FiHelpCircle,
@@ -261,77 +262,105 @@ export default function BracketSection(props: BracketSectionProps) {
     // must never offer a lifecycle action that would reopen play.
     if (!tournamentStarted) {
         const startPassed = t.startAt != null && new Date(t.startAt).getTime() <= Date.now()
+        const organiserStart = canEditTournament && !tournamentFinished
         return (
-            <VStack align="stretch" gap="4">
-                {canEditTournament && !tournamentFinished && (
-                    <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
-                        <Card.Body py="3" px={{ base: "3", md: "4" }}>
-                            <HStack
-                                gap="2"
-                                wrap="wrap"
-                                justify={startBlockedReason ? "space-between" : "flex-end"}
+            // One card (2026-12-05, owner): the organiser's start action sits
+            // IN the "not started" state, large and centred, instead of a
+            // small button in a toolbar the message then had to point at.
+            <Box
+                borderWidth="1px"
+                borderColor={organiserStart ? "border.subtle" : "border.emphasized"}
+                borderStyle={organiserStart ? "solid" : "dashed"}
+                bg={organiserStart ? "bg.panel" : undefined}
+                shadow={organiserStart ? "sm" : undefined}
+                rounded="l3" /* was xl */
+                py={{ base: "8", md: "12" }}
+                px={{ base: "4", md: "6" }}
+            >
+                <VStack gap="2">
+                    {organiserStart ? (
+                        <Box
+                            display="grid"
+                            placeItems="center"
+                            boxSize="14"
+                            rounded="full"
+                            bg="orange.subtle"
+                            color="orange.fg"
+                            mb="1"
+                        >
+                            <FiPlay size={24} />
+                        </Box>
+                    ) : (
+                        <Box color="fg.muted"><FiLayers size={28} /></Box>
+                    )}
+                    <Text
+                        fontWeight={organiserStart ? "semibold" : "medium"}
+                        fontSize={organiserStart ? "lg" : undefined}
+                        fontFamily={organiserStart ? "heading" : undefined}
+                        textAlign="center"
+                    >
+                        {tr(
+                            tournamentFinished
+                                ? "tournament.bracket.finishedWithoutPlayTitle"
+                                : "tournament.bracket.notStartedTitle",
+                        )}
+                    </Text>
+                    <Text color="fg.muted" fontSize="sm" textAlign="center" maxW="md">
+                        {tournamentFinished
+                            ? tr("tournament.bracket.finishedWithoutPlayDescription")
+                            : canEditTournament
+                                ? tr("tournament.bracket.notStartedOwner")
+                                : tr("tournament.bracket.notStartedViewer")}
+                    </Text>
+                    {organiserStart && (
+                        <VStack gap="2" mt="4" w="full" maxW="sm">
+                            {startBlockedReason && (
+                                <HStack
+                                    gap="2"
+                                    align="start"
+                                    w="full"
+                                    px="3"
+                                    py="2"
+                                    rounded="l2"
+                                    bg="orange.subtle"
+                                    color="orange.fg"
+                                    fontSize="sm"
+                                >
+                                    <Box pt="0.5" flexShrink="0"><FiAlertTriangle /></Box>
+                                    <Text>{startBlockedReason}</Text>
+                                </HStack>
+                            )}
+                            <Button
+                                size="lg"
+                                w="full"
+                                variant="solid"
+                                colorPalette="orange"
+                                onClick={onStartTournament}
+                                loading={startingTournament}
+                                disabled={!canStart || startingTournament}
+                                title={startBlockedReason ?? tr("tournament.start.startTitle")}
                             >
-                                {startBlockedReason && (
-                                    <Text fontSize="sm" color="orange.fg" flex="1" minW={{ base: "full", sm: "240px" }}>
-                                        {startBlockedReason}
-                                    </Text>
-                                )}
-                                {/* Only once the announced start has passed
-                                    (2026-12-02, owner): before it there is
-                                    nothing to close — the organiser deletes or
-                                    edits an upcoming tournament instead. */}
-                                {startPassed && (
-                                    <Button
-                                        size="sm"
-                                        variant="ghost"
-                                        onClick={onOpenManualFinish}
-                                        title={tr("tournament.finish.manualHint")}
-                                    >
-                                        <FiFlag /> {tr("tournament.finish.manualButton")}
-                                    </Button>
-                                )}
+                                <FiPlay /> {tr("tournament.start.button")}
+                            </Button>
+                            {/* Only once the announced start has passed
+                                (2026-12-02, owner): before it there is
+                                nothing to close — the organiser deletes or
+                                edits an upcoming tournament instead. */}
+                            {startPassed && (
                                 <Button
                                     size="sm"
-                                    variant="solid"
-                                    colorPalette="orange"
-                                    onClick={onStartTournament}
-                                    loading={startingTournament}
-                                    disabled={!canStart || startingTournament}
-                                    title={startBlockedReason ?? tr("tournament.start.startTitle")}
+                                    variant="ghost"
+                                    color="fg.muted"
+                                    onClick={onOpenManualFinish}
+                                    title={tr("tournament.finish.manualHint")}
                                 >
-                                    <FiPlay /> {tr("tournament.start.button")}
+                                    <FiFlag /> {tr("tournament.finish.manualButton")}
                                 </Button>
-                            </HStack>
-                        </Card.Body>
-                    </Card.Root>
-                )}
-                <Box
-                    borderWidth="1px"
-                    borderColor="border.emphasized"
-                    borderStyle="dashed"
-                    rounded="l3" /* was xl */
-                    py="12"
-                    px="6"
-                >
-                    <VStack gap="2">
-                        <Box color="fg.muted"><FiLayers size={28} /></Box>
-                        <Text fontWeight="medium">
-                            {tr(
-                                tournamentFinished
-                                    ? "tournament.bracket.finishedWithoutPlayTitle"
-                                    : "tournament.bracket.notStartedTitle",
                             )}
-                        </Text>
-                        <Text color="fg.muted" fontSize="sm" textAlign="center">
-                            {tournamentFinished
-                                ? tr("tournament.bracket.finishedWithoutPlayDescription")
-                                : canEditTournament
-                                    ? tr("tournament.bracket.notStartedOwner")
-                                    : tr("tournament.bracket.notStartedViewer")}
-                        </Text>
-                    </VStack>
-                </Box>
-            </VStack>
+                        </VStack>
+                    )}
+                </VStack>
+            </Box>
         )
     }
 
