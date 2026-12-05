@@ -417,7 +417,7 @@ export const tournament: TournamentDict = {
     "round.someScoresFailedDescription": "Tables: {tables}. The round wasn't finished — try again.",
     "round.cannotResetTitle": "Round can't be reset",
     "round.notLoaded": "Tournament not loaded.",
-    "round.completedCannotReset": "A completed round can no longer be undone.",
+    "round.completedCannotReset": "Only the last round can be reset.",
 
     // --- Match row ----------------------------------------------------------
     pendingSave: "Waiting to save",
@@ -482,6 +482,7 @@ export const tournament: TournamentDict = {
     "reset.confirmBody":
         "All rounds and matches will be deleted and the tournament returned to draft. This action can't be undone.",
     "reset.confirmYes": "Yes, reset",
+    "reset.ack": "I understand this cannot be undone",
 
     /* The UNPAID_REQUIRED 409 modal. The bare code is what the SPA switches
        on; this is the sentence it shows because of it. */

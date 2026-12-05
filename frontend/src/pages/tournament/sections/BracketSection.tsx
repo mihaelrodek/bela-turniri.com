@@ -243,6 +243,7 @@ export default function BracketSection(props: BracketSectionProps) {
     const allCollapsed = rounds.length > 0 && rounds.every((r) => collapsedRounds[r.id])
     const activeRoundId = rounds.find((r) => r.status !== "COMPLETED")?.id
     const tournamentFinished = t.status === "FINISHED"
+    const lastRoundId = rounds.reduce<RoundLocal | null>((top, r) => (top == null || r.number > top.number ? r : top), null)?.id ?? null
     const tournamentRef = t.uuid ?? t.slug ?? ""
     /* No price list, no per-table bills (2026-11-03, owner). One request for
        the whole bracket; until it answers — or if it fails — the bill
@@ -812,7 +813,12 @@ export default function BracketSection(props: BracketSectionProps) {
                                                     not. It is behind the overflow
                                                     now, and still goes through the
                                                     ConfirmDialog. */}
-                                                {!completed && canEditTournament && (
+                                                {/* A completed round too (2026-12-05,
+                                                    owner), but only the last one — later
+                                                    rounds were drawn from its results
+                                                    (the backend refuses the rest with
+                                                    `round.reset.notLast`). */}
+                                                {(!completed || r.id === lastRoundId) && canEditTournament && !tournamentFinished && (
                                                     <Menu.Root>
                                                         <Menu.Trigger asChild>
                                                             <IconButton

@@ -412,8 +412,20 @@ public class RoundService {
                 .filter(x -> Objects.equals(x.getTournament().getId(), t.getId()))
                 .orElseThrow(() -> new NoSuchElementException(messages.t("round.notFound")));
 
+        // A closed tournament is reopened with the tournament reset, not by
+        // pulling a round out from under its recorded result.
+        if (t.getStatus() == TournamentStatus.FINISHED) {
+            throw new IllegalStateException(messages.t("round.reset.tournamentFinished"));
+        }
+        // A completed round can be reset too (2026-12-05, owner) — but only
+        // the LAST one: every later round was drawn from its results.
         if (r.getStatus() == RoundStatus.COMPLETED) {
-            throw new IllegalStateException(messages.t("round.reset.completed"));
+            boolean last = roundsRepo.findTopByTournamentOrderByNumberDesc(t)
+                    .map(top -> Objects.equals(top.getId(), r.getId()))
+                    .orElse(true);
+            if (!last) {
+                throw new IllegalStateException(messages.t("round.reset.notLast"));
+            }
         }
 
         // 1) Delete this round's matches, then the round itself

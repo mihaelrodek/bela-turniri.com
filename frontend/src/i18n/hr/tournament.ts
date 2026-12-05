@@ -462,7 +462,7 @@ export const tournament = {
     "round.someScoresFailedDescription": "Stolovi: {tables}. Runda nije završena — pokušaj ponovno.",
     "round.cannotResetTitle": "Runda se ne može resetirati",
     "round.notLoaded": "Turnir nije učitan.",
-    "round.completedCannotReset": "Završena runda se više ne može poništiti.",
+    "round.completedCannotReset": "Može se resetirati samo zadnja runda.",
 
     // --- Match row ----------------------------------------------------------
     pendingSave: "Čeka spremanje",
@@ -527,6 +527,7 @@ export const tournament = {
     "reset.confirmBody":
         "Sve runde i mečevi bit će obrisani, a turnir vraćen u nacrt. Ova radnja se ne može poništiti.",
     "reset.confirmYes": "Da, resetiraj",
+    "reset.ack": "Razumijem da se ovo ne može poništiti",
 
     /* The UNPAID_REQUIRED 409 modal. The bare code is what the SPA switches
        on; this is the sentence it shows because of it. */

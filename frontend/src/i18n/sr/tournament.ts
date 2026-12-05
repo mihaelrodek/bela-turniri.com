@@ -362,7 +362,7 @@ export const tournament: TournamentDict = {
     "round.someScoresFailedDescription": "Stolovi: {tables}. Runda nije završena — pokušaj ponovo.",
     "round.cannotResetTitle": "Runda ne može da se resetuje",
     "round.notLoaded": "Turnir nije učitan.",
-    "round.completedCannotReset": "Završena runda više ne može da se poništi.",
+    "round.completedCannotReset": "Može da se resetuje samo poslednja runda.",
 
     pendingSave: "Čeka čuvanje",
     "match.editTitle": "Izmeni rezultat meča",
@@ -412,6 +412,7 @@ export const tournament: TournamentDict = {
     "reset.confirmBody":
         "Sve runde i mečevi biće obrisani, a turnir vraćen u nacrt. Ova radnja ne može da se poništi.",
     "reset.confirmYes": "Da, resetuj",
+    "reset.ack": "Razumem da ovo ne može da se poništi",
 
     "unpaid.title": "Turnir ne može da počne",
     "unpaid.body.before": "Turnir ne može da počne dok sve ekipe nemaju označenu",

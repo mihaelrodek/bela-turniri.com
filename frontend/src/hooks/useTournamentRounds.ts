@@ -374,7 +374,10 @@ export function useTournamentRounds({
             return
         }
         const round = rounds.find(r => r.id === roundId)
-        if (round?.status === "COMPLETED") {
+        // Only the last round may be reset once completed (later rounds were
+        // drawn from its results) — the backend enforces the same rule.
+        const isLast = round != null && rounds.every(r => r.number <= round.number)
+        if (round?.status === "COMPLETED" && !isLast) {
             setPendingHardResetRound(null)
             showError(
                 tr("tournament.round.cannotResetTitle"),
@@ -658,9 +661,9 @@ export function useTournamentRounds({
 
     const hasOngoingRound = rounds.some((r) => r.status !== "COMPLETED")
     const tournamentStarted = (t?.status === "STARTED") || rounds.length > 0
-    const showResetTournament =
-        (t?.status === "STARTED" && rounds.length === 0) ||
-        (rounds.length === 1 && rounds[0].number === 1 && rounds[0].status !== "COMPLETED")
+    // Whenever there is something to reset (2026-12-05, owner; it was only
+    // before the second round). The dialog asks twice — ConfirmDialog `ackLabel`.
+    const showResetTournament = tournamentStarted
 
     return {
         // in-flight

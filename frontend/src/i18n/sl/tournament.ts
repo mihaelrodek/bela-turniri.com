@@ -377,7 +377,7 @@ export const tournament: TournamentDict = {
     "round.someScoresFailedDescription": "Mize: {tables}. Runda ni končana — poskusi znova.",
     "round.cannotResetTitle": "Runde ni mogoče ponastaviti",
     "round.notLoaded": "Turnir ni naložen.",
-    "round.completedCannotReset": "Končane runde ni več mogoče razveljaviti.",
+    "round.completedCannotReset": "Ponastaviti je mogoče samo zadnjo rundo.",
 
     // --- Match row ----------------------------------------------------------
     pendingSave: "Čaka shranjevanje",
@@ -429,6 +429,7 @@ export const tournament: TournamentDict = {
     "reset.confirmBody":
         "Vse runde in tekme bodo izbrisane, turnir pa vrnjen v osnutek. Tega dejanja ni mogoče razveljaviti.",
     "reset.confirmYes": "Da, ponastavi",
+    "reset.ack": "Razumem, da tega ni mogoče razveljaviti",
 
     "unpaid.title": "Turnir se ne more začeti",
     "unpaid.body.before": "Turnirja ni mogoče zagnati, dokler vse ekipe nimajo označene",

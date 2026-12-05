@@ -1,5 +1,5 @@
-import { Button, Dialog, Portal } from "@chakra-ui/react"
-import type { ReactNode } from "react"
+import { Button, Checkbox, Dialog, Portal } from "@chakra-ui/react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useTranslation } from "../i18n"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -33,6 +33,7 @@ export default function ConfirmDialog({
     destructive = false,
     busy = false,
     wide = false,
+    ackLabel,
     onConfirm,
     onCancel,
 }: {
@@ -47,12 +48,19 @@ export default function ConfirmDialog({
     busy?: boolean
     /** Roomier shell, for a body that is more than a sentence or two. */
     wide?: boolean
+    /** A second, deliberate step (2026-12-05, owner: resets must not happen
+     *  by a stray double click): a checkbox with this label that has to be
+     *  ticked before the confirm button works. Unticked on every open. */
+    ackLabel?: string
     onConfirm: () => void
     onCancel: () => void
 }) {
     const { t } = useTranslation()
     const resolvedConfirmLabel = confirmLabel ?? t("common.confirm")
     const resolvedCancelLabel = cancelLabel ?? t("common.cancel")
+    const [acked, setAcked] = useState(false)
+    useEffect(() => { if (open) setAcked(false) }, [open])
+    const needsAck = ackLabel != null && !acked
     return (
         <Dialog.Root
             open={open}
@@ -85,6 +93,21 @@ export default function ConfirmDialog({
                                 )}
                             </Dialog.Body>
                         )}
+                        {ackLabel != null && (
+                            <Dialog.Body pt="0">
+                                <Checkbox.Root
+                                    checked={acked}
+                                    onCheckedChange={(e) => setAcked(e.checked === true)}
+                                    disabled={busy}
+                                    colorPalette={destructive ? "red" : "brand"}
+                                    alignItems="flex-start"
+                                >
+                                    <Checkbox.HiddenInput />
+                                    <Checkbox.Control mt="0.5" />
+                                    <Checkbox.Label fontWeight="medium">{ackLabel}</Checkbox.Label>
+                                </Checkbox.Root>
+                            </Dialog.Body>
+                        )}
                         <Dialog.Footer gap={2}>
                             <Button variant="ghost" onClick={onCancel} disabled={busy}>
                                 {resolvedCancelLabel}
@@ -92,6 +115,7 @@ export default function ConfirmDialog({
                             <Button
                                 colorPalette={destructive ? "red" : "blue"}
                                 loading={busy}
+                                disabled={needsAck}
                                 onClick={onConfirm}
                             >
                                 {resolvedConfirmLabel}

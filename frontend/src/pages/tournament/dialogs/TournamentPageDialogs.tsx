@@ -181,6 +181,7 @@ export default function TournamentPageDialogs({
                 description={tr("tournament.reset.confirmBody")}
                 confirmLabel={tr("tournament.reset.confirmYes")}
                 destructive
+                ackLabel={tr("tournament.reset.ack")}
                 busy={resettingTournament}
                 onConfirm={onConfirmResetTournament}
                 onCancel={onCloseResetTournament}
@@ -192,6 +193,7 @@ export default function TournamentPageDialogs({
                 description={tr("tournament.round.resetConfirmBody")}
                 confirmLabel={tr("tournament.reset.confirmYes")}
                 destructive
+                ackLabel={tr("tournament.reset.ack")}
                 busy={hardResettingRound}
                 onConfirm={onConfirmHardResetRound}
                 onCancel={onCloseHardResetRound}
