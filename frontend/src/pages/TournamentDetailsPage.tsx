@@ -36,13 +36,14 @@ import { useTournamentRounds } from "../hooks/useTournamentRounds"
 import { useWaiterSession } from "../hooks/useWaiterSession"
 import { useTranslation } from "../i18n"
 import lazyWithReload from "../utils/lazyWithReload"
-import { norm } from "../utils/tournamentMatch"
+import { norm, scoreEntryOf } from "../utils/tournamentMatch"
 import { type SectionKey, sectionFromSlug, sectionPath } from "../utils/tournamentSection"
 import { invalidateTournamentLists } from "./tournament/cache"
 import { TournamentSideNav, TournamentTopBar } from "./tournament/TournamentChrome"
 import PairInfoDialog from "./tournament/dialogs/PairInfoDialog"
 import TournamentPageDialogs from "./tournament/dialogs/TournamentPageDialogs"
 import ManualFinishDialog from "./tournament/dialogs/ManualFinishDialog"
+import ScoreEntryDialog from "./tournament/dialogs/ScoreEntryDialog"
 import BracketSection from "./tournament/sections/BracketSection"
 import DetailsSection from "./tournament/sections/DetailsSection"
 import PairsSectionContainer from "./tournament/sections/PairsSectionContainer"
@@ -767,11 +768,13 @@ export default function TournamentDetailsPage() {
                             allowRepeats={allowRepeats}
                             savingPM={roundsCtl.savingPM}
                             onToggleAllowRepeats={roundsCtl.onToggleAllowRepeats}
+                            winnerMode={scoreEntryOf(t) === "WINNER"}
+                            onOpenScoreEntry={() => roundsCtl.setScoreEntryDialog("change")}
                             tournamentStarted={roundsCtl.tournamentStarted}
                             canStart={canStart}
                             startBlockedReason={startBlockedReason}
                             startingTournament={roundsCtl.startingTournament}
-                            onStartTournament={roundsCtl.onStartTournament}
+                            onStartTournament={roundsCtl.onAskStartTournament}
                             canFinishTournament={canFinishTournament}
                             finishingTournament={roundsCtl.finishingTournament}
                             onFinishTournament={roundsCtl.onFinishTournament}
@@ -795,6 +798,7 @@ export default function TournamentDetailsPage() {
                             onEnterEdit={roundsCtl.enterEdit}
                             onCancelEdit={roundsCtl.cancelEdit}
                             onScoreChange={roundsCtl.setLocalMatchScore}
+                            onPickWinner={roundsCtl.pickWinner}
                             onBillChange={roundsCtl.patchMatchPaidAt}
                             unpaidOpen={roundsCtl.unpaidOpen}
                             onCloseUnpaid={() => roundsCtl.setUnpaidOpen(false)}
@@ -839,6 +843,15 @@ export default function TournamentDetailsPage() {
                 onCancel={leaveGuard.cancel}
             />
 
+            <ScoreEntryDialog
+                kind={roundsCtl.scoreEntryDialog}
+                current={scoreEntryOf(t)}
+                busy={roundsCtl.scoreEntryDialog === "start" ? roundsCtl.startingTournament : roundsCtl.savingScoreEntry}
+                onCancel={() => roundsCtl.setScoreEntryDialog(null)}
+                onConfirm={(mode) => void (roundsCtl.scoreEntryDialog === "start"
+                    ? roundsCtl.onStartTournament(mode)
+                    : roundsCtl.onChangeScoreEntry(mode))}
+            />
             <ManualFinishDialog
                 open={roundsCtl.manualFinishOpen}
                 busy={roundsCtl.finishingManually}

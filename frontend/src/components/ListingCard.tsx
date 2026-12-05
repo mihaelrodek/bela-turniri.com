@@ -321,11 +321,12 @@ export default function ListingCard({
             }}
         >
             <Box
-                className="group"
                 // The viewer's own tournament wears a gold frame (2026-12-01,
                 // owner), on top of the "Moj turnir" pill — the pill names
                 // it, the frame is what the eye catches while scrolling.
-                borderWidth={mine ? "2px" : "1px"}
+                // Being played right now: red pulsing frame, see `.bela-live` in index.css.
+                className={status.kind === "live" ? "group bela-live" : "group"}
+                borderWidth={mine || status.kind === "live" ? "2px" : "1px"}
                 borderColor={mine ? "gold" : "border.subtle"}
                 rounded="l3" /* was xl */
                 overflow="hidden"

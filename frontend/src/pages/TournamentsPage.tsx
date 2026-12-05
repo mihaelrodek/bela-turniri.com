@@ -402,7 +402,7 @@ export default function TournamentsPage() {
        tournament first. The public list carries no creator (it is cached for
        everybody and must not), so the signed-in user's own set comes from
        `/tournaments/mine` and is matched here by uuid. */
-    const { user } = useAuth()
+    const { user, isAdmin } = useAuth()
     const myUid = user?.uid ?? null
     const mineQuery = useQuery({
         queryKey: qk.myTournaments(myUid ?? ""),
@@ -414,6 +414,11 @@ export default function TournamentsPage() {
         [mineQuery.data, myUid],
     )
     const hasMine = myUuids.size > 0
+    // What gets the "Moj turnir" pill, the gold frame and the lead position
+    // (2026-12-05, owner): organisers only. An admin creates tournaments on
+    // other people's behalf all day, so for them "mine" marked half the list
+    // and meant nothing. The "Moji turniri" filter still uses the real set.
+    const markedMine = useMemo(() => (isAdmin ? new Set<string>() : myUuids), [isAdmin, myUuids])
     /** "Moji turniri": show only the viewer's own, in both sections. */
     const [mineOnlyPicked, setMineOnly] = useState(false)
     const mineOnly = mineOnlyPicked && hasMine
@@ -817,9 +822,11 @@ export default function TournamentsPage() {
         const sorted = sortTournaments(visible, sortMode, intlTag(locale))
         // The viewer's own tournaments lead, each group keeping the chosen order.
         // Then the ones they follow. With both toggles on, either qualifies.
-        const own = sorted.filter((item) => myUuids.has(item.uuid))
-        const followed = sorted.filter((item) => !myUuids.has(item.uuid) && followedUuids.has(item.uuid))
-        const rest = sorted.filter((item) => !myUuids.has(item.uuid) && !followedUuids.has(item.uuid))
+        // With "Moji turniri" on, an admin's own still have to be found.
+        const lead = mineOnly ? myUuids : markedMine
+        const own = sorted.filter((item) => lead.has(item.uuid))
+        const followed = sorted.filter((item) => !lead.has(item.uuid) && followedUuids.has(item.uuid))
+        const rest = sorted.filter((item) => !lead.has(item.uuid) && !followedUuids.has(item.uuid))
         const narrowed = mineOnly || followedOnly
         return {
             visible: [
@@ -829,7 +836,7 @@ export default function TournamentsPage() {
             ],
             missingLocationCount,
         }
-    }, [upcoming, filterOpts, sortMode, locale, myUuids, mineOnly, followedUuids, followedOnly])
+    }, [upcoming, filterOpts, sortMode, locale, myUuids, markedMine, mineOnly, followedUuids, followedOnly])
 
     // Distinguishes the two empty-result reasons: nothing within the radius
     // (widen it) vs. the generic "no filter matches" (clear them).
@@ -877,7 +884,7 @@ export default function TournamentsPage() {
                                     : undefined
                             }
                         >
-                            <ListingTile item={item} variant={variant} priority={idx < 6} mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />
+                            <ListingTile item={item} variant={variant} priority={idx < 6} mine={markedMine.has(item.uuid)} followed={followedUuids.has(item.uuid)} />
                         </Box>
                     ))}
                 </Grid>
@@ -895,7 +902,7 @@ export default function TournamentsPage() {
                                     : undefined
                             }
                         >
-                            <ListingRow item={item} variant={variant} mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />
+                            <ListingRow item={item} variant={variant} mine={markedMine.has(item.uuid)} followed={followedUuids.has(item.uuid)} />
                         </Box>
                     ))}
                 </VStack>
@@ -915,7 +922,7 @@ export default function TournamentsPage() {
                             variant === "upcoming" && idx === 0 ? "turniri-first-card" : undefined
                         }
                     >
-                        <ListingCard item={item} variant={variant} priority={idx === 0} mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />
+                        <ListingCard item={item} variant={variant} priority={idx === 0} mine={markedMine.has(item.uuid)} followed={followedUuids.has(item.uuid)} />
                     </Box>
                 ))}
             </Grid>
@@ -1785,7 +1792,7 @@ export default function TournamentsPage() {
                                     <Grid templateColumns={TILE_GRID_COLUMNS} gap={{ base: "2", md: "3" }}>
                                         {filteredFinished.map((item, idx) => (
                                             <Box key={item.uuid} minW="0">
-                                                {wrap(<ListingTile item={item} variant="finished" mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />, idx)}
+                                                {wrap(<ListingTile item={item} variant="finished" mine={markedMine.has(item.uuid)} followed={followedUuids.has(item.uuid)} />, idx)}
                                             </Box>
                                         ))}
                                     </Grid>
@@ -1796,7 +1803,7 @@ export default function TournamentsPage() {
                                     <VStack align="stretch" gap="2">
                                         {filteredFinished.map((item, idx) => (
                                             <Box key={item.uuid}>
-                                                {wrap(<ListingRow item={item} variant="finished" mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />, idx)}
+                                                {wrap(<ListingRow item={item} variant="finished" mine={markedMine.has(item.uuid)} followed={followedUuids.has(item.uuid)} />, idx)}
                                             </Box>
                                         ))}
                                     </VStack>
@@ -1806,7 +1813,7 @@ export default function TournamentsPage() {
                                 <Grid className="responsive-card-grid" gap="4">
                                     {filteredFinished.map((item, idx) => (
                                         <Box key={item.uuid}>
-                                            {wrap(<ListingCard item={item} variant="finished" mine={myUuids.has(item.uuid)} followed={followedUuids.has(item.uuid)} />, idx)}
+                                            {wrap(<ListingCard item={item} variant="finished" mine={markedMine.has(item.uuid)} followed={followedUuids.has(item.uuid)} />, idx)}
                                         </Box>
                                     ))}
                                 </Grid>

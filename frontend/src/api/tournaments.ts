@@ -3,6 +3,7 @@ import { t } from "../i18n";
 import type {
     CreateTournamentPayload,
     TournamentCard,
+    ScoreEntryMode,
     TournamentDetails,
 } from "../types/tournaments";
 import type { PairDraft, PairShort } from "../types/pairs";
@@ -280,19 +281,34 @@ export async function finishTournament(uuid: string): Promise<TournamentDetails>
     return data
 }
 
-export async function startTournament(uuid: string): Promise<TournamentDetails> {
+export async function startTournament(
+    uuid: string,
+    scoreEntry?: ScoreEntryMode,
+): Promise<TournamentDetails> {
     // 409 statuses (UNPAID_REQUIRED, INSUFFICIENT_PAIRS, ALREADY_FINISHED)
     // are handled by the caller with bespoke modals/alerts — suppress the
     // generic red toast so the user doesn't see two error messages stacked.
     const { data } = await http.put<TournamentDetails>(
         `/tournaments/${uuid}/start`,
-        undefined,
+        scoreEntry ? { scoreEntry } : undefined,
         {
             successMessage: t("common.toast.tournamentStarted"),
             silentErrorStatuses: [409],
         },
     )
     return data
+}
+
+/** Switch between "only the winner" and "exact score" result entry. */
+export async function setScoreEntry(
+    uuid: string,
+    scoreEntry: ScoreEntryMode,
+): Promise<TournamentDetails> {
+    const res = await http.patch<TournamentDetails>(
+        `/tournaments/${uuid}/score-entry`,
+        { scoreEntry },
+    )
+    return res.data
 }
 
 export async function setAllowRepeats(

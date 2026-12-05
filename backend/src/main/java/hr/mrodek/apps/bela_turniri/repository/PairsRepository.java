@@ -21,7 +21,10 @@ public class PairsRepository implements AppRepository<Pairs, Long> {
     @Inject EntityManager em;
 
     public List<Pairs> findByTournament_Id(Long tournamentId) {
-        return list("tournament.id = ?1 and deletedAt is null", tournamentId);
+        // Explicit order (2026-12-05): without one Postgres returns heap order,
+        // and an UPDATE moves the row — a pair jumped to the end of the roster
+        // the moment its kotizacija was toggled.
+        return list("tournament.id = ?1 and deletedAt is null order by id", tournamentId);
     }
 
     /** Soft-deleted pairs of a tournament, most recently deleted first. */

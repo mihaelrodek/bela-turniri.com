@@ -165,8 +165,21 @@ public class Tournaments {
     @Column(name = "third_place_name", length = 200)
     private String thirdPlaceName;
 
+    /** True = the draw avoids repeat opponents. On by default since 2026-12-05 (owner). */
     @Column(name = "preserve_matchmaking", nullable = false)
-    private boolean preserveMatchmaking = false;
+    private boolean preserveMatchmaking = true;
+
+    /**
+     * How results are entered (2026-12-05): {@code WINNER} = only who won,
+     * {@code SCORE} = exact series result. Chosen at start
+     * ({@code PUT …/start} body) or changed mid-tournament
+     * ({@code PATCH …/score-entry}); drives the SPA only — the match
+     * endpoints accept both shapes. DB default {@code WINNER}.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "score_entry", length = 16, nullable = false)
+    private hr.mrodek.apps.bela_turniri.enums.ScoreEntryMode scoreEntry =
+            hr.mrodek.apps.bela_turniri.enums.ScoreEntryMode.WINNER;
 
     /** Whether visitors may see the registered pair roster. Managers always may. */
     @Column(name = "pairs_public", nullable = false)
@@ -211,6 +224,7 @@ public class Tournaments {
     protected void onCreate() {
         if (uuid == null) uuid = UUID.randomUUID();     // 👈 generate server-side
         if (status == null) status = TournamentStatus.DRAFT;
+        if (scoreEntry == null) scoreEntry = hr.mrodek.apps.bela_turniri.enums.ScoreEntryMode.WINNER;
         // maxPairs is intentionally NOT defaulted — null is a valid,
         // meaningful value ("no cap on registered pairs").
         if (entryPrice == null) entryPrice = BigDecimal.ZERO;

@@ -1,6 +1,6 @@
 import React from "react"
-import { Badge, Box, Button, chakra, HStack, IconButton, Input, Text } from "@chakra-ui/react"
-import { FiAward, FiBookOpen, FiClock, FiEdit2, FiLink, FiSave, FiX } from "react-icons/fi"
+import { Badge, Box, Button, chakra, HStack, IconButton, Input, Text, VisuallyHidden } from "@chakra-ui/react"
+import { FiAward, FiBookOpen, FiCheckCircle, FiCircle, FiClock, FiEdit2, FiLink, FiSave, FiX } from "react-icons/fi"
 
 import MatchBillButton from "../../../components/MatchBillButton"
 import { useTranslation } from "../../../i18n"
@@ -55,6 +55,10 @@ export type MatchRowProps = {
     onEnterEdit: (roundId: number, matchId: number) => void
     onCancelEdit: (roundId: number, matchId: number) => void
     onScoreChange: (roundId: number, matchId: number, which: "A" | "B", raw: string) => void
+    /** "Samo pobjednik" mode: no score boxes, the pair names are the controls. */
+    winnerMode?: boolean
+    /** A tap on a pair name in winner mode (marks / switches / clears). */
+    onPickWinner?: (roundId: number, m: MatchLocal, pairId: number) => void
     onBillChange: (roundId: number, matchId: number, paidAt: string | null) => void
     /** This match's APPROVED "Poveži blok sa stolom" link, if any (BLOK-LINK.md §4). */
     blokLink?: OrganiserBlokLink | null
@@ -89,6 +93,8 @@ function MatchRow({
     onEnterEdit,
     onCancelEdit,
     onScoreChange,
+    winnerMode = false,
+    onPickWinner,
     onBillChange,
     blokLink,
     onEndBlokLink,
@@ -108,9 +114,20 @@ function MatchRow({
         !!m.pair1Id && !!m.pair2Id &&
         ((!roundCompleted && !isFinished) || (isFinished && editing))
 
-    const winnerSide = winnerOf(m) // null | pair1Id | pair2Id
-    const aIsWinner = isFinished && winnerSide != null && winnerSide === m.pair1Id
-    const bIsWinner = isFinished && winnerSide != null && winnerSide === m.pair2Id
+    /* While a finished match is being corrected in winner mode the pick is
+       the winner on screen; otherwise it is whatever the row holds (scores,
+       or the stored winner of a "samo pobjednik" result). In winner mode the
+       mark does not wait for `status`: a tap shows at once. */
+    const winnerSide =
+        winnerMode && editing ? (m._winnerPick ?? null) : winnerOf(m) // null | pair1Id | pair2Id
+    const showWinner = winnerMode || isFinished
+    const aIsWinner = showWinner && winnerSide != null && winnerSide === m.pair1Id
+    const bIsWinner = showWinner && winnerSide != null && winnerSide === m.pair2Id
+    /* Who may tap a name: the organiser, on an open round — or on any round
+       while its result is being corrected (the pencil). */
+    const pickable =
+        winnerMode && canEdit && !tournamentFinished && !!onPickWinner && (editing || !roundCompleted)
+    const hasScores = m.score1 != null || m.score2 != null
 
     /* One palette per state (see MATCH_STATE_PALETTE). The rail is the only
        place colour is spent — the row body stays on the panel surface so a
@@ -243,7 +260,7 @@ function MatchRow({
             >
                 <FiClock size={15} />
             </Box>
-        ) : canEdit && !isFinished && !roundCompleted ? (
+        ) : canEdit && !winnerMode && !isFinished && !roundCompleted ? (
             <IconButton
                 aria-label={tr("tournament.match.saveAria")}
                 title={tr("tournament.match.saveAria")}
@@ -257,7 +274,7 @@ function MatchRow({
             >
                 <FiSave />
             </IconButton>
-        ) : canEdit && isFinished && canEditNow ? (
+        ) : canEdit && isFinished && canEditNow && (!winnerMode || roundCompleted) ? (
             <IconButton
                 aria-label={tr("tournament.match.editTitle")}
                 title={tr("tournament.match.editTitle")}
@@ -382,6 +399,96 @@ function MatchRow({
         </HStack>
     )
 
+    /* "Samo pobjednik": the pair name IS the control. A 44px-high button
+       (40px on a desktop pointer) with a radio-style mark in front: an empty
+       circle while undecided, a filled check on the winner, whose fill is
+       tinted and whose name goes bold; the loser fades. Same container for
+       both sides, like pairCell. Without `pickable` (viewers, a completed
+       round) it is the same picture on a plain box. */
+    const decided = winnerSide != null
+    const winnerCell = (name: string, pairId: number | undefined, isWinner: boolean, align: "start" | "end") => {
+        const inner = (
+            <>
+                <Box
+                    color={isWinner ? "green.fg" : "fg.subtle"}
+                    flexShrink={0}
+                    display="flex"
+                    aria-hidden="true"
+                >
+                    {isWinner ? <FiCheckCircle size={18} /> : pickable ? <FiCircle size={18} /> : null}
+                </Box>
+                <Text
+                    flex="1"
+                    minW="0"
+                    fontSize="sm"
+                    fontWeight={isWinner ? "bold" : decided ? "normal" : "medium"}
+                    color={isWinner ? "green.fg" : decided ? "fg.muted" : "fg.ink"}
+                    lineHeight="1.25"
+                    overflow={tablet ? "visible" : { base: "visible", md: "hidden" }}
+                    textOverflow="ellipsis"
+                    whiteSpace={tablet ? "normal" : { base: "normal", md: "nowrap" }}
+                    wordBreak="break-word"
+                    textAlign={align === "end" ? "right" : "left"}
+                >
+                    {name}
+                </Text>
+                {isWinner && !pickable && <VisuallyHidden>{tr("tournament.history.win")}</VisuallyHidden>}
+            </>
+        )
+        const box = {
+            display: "flex",
+            alignItems: "center",
+            gap: "2",
+            w: "full",
+            minW: "0",
+            minH: tablet ? "44px" : { base: "44px", md: "40px" },
+            px: "2.5",
+            py: "1",
+            rounded: "l2",
+            borderWidth: "1px",
+            borderColor: isWinner ? "green.muted" : "border.subtle",
+            bg: isWinner ? "green.subtle" : "transparent",
+        } as const
+        if (!pickable || pairId == null) return <Box {...box}>{inner}</Box>
+        return (
+            <chakra.button
+                type="button"
+                {...box}
+                cursor="pointer"
+                textAlign={align === "end" ? "right" : "left"}
+                aria-pressed={isWinner}
+                aria-label={tr(
+                    isWinner ? "tournament.match.clearWinnerAria" : "tournament.match.pickWinnerAria",
+                    { pair: name },
+                )}
+                title={tr(
+                    isWinner ? "tournament.match.clearWinnerAria" : "tournament.match.pickWinnerAria",
+                    { pair: name },
+                )}
+                onClick={() => onPickWinner?.(roundId, m, pairId)}
+                _hover={{ bg: isWinner ? "green.subtle" : "bg.muted" }}
+                _active={{ bg: isWinner ? "green.muted" : "bg.emphasized" }}
+            >
+                {inner}
+            </chakra.button>
+        )
+    }
+    /* A result that was entered with exact scores keeps showing them, read
+       only, next to the winner mark. */
+    const roScore = (v: number | null | undefined) => (
+        <Text
+            minW="28px"
+            textAlign="center"
+            fontFamily="mono"
+            fontVariantNumeric="tabular-nums"
+            fontWeight="bold"
+            fontSize="sm"
+            color="fg.soft"
+        >
+            {v ?? 0}
+        </Text>
+    )
+
     /* The hot path of the whole screen: scores typed pitchside, on a phone,
        one-handed. Big targets, numeric keypad, and Enter walks to the next box
        so a round is one continuous entry run. */
@@ -453,18 +560,33 @@ function MatchRow({
                 {/* Motif 1 (2026-10-14, `SITE_DESIGN.motifs`): the two
                     score boxes stand in one column behind a vertical rule,
                     the way the paper blok sets MI | ONI. */}
-                <HStack gap="2">
-                    <Box flex="1" minW="0">{pairCell(a, !!aIsWinner, "start")}</Box>
-                    <Box {...(SITE_DESIGN.motifs ? SCORE_RULE_PHONE : undefined)}>
-                        {scoreBox("A", m._score1 ?? "", "sm", "56px", "36px")}
-                    </Box>
-                </HStack>
-                <HStack gap="2">
-                    <Box flex="1" minW="0">{pairCell(b, !!bIsWinner, "start")}</Box>
-                    <Box {...(SITE_DESIGN.motifs ? SCORE_RULE_PHONE : undefined)}>
-                        {scoreBox("B", m._score2 ?? "", "sm", "56px", "36px")}
-                    </Box>
-                </HStack>
+                {winnerMode ? (
+                    <>
+                        <HStack gap="2">
+                            <Box flex="1" minW="0">{winnerCell(a, m.pair1Id, !!aIsWinner, "start")}</Box>
+                            {hasScores && roScore(m.score1)}
+                        </HStack>
+                        <HStack gap="2">
+                            <Box flex="1" minW="0">{winnerCell(b, m.pair2Id, !!bIsWinner, "start")}</Box>
+                            {hasScores && roScore(m.score2)}
+                        </HStack>
+                    </>
+                ) : (
+                    <>
+                        <HStack gap="2">
+                            <Box flex="1" minW="0">{pairCell(a, !!aIsWinner, "start")}</Box>
+                            <Box {...(SITE_DESIGN.motifs ? SCORE_RULE_PHONE : undefined)}>
+                                {scoreBox("A", m._score1 ?? "", "sm", "56px", "36px")}
+                            </Box>
+                        </HStack>
+                        <HStack gap="2">
+                            <Box flex="1" minW="0">{pairCell(b, !!bIsWinner, "start")}</Box>
+                            <Box {...(SITE_DESIGN.motifs ? SCORE_RULE_PHONE : undefined)}>
+                                {scoreBox("B", m._score2 ?? "", "sm", "56px", "36px")}
+                            </Box>
+                        </HStack>
+                    </>
+                )}
             </Box>
 
             {/* Desktop grid. Every column but the two name columns is a FIXED
@@ -485,8 +607,23 @@ function MatchRow({
                     </Badge>
                 )}
 
-                {pairCell(a, !!aIsWinner, "start")}
+                {winnerMode ? winnerCell(a, m.pair1Id, !!aIsWinner, "start") : pairCell(a, !!aIsWinner, "start")}
 
+                {winnerMode ? (
+                    <HStack justify="center" flexShrink={0}>
+                        {hasScores ? (
+                            <HStack gap="1.5">
+                                {roScore(m.score1)}
+                                <Text fontSize="sm" fontWeight="bold" color="fg.subtle">:</Text>
+                                {roScore(m.score2)}
+                            </HStack>
+                        ) : (
+                            <Text fontSize="xs" color="fg.subtle" textTransform="uppercase" letterSpacing="wider">
+                                {tr("tournament.match.versus")}
+                            </Text>
+                        )}
+                    </HStack>
+                ) : (
                 <HStack gap="1.5" justify="center" flexShrink={0}>
                     {scoreBox("A", m._score1 ?? "", "sm", "48px")}
                     {/* Motif 1: MI | ONI — a hairline column rule, not a
@@ -498,8 +635,9 @@ function MatchRow({
                     )}
                     {scoreBox("B", m._score2 ?? "", "sm", "48px")}
                 </HStack>
+                )}
 
-                {pairCell(b, !!bIsWinner, "end")}
+                {winnerMode ? winnerCell(b, m.pair2Id, !!bIsWinner, "end") : pairCell(b, !!bIsWinner, "end")}
 
                 {actionSlot}
             </Box>

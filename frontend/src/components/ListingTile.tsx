@@ -133,7 +133,9 @@ export default function ListingTile({
                 rounded="l2"
                 overflow="hidden"
                 // The viewer's own tournament: gold frame, as on the big card.
-                borderWidth={mine ? "2px" : "1px"}
+                // Being played right now: red pulsing frame, see `.bela-live` in index.css.
+                className={status.kind === "live" ? "bela-live" : undefined}
+                borderWidth={mine || status.kind === "live" ? "2px" : "1px"}
                 borderColor={mine ? "gold" : "border.subtle"}
                 bg="bg.panel"
                 transition="border-color .15s ease, box-shadow .15s ease"

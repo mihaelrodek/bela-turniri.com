@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      How match results are entered: WINNER (only who won, scores stay null)
+      or SCORE (exact series result). New tournaments default to WINNER.
+
+      Existing rows: the column is added with default WINNER (so every row,
+      soft-deleted ones included, gets a value and NOT NULL holds), then every
+      tournament that is being or was played - STARTED or FINISHED - is moved
+      to SCORE, because its matches were entered with exact scores and the
+      organiser should keep the screen they know. DRAFT rows keep WINNER.
+      One changeset, so the two steps commit together.
+    -->
+    <changeSet id="2026-12-05-tournaments-score-entry" author="mrodek">
+        <addColumn tableName="tournaments">
+            <column name="score_entry" type="varchar(16)" defaultValue="WINNER">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <update tableName="tournaments">
+            <column name="score_entry" value="SCORE"/>
+            <where>status in ('STARTED', 'FINISHED')</where>
+        </update>
+    </changeSet>
+</databaseChangeLog>

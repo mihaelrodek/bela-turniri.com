@@ -11,7 +11,6 @@ import {
     Icon,
     IconButton,
     Menu,
-    Popover,
     Spinner,
     Switch,
     Text,
@@ -26,7 +25,6 @@ import {
     FiAlertTriangle,
     FiChevronUp,
     FiFlag,
-    FiHelpCircle,
     FiLayers,
     FiMaximize2,
     FiMinimize2,
@@ -34,6 +32,7 @@ import {
     FiPlay,
     FiRefreshCw,
     FiRotateCcw,
+    FiCheckSquare,
     FiShuffle,
     FiX,
 } from "react-icons/fi"
@@ -67,11 +66,16 @@ export type BracketSectionProps = {
     allowRepeats: boolean
     savingPM: boolean
     onToggleAllowRepeats: (next: boolean) => void
+    /** "Samo pobjednik" (true) or exact score entry — see `scoreEntryOf`. */
+    winnerMode: boolean
+    /** Opens the "Način unosa rezultata" dialog (overflow menu). */
+    onOpenScoreEntry: () => void
     /* tournament lifecycle */
     tournamentStarted: boolean
     canStart: boolean
     startBlockedReason: string | null
     startingTournament: boolean
+    /** Asks how results are entered, then starts (the page owns the dialog). */
     onStartTournament: () => void
     canFinishTournament: boolean
     finishingTournament: boolean
@@ -99,6 +103,7 @@ export type BracketSectionProps = {
     onEnterEdit: (roundId: number, matchId: number) => void
     onCancelEdit: (roundId: number, matchId: number) => void
     onScoreChange: (roundId: number, matchId: number, which: "A" | "B", raw: string) => void
+    onPickWinner: (roundId: number, m: MatchLocal, pairId: number) => void
     onBillChange: (roundId: number, matchId: number, paidAt: string | null) => void
     /* the "at least two paid pairs" modal, opened by a 409 on start */
     unpaidOpen: boolean
@@ -144,6 +149,8 @@ export default function BracketSection(props: BracketSectionProps) {
         allowRepeats,
         savingPM,
         onToggleAllowRepeats,
+        winnerMode,
+        onOpenScoreEntry,
         tournamentStarted,
         canStart,
         startBlockedReason,
@@ -172,6 +179,7 @@ export default function BracketSection(props: BracketSectionProps) {
         onEnterEdit,
         onCancelEdit,
         onScoreChange,
+        onPickWinner,
         onBillChange,
         unpaidOpen,
         onCloseUnpaid,
@@ -413,40 +421,33 @@ export default function BracketSection(props: BracketSectionProps) {
                     borderRightColor="border.subtle"
                     pr={{ base: "0", lg: "5" }}
                 >
+                    {/* Phrased as what the draw DOES when the switch is on
+                        (2026-12-05, owner: "Ponavljanje istih parova" and its
+                        "?" did not say which way was which), with the
+                        consequence printed under it. The stored flag is the
+                        inverse (`allowRepeats`). */}
                     <Switch.Root
-                        checked={allowRepeats}
-                        onCheckedChange={(e) => onToggleAllowRepeats(e.checked)}
-                        colorPalette={allowRepeats ? "green" : "gray"}
+                        checked={!allowRepeats}
+                        onCheckedChange={(e) => onToggleAllowRepeats(!e.checked)}
+                        colorPalette={!allowRepeats ? "green" : "gray"}
                         disabled={savingPM}
+                        alignItems="flex-start"
                     >
                         <Switch.HiddenInput />
-                        <Switch.Control cursor={savingPM ? "not-allowed" : "pointer"}>
+                        <Switch.Control mt="0.5" cursor={savingPM ? "not-allowed" : "pointer"}>
                             <Switch.Thumb />
                         </Switch.Control>
-                        <Switch.Label fontSize="sm" fontWeight="medium">
-                            {tr("tournament.settings.allowRepeatsLabel")}
+                        <Switch.Label>
+                            <Text fontSize="sm" fontWeight="medium" lineHeight="short">
+                                {tr("tournament.settings.avoidRepeatsLabel")}
+                            </Text>
+                            <Text fontSize="xs" fontWeight="normal" color="fg.muted" lineHeight="short" maxW="300px">
+                                {tr(allowRepeats
+                                    ? "tournament.settings.avoidRepeatsOff"
+                                    : "tournament.settings.avoidRepeatsOn")}
+                            </Text>
                         </Switch.Label>
                     </Switch.Root>
-                    <Popover.Root positioning={{ placement: "bottom-start" }}>
-                        <Popover.Trigger asChild>
-                            <IconButton
-                                aria-label={tr("tournament.settings.allowRepeatsHelp")}
-                                title={tr("tournament.settings.allowRepeatsHelp")}
-                                size="2xs"
-                                variant="ghost"
-                                color="fg.muted"
-                            >
-                                <FiHelpCircle />
-                            </IconButton>
-                        </Popover.Trigger>
-                        <Popover.Positioner>
-                            <Popover.Content maxW="264px">
-                                <Popover.Body fontSize="sm" color="fg.soft">
-                                    {tr("tournament.settings.allowRepeatsHint")}
-                                </Popover.Body>
-                            </Popover.Content>
-                        </Popover.Positioner>
-                    </Popover.Root>
                     {savingPM && <Spinner size="xs" />}
                 </HStack>
             )}
@@ -543,6 +544,15 @@ export default function BracketSection(props: BracketSectionProps) {
                                         <FiShuffle /> {tr("tournament.round.manualButton")}
                                     </Menu.Item>
                                 )}
+                                <Menu.Item
+                                    value="score-entry"
+                                    onSelect={onOpenScoreEntry}
+                                >
+                                    <FiCheckSquare /> {tr("tournament.scoreEntry.menuItem")}
+                                    <Text ml="auto" pl="3" fontSize="xs" color="fg.muted">
+                                        {tr(winnerMode ? "tournament.scoreEntry.winner.title" : "tournament.scoreEntry.score.title")}
+                                    </Text>
+                                </Menu.Item>
                                 <Menu.Item
                                     value="manual-finish"
                                     title={tr("tournament.finish.manualHint")}
@@ -894,6 +904,8 @@ export default function BracketSection(props: BracketSectionProps) {
                                                             onEnterEdit={onEnterEdit}
                                                             onCancelEdit={onCancelEdit}
                                                             onScoreChange={onScoreChange}
+                                                            winnerMode={winnerMode}
+                                                            onPickWinner={onPickWinner}
                                                             onBillChange={onBillChange}
                                                             blokLink={approvedBlokLinkByMatchId.get(m.id) ?? null}
                                                             onEndBlokLink={canEditTournament ? onRequestRevokeBlokLink : undefined}

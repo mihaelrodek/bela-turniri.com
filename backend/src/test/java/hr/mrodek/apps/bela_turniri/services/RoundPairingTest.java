@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -248,5 +249,183 @@ class RoundPairingTest {
                 pool, new boolean[pool.size()], played, 0, out, new Random(1));
         assertFalse(ok, "no repeat budget => no solution");
         assertTrue(out.isEmpty(), "a failed search must unwind completely");
+    }
+
+    /* ===================== owner's BYE rule (2026-12-05) ===================== */
+
+    @Test
+    @DisplayName("the previous round's BYE pair never gets the BYE again, even once everyone had one")
+    void previousByeNeverRepeats() {
+        List<Long> pool = ids(7, 8, 9);
+        // Everyone already had one BYE, so the old rule picked at random among
+        // all three — including 9, who sat out the round just played.
+        Map<Long, Integer> counts = Map.of(7L, 1, 8L, 1, 9L, 1);
+        Set<Long> picked = new HashSet<>();
+        for (int seed = 0; seed < SEEDS; seed++) {
+            for (boolean preserve : new boolean[]{true, false}) {
+                var plan = RoundPairing.plan(pool, Set.of(), counts, Set.of(9L), preserve, new Random(seed));
+                assertFalse(plan.byeId() == 9L, "9 sat out last round (seed " + seed + ")");
+                assertCoversExactlyOnce(pool, plan);
+                picked.add(plan.byeId());
+            }
+        }
+        assertEquals(Set.of(7L, 8L), picked, "the choice among the others stays random");
+    }
+
+    @Test
+    @DisplayName("the previous round's BYE pair plays at table 1, as pair1")
+    void previousByeSeatedAtTableOne() {
+        List<Long> even = ids(1, 2, 3, 4, 5, 6);
+        List<Long> odd = ids(1, 2, 3, 4, 5, 6, 7);
+        for (int seed = 0; seed < SEEDS; seed++) {
+            for (boolean preserve : new boolean[]{true, false}) {
+                var a = RoundPairing.plan(even, Set.of(), Map.of(4L, 1), Set.of(4L), preserve, new Random(seed));
+                assertEquals(4L, a.pairs().get(0).pair1Id(), "even pool, seed " + seed);
+                assertCoversExactlyOnce(even, a);
+
+                var b = RoundPairing.plan(odd, Set.of(), Map.of(4L, 1), Set.of(4L), preserve, new Random(seed));
+                assertEquals(4L, b.pairs().get(0).pair1Id(), "odd pool, seed " + seed);
+                assertCoversExactlyOnce(odd, b);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("previous BYE pair no longer in play: nothing special, still a full draw")
+    void previousByeGoneIsIgnored() {
+        List<Long> pool = ids(1, 2, 3, 4);
+        for (int seed = 0; seed < SEEDS; seed++) {
+            var plan = RoundPairing.plan(pool, Set.of(), Map.of(99L, 1), Set.of(99L), true, new Random(seed));
+            assertNull(plan.byeId());
+            assertCoversExactlyOnce(pool, plan);
+        }
+    }
+
+    @Test
+    @DisplayName("BYE goes to a pair with the fewest byes so far")
+    void byePrefersFewestByes() {
+        List<Long> pool = ids(1, 2, 3, 4, 5);
+        Map<Long, Integer> counts = Map.of(1L, 2, 2L, 1, 3L, 1, 4L, 1);
+        for (int seed = 0; seed < SEEDS; seed++) {
+            var plan = RoundPairing.plan(pool, Set.of(), counts, Set.of(), true, new Random(seed));
+            assertEquals(Long.valueOf(5L), plan.byeId(), "5 has none (seed " + seed + ")");
+        }
+        // Nobody at zero: the pairs with one bye beat the pair with two.
+        Map<Long, Integer> counts2 = Map.of(1L, 2, 2L, 1, 3L, 1, 4L, 2, 5L, 2);
+        for (int seed = 0; seed < SEEDS; seed++) {
+            var plan = RoundPairing.plan(pool, Set.of(), counts2, Set.of(), false, new Random(seed));
+            assertTrue(plan.byeId() == 2L || plan.byeId() == 3L, "seed " + seed);
+        }
+    }
+
+    @Test
+    @DisplayName("the previous-round rule outranks the fewest-byes rule")
+    void previousRoundRuleBeatsFewestByes() {
+        List<Long> pool = ids(1, 2, 3);
+        // 3 has the fewest byes but sat out the round just played.
+        Map<Long, Integer> counts = Map.of(1L, 2, 2L, 2, 3L, 1);
+        for (int seed = 0; seed < SEEDS; seed++) {
+            var plan = RoundPairing.plan(pool, Set.of(), counts, Set.of(3L), true, new Random(seed));
+            assertFalse(plan.byeId() == 3L, "seed " + seed);
+            assertEquals(3L, plan.pairs().get(0).pair1Id(), "3 plays table 1 (seed " + seed + ")");
+        }
+    }
+
+    @Test
+    @DisplayName("fallback: every remaining pair sat out last round -> fewest byes decides, no failure")
+    void fallbackWhenEveryoneSatOutLastRound() {
+        List<Long> pool = ids(1, 2, 3);
+        // Only reachable after a hand-made round with three BYE rows.
+        Map<Long, Integer> counts = Map.of(1L, 2, 2L, 1, 3L, 1);
+        for (int seed = 0; seed < SEEDS; seed++) {
+            var plan = RoundPairing.plan(pool, Set.of(), counts, Set.of(1L, 2L, 3L), true, new Random(seed));
+            assertTrue(plan.byeId() == 2L || plan.byeId() == 3L, "seed " + seed);
+            assertCoversExactlyOnce(pool, plan);
+        }
+    }
+
+    /* ===================== BYE choice vs repeats ===================== */
+
+    @Test
+    @DisplayName("among equally entitled BYE candidates, the one that avoids repeats is taken")
+    void byeChoiceMinimisesRepeats() {
+        List<Long> pool = ids(1, 2, 3, 4, 5);
+        // 1-4 have all played each other. BYE for 5 forces two repeats; a BYE
+        // for 1 lets 5 play someone new and leaves one repeat.
+        Set<String> played = new HashSet<>();
+        for (long a = 1; a <= 4; a++) {
+            for (long b = a + 1; b <= 4; b++) played.add(RoundPairing.pairKey(a, b));
+        }
+        Map<Long, Integer> counts = Map.of(2L, 1, 3L, 1, 4L, 1); // candidates: 1 and 5
+        for (int seed = 0; seed < SEEDS; seed++) {
+            var plan = RoundPairing.plan(pool, played, counts, Set.of(), true, new Random(seed));
+            assertEquals(Long.valueOf(1L), plan.byeId(), "seed " + seed);
+            assertEquals(1, RoundPairing.countRepeats(plan.pairs(), played), "seed " + seed);
+        }
+    }
+
+    @Test
+    @DisplayName("when repeats are unavoidable the draw uses the fewest possible")
+    void fewestRepeatsWhenUnavoidable() {
+        List<Long> pool = ids(1, 2, 3, 4, 5, 6);
+        // 1-2-3 played each other, 4-5-6 played each other: 1v4, 2v5, 3v6
+        // style pairings are all fresh, so zero repeats is reachable…
+        Set<String> played = new HashSet<>(Set.of(
+                RoundPairing.pairKey(1, 2), RoundPairing.pairKey(1, 3), RoundPairing.pairKey(2, 3),
+                RoundPairing.pairKey(4, 5), RoundPairing.pairKey(4, 6), RoundPairing.pairKey(5, 6)));
+        for (int seed = 0; seed < SEEDS; seed++) {
+            var plan = RoundPairing.plan(pool, played, Set.of(), true, new Random(seed));
+            assertEquals(0, RoundPairing.countRepeats(plan.pairs(), played), "seed " + seed);
+        }
+        // …and once 1 has also played 4, 5 and 6 it must repeat exactly once.
+        played.addAll(Set.of(RoundPairing.pairKey(1, 4), RoundPairing.pairKey(1, 5), RoundPairing.pairKey(1, 6)));
+        for (int seed = 0; seed < SEEDS; seed++) {
+            var plan = RoundPairing.plan(pool, played, Set.of(), true, new Random(seed));
+            assertCoversExactlyOnce(pool, plan);
+            assertEquals(1, RoundPairing.countRepeats(plan.pairs(), played), "seed " + seed);
+        }
+    }
+
+    /* ===================== size / time bound ===================== */
+
+    @Test
+    @DisplayName("128 pairs with a realistic history: fast and repeat-free")
+    void largeBracketIsFast() {
+        List<Long> pool = new ArrayList<>();
+        for (long i = 1; i <= 128; i++) pool.add(i);
+        Random hist = new Random(42);
+        Set<String> played = new HashSet<>();
+        for (int round = 0; round < 6; round++) {
+            List<Long> shuffled = new ArrayList<>(pool);
+            java.util.Collections.shuffle(shuffled, hist);
+            for (int i = 0; i + 1 < shuffled.size(); i += 2) {
+                played.add(RoundPairing.pairKey(shuffled.get(i), shuffled.get(i + 1)));
+            }
+        }
+        long start = System.nanoTime();
+        for (int seed = 0; seed < 20; seed++) {
+            var plan = RoundPairing.plan(pool, played, Set.of(), true, new Random(seed));
+            assertCoversExactlyOnce(pool, plan);
+            assertEquals(0, RoundPairing.countRepeats(plan.pairs(), played), "seed " + seed);
+        }
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        assertTrue(ms < 5_000, "20 draws of 128 pairs took " + ms + " ms");
+    }
+
+    @Test
+    @DisplayName("pathological history: the step budget ends the search with a full draw")
+    void pathologicalHistoryStillTerminates() {
+        // 40 pairs, and pair 1 has played every other one: no repeat-free
+        // pairing exists, and proving it exhaustively would take forever.
+        List<Long> pool = new ArrayList<>();
+        for (long i = 1; i <= 40; i++) pool.add(i);
+        Set<String> played = new HashSet<>();
+        for (long b = 2; b <= 40; b++) played.add(RoundPairing.pairKey(1, b));
+        long start = System.nanoTime();
+        var plan = RoundPairing.plan(pool, played, Set.of(), true, new Random(7));
+        long ms = (System.nanoTime() - start) / 1_000_000;
+        assertCoversExactlyOnce(pool, plan);
+        assertEquals(1, RoundPairing.countRepeats(plan.pairs(), played), "only pair 1 has to repeat");
+        assertTrue(ms < 10_000, "took " + ms + " ms");
     }
 }

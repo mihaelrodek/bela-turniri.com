@@ -8,6 +8,7 @@ import {
     finishTournamentManually,
     resetTournament as apiResetTournament,
     setAllowRepeats as apiSetAllowRepeats,
+    setScoreEntry as apiSetScoreEntry,
     startTournament,
 } from "../api/tournaments"
 import {
@@ -22,15 +23,28 @@ import { showError } from "../toaster"
 import { t as tStatic, useTranslation } from "../i18n"
 import { errorMessage } from "../utils/apiError"
 import { invalidateTournamentLists } from "../pages/tournament/cache"
-import { type MatchLocal, type RoundLocal, toRoundLocal } from "../utils/tournamentMatch"
+import {
+    type MatchLocal,
+    type RoundLocal,
+    scoreEntryOf,
+    toRoundLocal,
+    winnerOf,
+} from "../utils/tournamentMatch"
 import type { RoundDto } from "../types/round"
 import type { PairShort } from "../types/pairs"
-import type { TournamentDetails } from "../types/tournaments"
+import type { ScoreEntryMode, TournamentDetails } from "../types/tournaments"
 
 /** The one queue kind this hook pushes — see hooks/useOfflineQueue. */
 type EnqueueMatchScore = (
     kind: "matchScore",
-    payload: { roundId: number; matchId: number; score1: number | null; score2: number | null },
+    payload: {
+        roundId: number
+        matchId: number
+        score1: number | null
+        score2: number | null
+        winnerOnly?: boolean
+        winnerPairId?: number | null
+    },
 ) => unknown
 
 type Args = {
@@ -102,6 +116,10 @@ export function useTournamentRounds({
     // Two-phase confirmations that replaced window.confirm().
     const [resetTournamentOpen, setResetTournamentOpen] = useState(false)
     const [manualFinishOpen, setManualFinishOpen] = useState(false)
+    // "Kako želiš upisivati rezultate?" — asked on start, reopened from the
+    // toolbar menu to change the mode mid-tournament.
+    const [scoreEntryDialog, setScoreEntryDialog] = useState<null | "start" | "change">(null)
+    const [savingScoreEntry, setSavingScoreEntry] = useState(false)
     const [finishingManually, setFinishingManually] = useState(false)
     const [pendingHardResetRound, setPendingHardResetRound] = useState<number | null>(null)
     const [unpaidOpen, setUnpaidOpen] = useState(false)
@@ -120,6 +138,7 @@ export function useTournamentRounds({
                         m.id !== matchId ? m : {
                             ...m,
                             _editing: true,
+                            _winnerPick: m.winnerPairId ?? null,
                             _score1: m.score1 != null ? String(m.score1) : "",
                             _score2: m.score2 != null ? String(m.score2) : "",
                             _dirty: true,
@@ -139,6 +158,7 @@ export function useTournamentRounds({
                         m.id !== matchId ? m : {
                             ...m,
                             _editing: false,
+                            _winnerPick: undefined,
                             _score1: m.score1 != null ? String(m.score1) : "",
                             _score2: m.score2 != null ? String(m.score2) : "",
                             _dirty: false,
@@ -252,8 +272,115 @@ export function useTournamentRounds({
         cancelInFlight()
     }, [uuid, enqueueOp, setRounds, cancelInFlight])
 
+    /**
+     * "Samo pobjednik": a tap on one of the two pair names.
+     *
+     * Not editing: marks that pair as the winner at once (same queue, same
+     * `_pending` row as a score save — offline it queues, polls and socket
+     * refreshes leave it alone). Tapping the pair that is already the winner
+     * clears the result; tapping the other one switches it. The queue sends
+     * in order and the row shows the LAST tap, so two quick taps on one table
+     * end in the state of the second; an earlier answer never repaints the
+     * row while a later op is still queued (see useTournamentData). A rejected
+     * op resyncs the page, which is the revert.
+     *
+     * Editing a finished match (completed round): only records the pick; the
+     * save button sends it through override-score (`saveEditedMatch`).
+     */
+    const pickWinner = useCallback((roundId: number, m: MatchLocal, pairId: number) => {
+        if (!uuid) return
+        if (!m.pair1Id || !m.pair2Id) return
+        if (pairId !== m.pair1Id && pairId !== m.pair2Id) return
+
+        if (m._editing) {
+            setRounds((rs): RoundLocal[] =>
+                rs.map((r) =>
+                    r.id !== roundId ? r : {
+                        ...r,
+                        matches: r.matches.map((mx) =>
+                            mx.id !== m.id ? mx : { ...mx, _winnerPick: pairId, _dirty: true }
+                        ),
+                    }
+                )
+            )
+            return
+        }
+
+        const next = winnerOf(m) === pairId ? null : pairId
+        enqueueOp("matchScore", {
+            roundId,
+            matchId: m.id,
+            score1: null,
+            score2: null,
+            winnerOnly: true,
+            winnerPairId: next,
+        })
+        setRounds((rs): RoundLocal[] =>
+            rs.map((r) =>
+                r.id !== roundId ? r : {
+                    ...r,
+                    matches: r.matches.map((mx): MatchLocal =>
+                        mx.id !== m.id ? mx : {
+                            ...mx,
+                            score1: null,
+                            score2: null,
+                            winnerPairId: next ?? undefined,
+                            status: next != null ? "FINISHED" : "SCHEDULED",
+                            _score1: "",
+                            _score2: "",
+                            _dirty: false,
+                            _editing: false,
+                            _winnerPick: undefined,
+                            _pending: true,
+                        }
+                    ),
+                }
+            )
+        )
+        // A fetch that started before this tap must not repaint the old winner.
+        cancelInFlight()
+    }, [uuid, enqueueOp, setRounds, cancelInFlight])
+
+    const winnerMode = scoreEntryOf(t) === "WINNER"
+
     const saveEditedMatch = useCallback(async (roundId: number, m: MatchLocal) => {
         if (!uuid) return
+
+        if (winnerMode) {
+            // No score boxes in this mode: the edited result is the picked
+            // pair, and override-score needs one (it cannot clear).
+            const pick = m._winnerPick
+            if (m.pair1Id && m.pair2Id && (pick == null || (pick !== m.pair1Id && pick !== m.pair2Id))) {
+                showError(
+                    tStatic("tournament.match.invalidScoreTitle"),
+                    tStatic("tournament.match.winnerRequiredDescription"),
+                )
+                return
+            }
+            if (savingMatchId != null) return
+            setSavingMatchId(m.id)
+            try {
+                const updatedRound = await overrideMatchScore(uuid, roundId, m.id, {
+                    score1: null,
+                    score2: null,
+                    winnerOnly: true,
+                    winnerPairId: pick ?? null,
+                })
+                setRounds(rs => rs.map(r => r.id !== updatedRound.id ? r : toRoundLocal(updatedRound)))
+                const [pairList, details] = await Promise.all([
+                    fetchTournamentPairs(uuid),
+                    fetchTournamentDetails(uuid),
+                ])
+                setPairs(pairList)
+                setT(details)
+            } catch (e) {
+                console.warn("Spremanje ispravljenog pobjednika nije uspjelo", e)
+            } finally {
+                setSavingMatchId(null)
+            }
+            return
+        }
+
         const n1 = m._score1 && m._score1.trim() !== "" ? Number(m._score1) : null
         const n2 = m._score2 && m._score2.trim() !== "" ? Number(m._score2) : null
         /* Clearing both fields, or explicitly entering 0–0, means the match
@@ -303,7 +430,7 @@ export function useTournamentRounds({
         } finally {
             setSavingMatchId(null)
         }
-    }, [uuid, savingMatchId, setRounds, setPairs, setT])
+    }, [uuid, winnerMode, savingMatchId, setRounds, setPairs, setT])
 
     /* ---------- Rounds ---------- */
 
@@ -493,16 +620,27 @@ export function useTournamentRounds({
 
     /* ---------- Tournament lifecycle ---------- */
 
-    async function onStartTournament() {
+    /** Opens the "how do you want to enter results" question; the start itself
+     *  runs from its confirm button (`onStartTournament`). */
+    function onAskStartTournament() {
+        setScoreEntryDialog("start")
+    }
+
+    async function onStartTournament(scoreEntry: ScoreEntryMode) {
         if (!uuid) return
         if (startingTournament) return
-        if (!requireOnlineFor(tr("tournament.start.notStartedTitle"))) return
+        if (!requireOnlineFor(tr("tournament.start.notStartedTitle"))) {
+            setScoreEntryDialog(null)
+            return
+        }
         setStartingTournament(true)
         try {
-            const updated = await startTournament(uuid)
+            const updated = await startTournament(uuid, scoreEntry)
             setT(updated)
+            setScoreEntryDialog(null)
             invalidateTournamentLists()
         } catch (err) {
+            setScoreEntryDialog(null)
             // startTournament passes silentErrorStatuses:[409], so the 409
             // branches below MUST surface their own message — nothing else
             // will. Non-409 failures were already toasted by the interceptor.
@@ -626,6 +764,31 @@ export function useTournamentRounds({
         }
     }
 
+    /** Switches the entry mode mid-tournament. Never rewrites matches. */
+    async function onChangeScoreEntry(next: ScoreEntryMode) {
+        if (!uuid) return
+        if (savingScoreEntry) return
+        if (next === scoreEntryOf(t)) {
+            setScoreEntryDialog(null)
+            return
+        }
+        if (!requireOnlineFor(tr("tournament.scoreEntry.menuItem"))) {
+            setScoreEntryDialog(null)
+            return
+        }
+        setSavingScoreEntry(true)
+        try {
+            const updated = await apiSetScoreEntry(uuid, next)
+            setT(updated)
+            setScoreEntryDialog(null)
+        } catch (e) {
+            // Mode untouched locally; the interceptor toasted (409 = finished).
+            console.warn("Promjena načina unosa rezultata nije uspjela", e)
+        } finally {
+            setSavingScoreEntry(false)
+        }
+    }
+
     async function onToggleAllowRepeats(next: boolean) {
         if (!uuid) return
         const prev = allowRepeats
@@ -672,17 +835,18 @@ export function useTournamentRounds({
         // dialogs
         resetTournamentOpen, setResetTournamentOpen,
         manualFinishOpen, setManualFinishOpen, finishingManually,
+        scoreEntryDialog, setScoreEntryDialog, savingScoreEntry,
         pendingHardResetRound, setPendingHardResetRound,
         unpaidOpen, setUnpaidOpen,
         manualRoundOpen, setManualRoundOpen,
         manualConfirmOpen, setManualConfirmOpen,
         // per-match
-        enterEdit, cancelEdit, setLocalMatchScore, saveMatch, saveEditedMatch, patchMatchPaidAt,
+        enterEdit, cancelEdit, setLocalMatchScore, pickWinner, saveMatch, saveEditedMatch, patchMatchPaidAt,
         // rounds
         onCreateRound, onClickManualRound, onConfirmManualRound, onManualRoundCreated,
         hardReset, finishWholeRound, toggleRoundCollapsed,
         // tournament
-        onStartTournament, onFinishTournament, onFinishTournamentManually, onResetTournament, onToggleAllowRepeats,
+        onAskStartTournament, onStartTournament, onChangeScoreEntry, onFinishTournament, onFinishTournamentManually, onResetTournament, onToggleAllowRepeats,
         // derived
         sortedMatchesByRound, hasOngoingRound, tournamentStarted, showResetTournament,
     }

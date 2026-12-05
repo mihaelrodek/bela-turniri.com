@@ -73,6 +73,9 @@ public interface TournamentMapper {
             @Mapping(target = "createdByUid", source = "createdByUid"),
             @Mapping(target = "createdByName", source = "createdByName"),
             @Mapping(target = "registeredPairs", expression = "java(registeredPairs)"),
+            // Never null on the wire: the column is NOT NULL, the fallback only
+            // covers an entity built in memory without the default.
+            @Mapping(target = "scoreEntry", expression = "java(t.getScoreEntry() == null ? \"WINNER\" : t.getScoreEntry().name())"),
     })
     TournamentDetailsResponse toDetails(Tournaments t, @Context Long registeredPairs);
 
@@ -149,6 +152,8 @@ public interface TournamentMapper {
             @Mapping(target = "secondPlaceName", ignore = true),
             @Mapping(target = "thirdPlaceName", ignore = true),
             @Mapping(target = "preserveMatchmaking", ignore = true),
+            // Driven by PUT …/start and PATCH …/score-entry only.
+            @Mapping(target = "scoreEntry", ignore = true),
             @Mapping(target = "resource", ignore = true),
 
             @Mapping(target = "name", source = "name"),

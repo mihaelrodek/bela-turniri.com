@@ -14,13 +14,12 @@ import {
     VStack,
     chakra,
 } from "@chakra-ui/react"
-import { Link as RouterLink } from "react-router-dom"
 import {
     FiCheck,
     FiChevronDown,
     FiChevronRight,
     FiDollarSign,
-    FiFlag,
+    FiEdit2,
     FiHeart,
     FiInfo,
     FiPhone,
@@ -30,18 +29,15 @@ import {
     FiTrash2,
     FiUser,
     FiUserPlus,
-    FiUsers,
     FiX,
 } from "react-icons/fi"
 import { FaMedal, FaTrophy } from "react-icons/fa"
 
 import type { PairShort } from "../types/pairs"
 import type { PairRequest } from "../api/pairRequests"
-import { useAuth } from "../auth/authContextValue"
 import EmptyState from "./EmptyState"
 import SyncIndicator from "./SyncIndicator"
-import ReportDialog from "./ReportDialog"
-import { CONTENT_STICKY_TOP, NAVBAR_H, NAVBAR_TOP } from "./navChrome"
+import { CONTENT_STICKY_TOP, NAVBAR_TOP } from "./navChrome"
 import { usePlural, useTranslation } from "../i18n"
 import { formatDateTime } from "../utils/format"
 
@@ -102,19 +98,8 @@ import { formatDateTime } from "../utils/format"
 /** Where the pinned panes come to rest — navbar + the Container's py={6}. */
 /** Viewport left for a pinned pane, minus a 16px breathing gap. The split
  *  only exists at lg+, where the navbar is always at its `md` height. */
-/** The sticky site footer (~64px) now lives at the bottom of the viewport on
- *  desktop, so a pinned pane must stop above it — otherwise its last rows sit
- *  behind the footer and cannot be scrolled into view (2026-10-03, reported). */
-const SITE_FOOTER_H = 64
 /** Height of the pinned quick-add card (measured, see `qaRef`), CSS var set on the root. */
 const QA_H = "var(--pairs-qa-h, 0px)"
-/** Whatever sits above this section on the tab (the organiser's visibility
- *  strip, `data-pairs-pre`), measured with its bottom margin. It holds the
- *  panes that much lower at the top of the page, where their last rows went
- *  behind the pinned footer (2026-12-05, reported) — the panes scroll with
- *  `overscroll-behavior: contain`, so the wheel never moved the page to free them. */
-const PRE_H = "var(--pairs-pre-h, 0px)"
-const PANE_MAX_H = `calc(100dvh - ${NAVBAR_H.md + 24}px - ${PRE_H} - ${QA_H} - 24px - ${SITE_FOOTER_H}px - var(--safe-top))`
 /** Height of the tournament page's pinned mobile band (title + section pills),
  *  measured into a CSS var; 0 on lg+, where it is display:none. */
 const BAND_H = "var(--pairs-band-h, 0px)"
@@ -157,12 +142,17 @@ export function PairAvatar({ name, eliminated }: { name: string; eliminated?: bo
 }
 
 /** Small uppercase group header with its count, e.g. "ELIMINIRANI · 4 para". */
-function GroupHeading({ label, count }: { label: string; count: number }) {
+function GroupHeading({ label, count, big = false }: {
+    label: string
+    count: number
+    /** A column title (2026-12-05, owner): larger and centred over its column. */
+    big?: boolean
+}) {
     const plural = usePlural()
     return (
-        <HStack mb="2" gap="2" align="baseline">
+        <HStack mb={big ? "3" : "2"} gap="2" align="baseline" justify={big ? "center" : "flex-start"}>
             <Text
-                fontSize="11px" /* was 2xs */
+                fontSize={big ? "md" : "11px"} /* was 2xs */
                 color="fg.muted"
                 fontWeight="semibold"
                 letterSpacing="wider"
@@ -170,7 +160,7 @@ function GroupHeading({ label, count }: { label: string; count: number }) {
             >
                 {label}
             </Text>
-            <Text fontSize="xs" color="fg.muted">
+            <Text fontSize={big ? "sm" : "xs"} color="fg.muted">
                 {plural("tournament.pairs.groupCount", count)}
             </Text>
         </HStack>
@@ -549,7 +539,6 @@ export type PairsSectionProps = {
 
 export default function PairsSection(props: PairsSectionProps) {
     const { t: tr } = useTranslation()
-    const plural = usePlural()
     const {
         status,
         winnerName,
@@ -561,7 +550,6 @@ export default function PairsSection(props: PairsSectionProps) {
         onRestorePair,
         displayActivePairs,
         displayEliminatedPairs,
-        paidCount,
         capacity,
         pairRequests,
         pairRequestsCollapsed,
@@ -592,8 +580,22 @@ export default function PairsSection(props: PairsSectionProps) {
     } = props
 
     const finished = status === "FINISHED"
+    // "Kupi život" just pressed for this pair: once it shows up among the
+    // pairs in play, its row slides in from the right-hand (eliminated) column
+    // — see `.bela-revive` in index.css. Cleared when the animation is over.
+    const [reviveId, setReviveId] = useState<number | null>(null)
+    useEffect(() => {
+        if (reviveId == null) return
+        const back = pairs.some((x) => x.id === reviveId && !x.isEliminated)
+        // Not back yet: give the purchase a while, then forget it (refused, offline).
+        const timer = window.setTimeout(() => setReviveId(null), back ? 900 : 8000)
+        return () => window.clearTimeout(timer)
+    }, [reviveId, pairs])
+    // The pair whose name is being edited in its row (pencil next to the name).
+    const [editingNameId, setEditingNameId] = useState<number | null>(null)
+    // Quick add is hidden once the tournament has started (owner, 2026-12-05): no new pairs after the start.
+    const showQuickAdd = canEdit && !tournamentLocked && status !== "STARTED"
     const atCapacity = capacity != null && pairs.length >= capacity
-    const overCapacity = capacity != null && pairs.length > capacity
 
     const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase()
     const podiumRankOf = (p: PairShort): PodiumRank => {
@@ -747,7 +749,7 @@ export default function PairsSection(props: PairsSectionProps) {
             ro.disconnect()
             window.removeEventListener("resize", apply)
         }
-    }, [canEdit, tournamentLocked])
+    }, [canEdit, tournamentLocked, showQuickAdd])
 
     const searchBox = showSearch ? (
         <InputGroup
@@ -795,31 +797,6 @@ export default function PairsSection(props: PairsSectionProps) {
         onRequestDeletePair(p)
     }
 
-    function renderDetailPanel(pair: PairShort) {
-        return (
-            <PairDetailPanel
-                key={pair.id}
-                pair={pair}
-                rank={podiumRankOf(pair)}
-                tournamentAlready={tournamentAlready}
-                tournamentLocked={tournamentLocked}
-                canEdit={canEdit}
-                savingPairs={savingPairs}
-                approvingPairId={approvingPairId}
-                buyingLifePairId={buyingLifePairId}
-                paidQueued={pendingPairPaid.has(pair.id)}
-                lifeEligible={isLifeEligible(pair)}
-                onChangePairName={onChangePairName}
-                onPairNameBlur={onPairNameBlur}
-                onApprovePair={onApprovePair}
-                onBuyExtraLife={onBuyExtraLife}
-                onTogglePaid={onTogglePaid}
-                onStagePaid={onStagePaid}
-                onDeletePair={() => handleDeletePair(pair)}
-            />
-        )
-    }
-
     /* The guided tour anchors on "a pair card": whichever row renders first,
        so the step still finds a target when every pair is pending or out. */
     const tourAnchorId = (pendingPairs[0] ?? activeRows[0] ?? eliminatedRows[0])?.id ?? null
@@ -828,10 +805,16 @@ export default function PairsSection(props: PairsSectionProps) {
        `inline` is the below-lg accordion mode: the row renders its own detail
        panel underneath itself when it is the selected one. The lg+ split
        passes false — there the panel lives in the right-hand pane. */
-    function renderPairRow(p: PairShort, eliminated: boolean, tourAnchor: boolean, inline: boolean) {
+    function renderPairRow(p: PairShort, eliminated: boolean, tourAnchor: boolean) {
         const hasServerId = typeof p.id === "number" && p.id > 0
         const isPending = !!p.pendingApproval
-        const selected = p.id === selectedPairId
+        // "Board" mode (2026-12-05, owner): once the tournament has started
+        // there is no detail panel any more — the row carries the record, the
+        // life chip and the "Kupi život" action itself, and a tap opens the
+        // pair's match history. Before the start the row still selects the
+        // pair for the panel (kotizacija, rename, remove live there).
+        const board = tournamentAlready
+        const selected = !board && p.id === selectedPairId
         const flashing = p.id === flashId
         const rank = podiumRankOf(p)
         const isPodium = rank != null
@@ -846,6 +829,17 @@ export default function PairsSection(props: PairsSectionProps) {
         // was not reachable one tap deeper.
         const canApproveInRow = canEdit && isPending
         const canRejectInRow = canEdit && isPending && !tournamentAlready
+        const canRename = canEdit && !tournamentAlready && !tournamentLocked
+        // Out for good (2026-12-05, owner): eliminated and no life can be
+        // bought any more — a second loss, the next round already drawn, or
+        // the tournament over. The others on the right can still come back.
+        const outForGood = board && eliminated && !isPodium && !isPending
+            && (tournamentLocked || !isLifeEligible(p))
+        const reviving = p.id === reviveId && !eliminated
+        // Same gate as the panel's "Život" button, but only offered when it
+        // can actually be pressed — a row has no room for a disabled one.
+        const lifeBuyable = board && canEdit && !tournamentLocked && !isPending
+            && hasServerId && !p.extraLife && isLifeEligible(p)
 
         // One status line under the name. Whatever the organiser is scanning
         // for at that moment: the approval queue first, then the running
@@ -869,14 +863,22 @@ export default function PairsSection(props: PairsSectionProps) {
 
         // Accordion semantics: a second tap on the open row closes it again.
         // On lg+ that reads as "deselect", which is the same gesture.
-        const toggle = () => setSelectedPairId((cur) => (cur === p.id ? null : p.id))
+        const toggle = () => {
+            if (board) {
+                if (hasServerId) onOpenPairInfo(p.id)
+                return
+            }
+        }
 
         const row = (
             <Box
                 key={p.id}
-                role="button"
-                tabIndex={0}
-                aria-expanded={selected}
+                // A tap opens the match history once the tournament runs;
+                // before that the row is not a control at all (2026-12-05,
+                // owner: nothing to expand — the actions are in the row).
+                role={board ? "button" : undefined}
+                tabIndex={board ? 0 : undefined}
+                title={board ? tr("tournament.pairs.matchHistory") : undefined}
                 data-tour={tourAnchor ? "detail-first-pair" : undefined}
                 data-pair-row={p.id}
                 onClick={toggle}
@@ -886,7 +888,7 @@ export default function PairsSection(props: PairsSectionProps) {
                         toggle()
                     }
                 }}
-                cursor="pointer"
+                cursor={board ? "pointer" : "default"}
                 borderWidth={selected || flashing || isPodium || isPending ? "2px" : "1px"}
                 borderColor={
                     selected ? "blue.solid"
@@ -909,7 +911,8 @@ export default function PairsSection(props: PairsSectionProps) {
                         : eliminated ? "bg.subtle"
                         : "bg.panel"
                 }
-                opacity={!isPodium && eliminated ? 0.85 : 1}
+                className={reviving ? "bela-revive" : undefined}
+                opacity={outForGood ? 0.55 : !isPodium && eliminated ? 0.85 : 1}
                 transition={flashing ? "border-color 0.12s, background 0.12s" : "border-color 0.6s, background 0.6s"}
                 css={{ "@media (prefers-reduced-motion: reduce)": { transition: "none" } }}
             >
@@ -931,17 +934,185 @@ export default function PairsSection(props: PairsSectionProps) {
                         </Box>
                     )}
                     <Box flex="1" minW="0">
-                        <Text
-                            fontSize="sm"
-                            fontWeight={isPodium ? "bold" : "medium"}
-                            color="fg.ink"
-                            truncate
-                        >
-                            {p.name?.trim() ? p.name : tr("tournament.pairs.noName")}
-                        </Text>
-                        <Text fontSize="11px" /* was 2xs */ color={statusLine.color} fontWeight={600} lineHeight="1.35" truncate>
-                            {statusLine.text}
-                        </Text>
+                        {canRename && (editingNameId === p.id || p.id < 0) ? (
+                            <Input
+                                size="xs"
+                                variant="flushed"
+                                autoFocus
+                                maxLength={PAIR_NAME_MAX}
+                                value={p.name}
+                                onChange={(e) => onChangePairName(p.id, e.target.value)}
+                                onBlur={() => {
+                                    setEditingNameId(null)
+                                    onPairNameBlur(p)
+                                }}
+                                onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur()
+                                }}
+                                onClick={(e) => e.stopPropagation()}
+                                placeholder={tr("tournament.pairs.nameLabel")}
+                                aria-label={tr("tournament.pairs.nameLabel")}
+                                fontSize="sm"
+                                fontWeight="medium"
+                            />
+                        ) : (
+                            <HStack gap="1" minW="0">
+                                {/* Rename, before the start only (2026-12-05,
+                                    owner) — the panel that held the name field
+                                    is gone. Saves on blur / Enter through the
+                                    same props the panel used. */}
+                                {canRename && (
+                                    <IconButton
+                                        aria-label={tr("tournament.pairs.editName")}
+                                        title={tr("tournament.pairs.editName")}
+                                        size="2xs"
+                                        variant="ghost"
+                                        color="fg.muted"
+                                        flexShrink={0}
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            setEditingNameId(p.id)
+                                        }}
+                                    >
+                                        <FiEdit2 />
+                                    </IconButton>
+                                )}
+                                <Text
+                                    fontSize="sm"
+                                    fontWeight={isPodium ? "bold" : "medium"}
+                                    color="fg.ink"
+                                    textDecoration={outForGood ? "line-through" : undefined}
+                                    truncate
+                                >
+                                    {p.name?.trim() ? p.name : tr("tournament.pairs.noName")}
+                                </Text>
+                            </HStack>
+                        )}
+                        {board && !isPending ? (
+                            <HStack gap="1.5" mt="1" wrap="wrap">
+                                <Badge size="sm" variant="subtle" colorPalette="gray" fontFamily="mono">
+                                    {tr("tournament.pairs.winLoss", { wins: p.wins ?? 0, losses: p.losses ?? 0 })}
+                                </Badge>
+                                {/* Same three states as the old panel: still on
+                                    the first life, the bought life in use, out. */}
+                                {!eliminated && (p.losses ?? 0) === 0 && (
+                                    <Badge size="sm" variant="subtle" colorPalette="green">
+                                        <FiHeart size={10} /> {tr("tournament.pairs.hasLife")}
+                                    </Badge>
+                                )}
+                                {!eliminated && p.extraLife && (
+                                    <Badge size="sm" variant="subtle" colorPalette="red">
+                                        <FiHeart size={10} /> {tr("tournament.pairs.noLife")}
+                                    </Badge>
+                                )}
+                                {eliminated && !isPodium && (outForGood ? (
+                                    <Badge size="sm" variant="solid" colorPalette="gray">
+                                        <FiX size={10} /> {tr("tournament.pairs.eliminatedFinal")}
+                                    </Badge>
+                                ) : (
+                                    <Badge size="sm" variant="subtle" colorPalette="gray">
+                                        {tr("tournament.pairs.eliminated")}
+                                    </Badge>
+                                ))}
+                                {lifeBuyable && (
+                                    <Button
+                                        size="xs"
+                                        h="6"
+                                        px="2"
+                                        variant="solid"
+                                        colorPalette="green"
+                                        loading={buyingLifePairId === p.id}
+                                        disabled={buyingLifePairId != null}
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            setReviveId(p.id)
+                                            onBuyExtraLife(p)
+                                        }}
+                                    >
+                                        <FiHeart /> {tr("tournament.pairs.life.buy")}
+                                    </Button>
+                                )}
+                            </HStack>
+                        ) : !board && !isPending ? (
+                            /* Before the start (2026-12-05, owner): the panel's
+                               "Nije plaćeno · Plati · Ukloni" sits right under
+                               the name. Same props and gates as the panel's
+                               buttons, so the offline queue and the confirm
+                               on "Ukloni" behave identically. */
+                            <HStack gap="1.5" mt="1" wrap={{ base: "wrap", md: "nowrap" }}>
+                                {/* Fixed widths: "Plaćeno" and "Nije plaćeno",
+                                    and the two button labels, differ in length —
+                                    every row lines up whatever its state. */}
+                                <Badge
+                                    size="sm"
+                                    variant="subtle"
+                                    colorPalette={paid ? "green" : "red"}
+                                    minW="100px"
+                                    justifyContent="center"
+                                    flexShrink={0}
+                                >
+                                    {paid ? <FiCheck size={10} /> : <FiX size={10} />}
+                                    {paid ? tr("tournament.pairs.paid") : tr("tournament.pairs.unpaid")}
+                                </Badge>
+                                {canPayInRow && (
+                                    <Button
+                                        size="xs"
+                                        h="6"
+                                        px="2"
+                                        // One width for both labels, so the row does
+                                        // not reflow when the state flips.
+                                        minW="150px"
+                                        flexShrink={0}
+                                        variant={paid ? "outline" : "solid"}
+                                        colorPalette={paid ? "green" : "red"}
+                                        // Same mousedown-before-blur trick as the panel: on a
+                                        // temp row the intended paid value has to be staged
+                                        // before the name input's blur save reads it.
+                                        onMouseDown={() => {
+                                            if (p.id < 0) onStagePaid(p.id, !paid)
+                                        }}
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            onTogglePaid(p.id, !paid)
+                                        }}
+                                        loading={pendingPairPaid.has(p.id) || (savingPairs && p.id < 0)}
+                                        disabled={savingPairs}
+                                        title={paid
+                                            ? tr("tournament.pairs.markUnpaidTitle")
+                                            : tr("tournament.pairs.markPaidTitle")}
+                                    >
+                                        <FiDollarSign />{" "}
+                                        {paid ? tr("tournament.pairs.markUnpaid") : tr("tournament.pairs.markPaid")}
+                                    </Button>
+                                )}
+                                {/* "Ukloni" as an icon-only chip, the same height
+                                    as its neighbours (2026-12-05, owner): with its
+                                    label the chips broke onto a second line. Still
+                                    confirmed by the dialog. */}
+                                {canEdit && (
+                                    <IconButton
+                                        aria-label={tr("tournament.pairs.removePair")}
+                                        title={tr("tournament.pairs.removePair")}
+                                        size="xs"
+                                        h="6"
+                                        minW="8"
+                                        variant="outline"
+                                        colorPalette="red"
+                                        flexShrink={0}
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            handleDeletePair(p)
+                                        }}
+                                    >
+                                        <FiTrash2 />
+                                    </IconButton>
+                                )}
+                            </HStack>
+                        ) : (
+                            <Text fontSize="11px" /* was 2xs */ color={statusLine.color} fontWeight={600} lineHeight="1.35" truncate>
+                                {statusLine.text}
+                            </Text>
+                        )}
                     </Box>
                     {/* Approve / reject without opening the pair. The queue
                         an organiser works through at the door is ČEKAJU
@@ -994,57 +1165,6 @@ export default function PairsSection(props: PairsSectionProps) {
                             <FiX />
                         </IconButton>
                     )}
-                    {/* The chevron doubles as the accordion affordance below
-                        lg, where the panel opens under this row; at lg+ the
-                        panel is a separate column, so it keeps pointing at it. */}
-                    <Box
-                        color={selected ? "blue.fg" : "fg.muted"}
-                        flexShrink={0}
-                        aria-hidden
-                        display="flex"
-                        transform={selected ? { base: "rotate(90deg)", lg: "none" } : "none"}
-                        transition="transform 0.15s"
-                    >
-                        <FiChevronRight />
-                    </Box>
-                    {/* Kotizacija, right in the row. An ACTION, not a badge:
-                        at the door the organiser flips "this pair paid" dozens
-                        of times and opening the panel for each one is the whole
-                        cost. It is a real button with its own label, it stops
-                        the row's select-this-pair click, and it goes through
-                        exactly the props the panel's "Plati" uses — so the
-                        offline queue, the optimistic `_pending` value and the
-                        outcome subscription all behave identically. The paid
-                        state stays readable without it (the status line under
-                        the name still says Plaćeno / Nije plaćeno). */}
-                    {canPayInRow && (
-                        <IconButton
-                            aria-label={paid
-                                ? tr("tournament.pairs.markUnpaidTitle")
-                                : tr("tournament.pairs.markPaidTitle")}
-                            title={paid
-                                ? tr("tournament.pairs.markUnpaidTitle")
-                                : tr("tournament.pairs.markPaidTitle")}
-                            size="xs"
-                            variant={paid ? "subtle" : "outline"}
-                            colorPalette={paid ? "green" : "red"}
-                            // Same mousedown-before-blur trick as the panel: on a
-                            // temp row the intended paid value has to be staged
-                            // before the name input's blur save reads it.
-                            onMouseDown={() => {
-                                if (p.id < 0) onStagePaid(p.id, !paid)
-                            }}
-                            onClick={(e) => {
-                                e.stopPropagation()
-                                onTogglePaid(p.id, !paid)
-                            }}
-                            loading={pendingPairPaid.has(p.id) || (savingPairs && p.id < 0)}
-                            disabled={savingPairs}
-                            flexShrink={0}
-                        >
-                            <FiDollarSign />
-                        </IconButton>
-                    )}
                     {/* On a pending row below md the two 40px decision buttons
                         need the width, and "Povijest mečeva" is empty anyway
                         for a pair that has not been approved, let alone
@@ -1073,14 +1193,7 @@ export default function PairsSection(props: PairsSectionProps) {
             </Box>
         )
 
-        if (!inline) return row
-
-        return (
-            <Box key={p.id}>
-                {row}
-                {selected && <Box mt="2">{renderDetailPanel(p)}</Box>}
-            </Box>
-        )
+        return row
     }
 
     /* ---------- The LEFT column ----------
@@ -1088,7 +1201,7 @@ export default function PairsSection(props: PairsSectionProps) {
        renders the open pair's panel under its own row, the lg+ copy does not
        (its panel is the right-hand pane). Both copies stay mounted and are
        toggled by `display`, exactly as before. */
-    const renderList = (inline: boolean) =>
+    const renderList = () =>
         pairs.length > 0 && noResults ? (
             <Box
                 borderWidth="1px"
@@ -1139,7 +1252,7 @@ export default function PairsSection(props: PairsSectionProps) {
                     <Box>
                         <GroupHeading label={tr("tournament.pairs.pendingHeading")} count={visiblePending.length} />
                         <VStack align="stretch" gap="2">
-                            {visiblePending.map((p) => renderPairRow(p, !!p.isEliminated, p.id === tourAnchorId, inline))}
+                            {visiblePending.map((p) => renderPairRow(p, !!p.isEliminated, p.id === tourAnchorId))}
                         </VStack>
                     </Box>
                 )}
@@ -1148,7 +1261,7 @@ export default function PairsSection(props: PairsSectionProps) {
                     header strip. The other two groups keep theirs. */}
                 {visibleActive.length > 0 && (
                     <VStack align="stretch" gap="2">
-                        {visibleActive.map((p) => renderPairRow(p, !!p.isEliminated, p.id === tourAnchorId, inline))}
+                        {visibleActive.map((p) => renderPairRow(p, !!p.isEliminated, p.id === tourAnchorId))}
                     </VStack>
                 )}
 
@@ -1156,132 +1269,26 @@ export default function PairsSection(props: PairsSectionProps) {
                     <Box>
                         <GroupHeading label={tr("tournament.pairs.eliminatedHeading")} count={visibleEliminated.length} />
                         <VStack align="stretch" gap="2">
-                            {visibleEliminated.map((p) => renderPairRow(p, true, p.id === tourAnchorId, inline))}
+                            {visibleEliminated.map((p) => renderPairRow(p, true, p.id === tourAnchorId))}
                         </VStack>
                     </Box>
                 )}
             </VStack>
         )
 
-    /* ---------- The RIGHT pane ---------- */
-    const detailPane = selectedPair ? renderDetailPanel(selectedPair) : (
-        // Roughly the height of a selected pair's panel: a small icon and two
-        // short lines, NOT the tall `EmptyState` block it used to be
-        // (2026-10-03, owner: "still bigger than the selected pair").
-        <HStack
-            borderWidth="1px"
-            borderColor="border.subtle"
-            rounded="l3" /* was xl */
-            bg="bg.panel"
-            gap="3"
-            px={{ base: "3", md: "4" }}
-            py="3.5"
-            align="center"
-            // Same height as a selected pair's panel: ~106 CSS px (name row +
-            // action row + padding). An earlier 222px came from reading a 2x
-            // retina screenshot as 1x — the panel is half of that.
-            minH={{ base: "auto", lg: "106px" }}
-        >
-            <Box
-                flexShrink={0}
-                boxSize="40px"
-                rounded="full"
-                bg="brand.subtle"
-                color="brand.fg"
-                display="flex"
-                alignItems="center"
-                justifyContent="center"
-            >
-                <FiUsers size={18} />
-            </Box>
-            <Box minW="0">
-                <Text fontWeight="semibold" fontSize="sm">{tr("tournament.pairs.detailEmptyTitle")}</Text>
-                <Text fontSize="xs" color="fg.muted">{tr("tournament.pairs.detailEmptyDescription")}</Text>
-            </Box>
-        </HStack>
-    )
-
     const openRequests = pairRequests.filter((r) => r.status === "OPEN")
 
-    /* The three counters. They no longer sit in a strip above the quick-add
-       card: at lg+ they live in the right column under the detail panel, below
-       lg they sit between the quick-add card and the first row (the old phone
-       scroll row, relocated). Always the whole, unfiltered roster. */
-    const counterChips = (dense: boolean) => {
-        const iconSize = dense ? 12 : 13
-        const size = dense ? "xs" : "sm"
-        return (
-            <>
-                <CounterChip
-                    fill
-                    size={size}
-                    icon={<FiUsers size={iconSize} />}
-                    value={pairs.length}
-                    // "∞" when there's no cap — consistent with the count
-                    // shown on the tournament cards / list.
-                    label={
-                        capacity != null
-                            ? plural("tournament.pairs.capacityOf", pairs.length, { max: capacity })
-                            : plural("tournament.pairs.capacityUnlimited", pairs.length)
-                    }
-                    palette={overCapacity ? "yellow" : undefined}
-                />
-                {!tournamentAlready && (
-                    <CounterChip
-                        fill
-                        size={size}
-                        icon={<FiDollarSign size={iconSize} />}
-                        value={paidCount}
-                        label={plural("tournament.pairs.paidEntry", paidCount)}
-                        palette={paidCount === pairs.length && pairs.length > 0 ? "green" : undefined}
-                    />
-                )}
-                {/* The AKTIVNI group has no heading of its own — it is the
-                    default bucket — so its count lives here. ČEKAJU ODOBRENJE
-                    and ELIMINIRANI keep theirs. */}
-                <CounterChip
-                    fill
-                    size={size}
-                    icon={<FiCheck size={iconSize} />}
-                    value={activeRows.length}
-                    label={plural("tournament.pairs.activeCount", activeRows.length)}
-                />
-                {overCapacity && (
-                    <Badge variant="solid" colorPalette="yellow" size="sm" flexShrink={0}>
-                        {tr("tournament.pairs.overCapacity", { n: pairs.length - (capacity ?? 0) })}
-                    </Badge>
-                )}
-            </>
-        )
-    }
-    // Both rows span the whole width available and centre their chips, which
-    // share it equally (2026-10-03, owner). Below lg the row wraps instead of
-    // scrolling sideways, so nothing is hidden off-screen.
+    // The three counter chips (pairs / paid / active) are gone (2026-12-05,
+    // owner): the column headings already carry the counts.
     // The organiser's sync pill ("Spremam…", "N promjena čeka", offline) is
-    // part of THIS screen: it sits right under the counters, centred, instead
-    // of up beside the tournament's name (2026-10-03, owner). Hidden while
-    // idle, like before.
+    // part of THIS screen; hidden while idle.
     const syncPill = canEdit ? (
         <Box w="full" display="flex" justifyContent="center">
             <SyncIndicator tournamentUuid={tournamentUuid} hideWhenIdle />
         </Box>
     ) : null
-    const chipsWrapRow = (
-        <VStack align="stretch" gap="2">
-            <HStack gap="2" wrap="wrap" w="full" justify="center" minW="0">
-                {counterChips(false)}
-            </HStack>
-            {syncPill}
-        </VStack>
-    )
-    const chipsScrollRow = (
-        <VStack align="stretch" gap="1.5">
-            <HStack gap="1.5" wrap="wrap" w="full" justify="center" minW="0">
-                {counterChips(true)}
-            </HStack>
-            {syncPill}
-        </VStack>
-    )
+    const chipsWrapRow = syncPill
+    const chipsScrollRow = syncPill
 
     /* The list column: search (from SEARCH_MIN_PAIRS pairs on) right above the
        list it filters, then the list, then — directly after it — "Obrisani
@@ -1312,7 +1319,7 @@ export default function PairsSection(props: PairsSectionProps) {
                     {searchBox}
                 </Box>
             )}
-            {renderList(inline)}
+            {renderList()}
             {deletedBlock}
         </VStack>
     )
@@ -1351,9 +1358,10 @@ export default function PairsSection(props: PairsSectionProps) {
             )}
 
             {/* Quick add: organiser only, hidden once FINISHED (same gate as the
-                "Dodaj par" buttons above). Locked-while-running and full
-                rosters keep it visible but disabled, with the buttons' titles. */}
-            {!tournamentLocked && canEdit && (
+                "Dodaj par" buttons above) and hidden once STARTED (owner, 2026-12-05).
+                Locked-while-running and full rosters keep it visible but disabled,
+                with the buttons' titles. */}
+            {showQuickAdd && (
                 <Box
                     ref={qaRef}
                     position="sticky"
@@ -1484,47 +1492,82 @@ export default function PairsSection(props: PairsSectionProps) {
                 pairing it with a second, redundant "Odaberi par" box. */}
             {pairs.length === 0 && (
                 <VStack align="stretch" gap="4">
-                    {renderList(false)}
+                    {renderList()}
                     {deletedBlock}
                 </VStack>
             )}
 
-            {/* lg+: list beside panel, each pinned under the navbar so a long
-                roster scrolls without dragging the panel off screen. */}
+            {/* lg+: the search centred over both columns, the counters under it. */}
+            {pairs.length > 0 && (
+                <VStack align="stretch" gap="3" display={{ base: "none", lg: "flex" }}>
+                    {searchBox && <Box w="full" maxW="md" mx="auto">{searchBox}</Box>}
+                    {chipsWrapRow}
+                </VStack>
+            )}
+
+            {/* lg+: two columns, see below. */}
             <Box
                 className={pairs.length === 0 ? undefined : "fold-master-detail"}
                 display={pairs.length === 0 ? "none" : { base: "none", lg: "grid" }}
-                gridTemplateColumns="minmax(0, 1fr) minmax(0, 1.15fr)"
+                gridTemplateColumns="repeat(2, minmax(0, 1fr))"
                 gap="4"
                 alignItems="start"
             >
-                <Box
-                    position="sticky"
-                    top={PANE_TOP_BELOW_QA}
-                    maxH={PANE_MAX_H}
-                    overflowY="auto"
-                    overscrollBehavior="contain"
-                    pr="1"
-                    css={{ scrollbarGutter: "stable" }}
-                >
-                    {renderListColumn(false)}
-                </Box>
-                <Box
-                    position="sticky"
-                    top={PANE_TOP_BELOW_QA}
-                    maxH={PANE_MAX_H}
-                    overflowY="auto"
-                    overscrollBehavior="contain"
-                    pr="1"
-                    css={{ scrollbarGutter: "stable" }}
-                >
-                    {/* The counters sit under the panel (or under the "Odaberi
-                        par" empty state), left-aligned and wrapping. */}
-                    <VStack align="stretch" gap="3">
-                        {detailPane}
-                        {chipsWrapRow}
-                    </VStack>
-                </Box>
+                <>
+                        {/* No detail panel at any stage (2026-12-05, owner):
+                            the pairs on the left, the eliminated on the right,
+                            both scrolling with the page; each row carries its
+                            own chips and actions. A search with no hits spans
+                            both columns. */}
+                        {noResults ? (
+                            <Box gridColumn="1 / -1">{renderList()}</Box>
+                        ) : (
+                            <>
+                                <VStack align="stretch" gap="4" minW="0">
+                                    {visiblePending.length > 0 && (
+                                        <Box>
+                                            <GroupHeading label={tr("tournament.pairs.pendingHeading")} count={visiblePending.length} />
+                                            <VStack align="stretch" gap="2">
+                                                {visiblePending.map((p) => renderPairRow(p, !!p.isEliminated, p.id === tourAnchorId))}
+                                            </VStack>
+                                        </Box>
+                                    )}
+                                    <Box>
+                                        <GroupHeading label={tr(
+                                                !finished ? "tournament.pairs.inPlayHeading"
+                                                    : activeRows.length === 1 ? "tournament.pairs.winnerHeading"
+                                                    // Closed by hand with no winner: nobody "won".
+                                                    : "tournament.tab.pairs",
+                                            )} count={visibleActive.length} big />
+                                        <VStack align="stretch" gap="2">
+                                            {visibleActive.map((p) => renderPairRow(p, !!p.isEliminated, p.id === tourAnchorId))}
+                                        </VStack>
+                                    </Box>
+                                </VStack>
+                                <Box minW="0">
+                                    <GroupHeading label={tr("tournament.pairs.eliminatedHeading")} count={visibleEliminated.length} big />
+                                    {visibleEliminated.length > 0 ? (
+                                        <VStack align="stretch" gap="2">
+                                            {visibleEliminated.map((p) => renderPairRow(p, true, p.id === tourAnchorId))}
+                                        </VStack>
+                                    ) : (
+                                        <Text
+                                            fontSize="sm"
+                                            color="fg.muted"
+                                            textAlign="center"
+                                            py="6"
+                                            borderWidth="1px"
+                                            borderStyle="dashed"
+                                            borderColor="border.subtle"
+                                            rounded="l3"
+                                        >
+                                            {tr("tournament.pairs.noEliminated")}
+                                        </Text>
+                                    )}
+                                </Box>
+                            </>
+                        )}
+                    </>
             </Box>
 
             {/* Below lg: one column, always the list — the open pair's panel
@@ -1629,314 +1672,6 @@ function DeletedPairsSection({
                     ))}
                 </VStack>
             )}
-        </Box>
-    )
-}
-
-/* ──────────────────────────────────────────────────────────────────────────
-   The detail pane: one pair's identity and every action over it.
-   ────────────────────────────────────────────────────────────────────── */
-function PairDetailPanel({
-    pair,
-    rank,
-    tournamentAlready,
-    tournamentLocked,
-    canEdit,
-    savingPairs,
-    approvingPairId,
-    buyingLifePairId,
-    paidQueued,
-    lifeEligible,
-    onChangePairName,
-    onPairNameBlur,
-    onApprovePair,
-    onBuyExtraLife,
-    onTogglePaid,
-    onStagePaid,
-    onDeletePair,
-}: {
-    pair: PairShort
-    rank: PodiumRank
-    tournamentAlready: boolean
-    tournamentLocked: boolean
-    canEdit: boolean
-    savingPairs: boolean
-    approvingPairId: number | null
-    buyingLifePairId: number | null
-    paidQueued: boolean
-    lifeEligible: boolean
-    onChangePairName: (id: number, name: string) => void
-    onPairNameBlur: (p: PairShort) => void
-    onApprovePair: (p: PairShort) => void
-    onBuyExtraLife: (p: PairShort) => void
-    onTogglePaid: (pairId: number, nextPaid: boolean) => void
-    onStagePaid: (pairId: number, nextPaid: boolean) => void
-    onDeletePair: () => void
-}) {
-    const { t: tr } = useTranslation()
-    /* The one thing in this file that is NOT a prop. A content report is not
-       tournament state: it changes nothing the page renders, nothing is
-       queued offline, and the page owns no piece of it — routing it through
-       props would mean a prop, a state field and a dialog on a page that
-       would never read any of them. Hidden from anonymous readers, same rule
-       as the tournament and profile entry points. */
-    const { user } = useAuth()
-    const [reportOpen, setReportOpen] = useState(false)
-    const nameInputRef = useRef<HTMLInputElement | null>(null)
-
-    const hasServerId = typeof pair.id === "number" && pair.id > 0
-    const isPending = !!pair.pendingApproval
-    const eliminated = !!pair.isEliminated
-    const isPodium = rank != null
-    const paid = !!pair.paid
-    const canRename = canEdit && !tournamentAlready && !tournamentLocked
-    const extraBtnDisabled = pair.extraLife || !lifeEligible || !hasServerId
-
-    // A new row is selected in the same state update that inserts it. Native
-    // autofocus can be missed while the master/detail pane is swapping, so
-    // focus the mounted field explicitly on the next frame instead.
-    // Both list copies mount a panel (inline below lg, right pane at lg+), so
-    // only the one actually on screen takes focus and scrolls into view.
-    useEffect(() => {
-        if (pair.id >= 0 || !canRename) return
-        const frame = window.requestAnimationFrame(() => {
-            const input = nameInputRef.current
-            if (!input || input.getClientRects().length === 0) return
-            input.focus({ preventScroll: true })
-            input.scrollIntoView({ block: "center", behavior: "smooth" })
-        })
-        return () => window.cancelAnimationFrame(frame)
-    }, [pair.id, canRename])
-
-    return (
-        <Box
-            borderWidth="1px"
-            borderColor="border.subtle"
-            rounded="l3" /* was xl */
-            bg="bg.panel"
-            p={{ base: "3", md: "4" }}
-        >
-            {/* Tight stack: name, status, actions, one under the other with no
-                rule between them. The panel used to space these on `gap="4"`
-                with a divider above the buttons, which pushed "Plati" /
-                "Ukloni par" a long way down a panel that is only ever three
-                short rows tall and left an obvious hole in the middle. */}
-            <VStack align="stretch" gap="2.5">
-                {/* Identity. The name is editable in place, exactly as it was
-                    in the old grid: typing marks the row dirty, blur saves a
-                    still-unsaved (temp id) row. */}
-                <HStack gap="2.5" align="center">
-                    {/* No back arrow any more: below lg this panel is expanded
-                        under the row it belongs to, and that row (plus its
-                        chevron) is the close affordance. */}
-                    <PairAvatar name={pair.name} eliminated={eliminated && !isPodium} />
-                    {rank === "first" && (
-                        <Box color="yellow.fg" flexShrink={0} title={tr("tournament.place.first")}>
-                            <FaTrophy size={20} />
-                        </Box>
-                    )}
-                    {rank === "second" && (
-                        <Box color="fg.muted" flexShrink={0} title={tr("tournament.place.second")}>
-                            <FaMedal size={20} />
-                        </Box>
-                    )}
-                    {rank === "third" && (
-                        <Box color="tan" flexShrink={0} title={tr("tournament.place.third")}>
-                            <FaMedal size={20} />
-                        </Box>
-                    )}
-                    <Box flex="1" minW="0">
-                        {canRename ? (
-                            <Input
-                                ref={nameInputRef}
-                                size="sm"
-                                variant="flushed"
-                                value={pair.name}
-                                onChange={(e) => onChangePairName(pair.id, e.target.value)}
-                                onBlur={() => onPairNameBlur(pair)}
-                                placeholder={tr("tournament.pairs.nameLabel")}
-                                fontWeight="semibold"
-                                aria-label={tr("tournament.pairs.nameLabel")}
-                            />
-                        ) : (
-                            <Text
-                                fontFamily="heading"
-                                fontWeight="semibold"
-                                letterSpacing="-0.015em"
-                                lineHeight="short"
-                                wordBreak="break-word"
-                            >
-                                {pair.name?.trim() ? pair.name : tr("tournament.pairs.noName")}
-                            </Text>
-                        )}
-                    </Box>
-                </HStack>
-
-                {/* Who filed the registration, when it was a self-registration. */}
-                {pair.submittedBySlug && (
-                    <Text fontSize="xs" color="fg.muted">
-                        {tr("tournament.pairs.submittedBy")}{" "}
-                        <RouterLink
-                            to={`/profil/${pair.submittedBySlug}`}
-                            style={{ color: "var(--chakra-colors-blue-fg)", fontWeight: 500 }}
-                        >
-                            {pair.submittedByName || pair.submittedBySlug}
-                        </RouterLink>
-                    </Text>
-                )}
-
-                {/* Phone of a pair that registered without an account. The API
-                    sends contactPhone ONLY to a viewer who may manage the
-                    tournament, so rendering it whenever it is present cannot
-                    leak it — and for the organiser it is the only way to reach
-                    that pair. tel: so it dials straight from a phone. */}
-                {pair.contactPhone && (
-                    <Text fontSize="xs" color="fg.muted">
-                        {tr("tournament.pairs.contactPhone")}{" "}
-                        <chakra.a
-                            href={`tel:${pair.contactPhone.replace(/[^\d+]/g, "")}`}
-                            color="blue.fg"
-                            fontWeight="medium"
-                        >
-                            {pair.contactPhone}
-                        </chakra.a>
-                    </Text>
-                )}
-
-                {/* Status pills and the actions share ONE row. The panel is only
-                    ever a few lines tall, so a pill on its own line above a button
-                    row left an obvious hole; wrap="wrap" lets them fall onto a
-                    second line on a narrow screen instead of overflowing. The
-                    pills stay visible to everyone; only the actions are gated. */}
-                <HStack gap="2" wrap="wrap" align="center">
-                    {isPending && (
-                        <Badge variant="solid" colorPalette="yellow">
-                            {tr("tournament.pairs.pendingApproval")}
-                        </Badge>
-                    )}
-                    {tournamentAlready && (
-                        <Badge variant="subtle" colorPalette="gray">
-                            {tr("tournament.pairs.winLoss", { wins: pair.wins ?? 0, losses: pair.losses ?? 0 })}
-                        </Badge>
-                    )}
-                    {/* Život status — "Ima život" while the pair is still on its
-                        first life, "Nema život" once the safety-net repasaž life
-                        is spent. A pair with one loss and no extraLife sits in
-                        the buy-now middle zone and shows neither. */}
-                    {tournamentAlready && !isPending && !eliminated && (pair.losses ?? 0) === 0 && (
-                        <Badge variant="subtle" colorPalette="green">
-                            <HStack gap="1"><FiHeart size={10} /> {tr("tournament.pairs.hasLife")}</HStack>
-                        </Badge>
-                    )}
-                    {tournamentAlready && !isPending && !eliminated && pair.extraLife && (
-                        <Badge variant="subtle" colorPalette="red">
-                            <HStack gap="1"><FiHeart size={10} /> {tr("tournament.pairs.noLife")}</HStack>
-                        </Badge>
-                    )}
-                    {eliminated && (
-                        <Badge variant="subtle" colorPalette="gray">{tr("tournament.pairs.eliminated")}</Badge>
-                    )}
-                    {!tournamentAlready && !isPending && (
-                        <Badge variant="subtle" colorPalette={paid ? "green" : "red"}>
-                            <HStack gap="1">
-                                {paid ? <FiCheck size={10} /> : <FiX size={10} />}
-                                {paid ? tr("tournament.pairs.paid") : tr("tournament.pairs.unpaid")}
-                            </HStack>
-                        </Badge>
-                    )}
-                    {canEdit && (
-                        <>
-                        {isPending && (
-                            <Button
-                                size="xs"
-                                variant="solid"
-                                colorPalette="green"
-                                loading={approvingPairId === pair.id}
-                                disabled={approvingPairId != null}
-                                onClick={() => onApprovePair(pair)}
-                            >
-                                <FiCheck /> {tr("tournament.pairs.approve")}
-                            </Button>
-                        )}
-                        {!tournamentAlready && !isPending && (
-                            <Button
-                                size="xs"
-                                variant={paid ? "outline" : "solid"}
-                                colorPalette={paid ? "green" : "red"}
-                                // onMouseDown fires BEFORE the name-input's blur, so the
-                                // intended paid value is stamped now; the blur save runs
-                                // next, reads it, and bakes it into its payload.
-                                onMouseDown={() => {
-                                    if (pair.id < 0) onStagePaid(pair.id, !paid)
-                                }}
-                                onClick={() => onTogglePaid(pair.id, !paid)}
-                                loading={paidQueued || (savingPairs && pair.id < 0)}
-                                disabled={savingPairs}
-                                title={paid
-                                    ? tr("tournament.pairs.markUnpaidTitle")
-                                    : tr("tournament.pairs.markPaidTitle")}
-                            >
-                                <FiDollarSign />{" "}
-                                {paid ? tr("tournament.pairs.markUnpaid") : tr("tournament.pairs.pay")}
-                            </Button>
-                        )}
-                        {tournamentAlready && !tournamentLocked && !isPending && (
-                            // Repasaž: buys a beaten pair one more life. Disabled
-                            // (and tooltip-explained) when already bought, not yet
-                            // eligible, or the pair has no server id yet.
-                            <Button
-                                size="xs"
-                                variant="solid"
-                                colorPalette={!pair.extraLife && lifeEligible ? "green" : "gray"}
-                                disabled={extraBtnDisabled || buyingLifePairId != null}
-                                loading={buyingLifePairId === pair.id}
-                                onClick={() => onBuyExtraLife(pair)}
-                                title={
-                                    pair.extraLife ? tr("tournament.pairs.life.alreadyBought")
-                                        : lifeEligible ? tr("tournament.pairs.life.buy")
-                                        : !hasServerId ? tr("tournament.pairs.life.saveFirst")
-                                        : tr("tournament.pairs.life.unavailable")
-                                }
-                            >
-                                <HStack gap="1"><FiHeart /> {tr("tournament.pairs.life.label")}</HStack>
-                            </Button>
-                        )}
-                        {!tournamentAlready && (
-                            <Button
-                                size="xs"
-                                variant="outline"
-                                colorPalette="red"
-                                onClick={onDeletePair}
-                                title={tr("tournament.pairs.removePair")}
-                            >
-                                <FiTrash2 /> {tr("tournament.pairs.removePair")}
-                            </Button>
-                        )}
-                        </>
-                    )}
-                    {/* A pair with no server id yet exists only in this
-                        browser, so there is nothing for a report to point at. */}
-                    {!!user && hasServerId && (
-                        <Button
-                            size="xs"
-                            variant="ghost"
-                            colorPalette="red"
-                            onClick={() => setReportOpen(true)}
-                            title={tr("tournament.report.pairItem")}
-                        >
-                            <FiFlag /> {tr("tournament.report.pairItem")}
-                        </Button>
-                    )}
-                </HStack>
-            </VStack>
-
-            <ReportDialog
-                targetType="PAIR"
-                targetId={String(pair.id)}
-                targetLabel={pair.name?.trim() || tr("tournament.pairs.noName")}
-                open={reportOpen}
-                onClose={() => setReportOpen(false)}
-            />
         </Box>
     )
 }

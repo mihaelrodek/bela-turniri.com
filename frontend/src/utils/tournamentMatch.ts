@@ -1,5 +1,6 @@
 import type { MatchDto, RoundDto } from "../types/round"
 import type { PairShort } from "../types/pairs"
+import type { ScoreEntryMode, TournamentDetails } from "../types/tournaments"
 
 /* ──────────────────────────────────────────────────────────────────────────
    The tournament detail page's local match/round model, and the pure
@@ -26,6 +27,12 @@ export type MatchLocal = Omit<MatchDto, "score1" | "score2"> & {
     _dirty?: boolean;
     _editing?: boolean; // <--- added to support "Uredi" mode
     /**
+     * Winner picked while editing a finished match in "samo pobjednik" mode
+     * (no score boxes then). Only meaningful with `_editing`; saved through
+     * override-score, where it must be non-null.
+     */
+    _winnerPick?: number | null;
+    /**
      * A score for this match is sitting in the offline queue, not yet
      * acknowledged by the server. Sibling of `_dirty`/`_editing`: all three
      * mean "the screen is ahead of the server here", so the poll and the
@@ -47,7 +54,18 @@ export type RoundLocal = Omit<RoundDto, "matches"> & {
 export const FINISHED_SOCKET_GRACE_MS = 30 * 60 * 1000
 
 /** A score op waiting in the offline queue, keyed by match id. */
-export type PendingScore = { score1: number | null; score2: number | null };
+export type PendingScore = {
+    score1: number | null
+    score2: number | null
+    /** A queued "samo pobjednik" save: `winnerPairId` null = result cleared. */
+    winnerOnly?: boolean
+    winnerPairId?: number | null
+};
+
+/** Missing/unknown mode (old cached payload) behaves like today: exact scores. */
+export function scoreEntryOf(t: Pick<TournamentDetails, "scoreEntry"> | null | undefined): ScoreEntryMode {
+    return t?.scoreEntry === "WINNER" ? "WINNER" : "SCORE"
+}
 
 /**
  * Stamp still-queued scores back on top of a freshly fetched round list.
@@ -68,10 +86,28 @@ export function withPendingScores(
         matches: r.matches.map((m) => {
             const p = pending.get(m.id)
             if (!p) return m
+            if (p.winnerOnly) {
+                return {
+                    ...m,
+                    score1: null,
+                    score2: null,
+                    winnerPairId: p.winnerPairId ?? undefined,
+                    status: p.winnerPairId != null ? "FINISHED" : "SCHEDULED",
+                    _score1: "",
+                    _score2: "",
+                    _dirty: false,
+                    _editing: false,
+                    _winnerPick: undefined,
+                    _pending: true,
+                }
+            }
             return {
                 ...m,
                 score1: p.score1,
                 score2: p.score2,
+                // A queued "cleared both boxes" must not fall back to an old
+                // stored winner (winnerOf reads it when no score exists).
+                ...(p.score1 == null && p.score2 == null ? { winnerPairId: undefined } : {}),
                 _score1: p.score1 != null ? String(p.score1) : "",
                 _score2: p.score2 != null ? String(p.score2) : "",
                 _dirty: false,
@@ -93,13 +129,18 @@ export function withPendingPaid(pairs: PairShort[], pending: Map<number, boolean
 
 /**
  * Winner of a match from the currently-entered (possibly unsaved) scores,
- * falling back to the persisted ones. Pure — lives at module scope so the
+ * falling back to the persisted ones. A match with no score at all falls back
+ * to the stored `winnerPairId` — that is a "samo pobjednik" result. Pure — lives at module scope so the
  * memoised row renderer doesn't have to list it as a dependency.
  */
 export function winnerOf(m: MatchLocal): number | null {
     if (!m.pair1Id || !m.pair2Id) return null
     const a = m._score1 && m._score1 !== "" ? Number(m._score1) : m.score1 ?? null
     const b = m._score2 && m._score2 !== "" ? Number(m._score2) : m.score2 ?? null
+    if (a == null && b == null) {
+        const w = m.winnerPairId
+        return w != null && (w === m.pair1Id || w === m.pair2Id) ? w : null
+    }
     if (a == null || b == null || !Number.isFinite(a) || !Number.isFinite(b) || a === b) return null
     return a > b ? m.pair1Id : m.pair2Id
 }

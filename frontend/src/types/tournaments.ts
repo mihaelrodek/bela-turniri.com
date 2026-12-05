@@ -39,6 +39,9 @@ export type TournamentCard = {
     allowBela?: boolean | null;
 };
 
+/** How the organiser records a match: only who won, or the exact score. */
+export type ScoreEntryMode = "WINNER" | "SCORE"
+
 export type TournamentDetails = {
     id: string; // UUID
     uuid: string;
@@ -87,6 +90,13 @@ export type TournamentDetails = {
      * /tournaments/{uuid}/preserve-matchmaking.
      */
     preserveMatchmaking?: boolean | null;
+
+    /**
+     * Result entry mode: "WINNER" = the organiser only marks the winning pair,
+     * "SCORE" = exact scores. Set on start, changed via PATCH
+     * /tournaments/{uuid}/score-entry. Absent (old cached payload) = "SCORE".
+     */
+    scoreEntry?: ScoreEntryMode | null;
 
     additionalOptions?: string[];
     winnerName?: string | null;

@@ -180,3 +180,37 @@
     animation: none !important;
     transition: none !important;
 }
+
+/* A tournament being played right now (2026-12-05, owner: the "U tijeku" pill
+   alone was easy to miss in a full listing): a red frame with a slow pulsing
+   halo on its card / tile / row. Red here means "live", as on a broadcast —
+   it is not the destructive red. Frame only with reduced motion. */
+.bela-live {
+    border-color: #D9382C !important;
+    animation: bela-live-pulse 1.8s ease-out infinite;
+}
+@keyframes bela-live-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(217, 56, 44, 0.55); }
+    70% { box-shadow: 0 0 0 7px rgba(217, 56, 44, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(217, 56, 44, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bela-live { animation: none; box-shadow: 0 0 0 2px rgba(217, 56, 44, 0.35); }
+}
+
+/* A pair that just bought a life (PairsSection): its row arrives among the
+   pairs in play from the right, where the eliminated column is, and settles
+   with a green flash. */
+.bela-revive {
+    animation: bela-revive-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+    position: relative;
+    z-index: 1;
+}
+@keyframes bela-revive-in {
+    0% { transform: translateX(105%); opacity: 0.2; box-shadow: 0 0 0 0 rgba(47, 133, 90, 0); }
+    60% { transform: translateX(0); opacity: 1; box-shadow: 0 0 0 4px rgba(47, 133, 90, 0.45); }
+    100% { transform: translateX(0); opacity: 1; box-shadow: 0 0 0 0 rgba(47, 133, 90, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bela-revive { animation: none; }
+}

@@ -1,6 +1,7 @@
 package hr.mrodek.apps.bela_turniri.services;
 
 import hr.mrodek.apps.bela_turniri.dtos.PodiumRequest;
+import hr.mrodek.apps.bela_turniri.enums.ScoreEntryMode;
 import hr.mrodek.apps.bela_turniri.enums.TournamentStatus;
 import hr.mrodek.apps.bela_turniri.errors.ApiCodes;
 import hr.mrodek.apps.bela_turniri.model.Tournaments;
@@ -35,8 +36,10 @@ public class TournamentLifecycleService {
     @Inject PairsRepository pairRepo;
     @Inject RoundsRepository roundsRepo;
     @Inject MatchesRepository matchesRepo;
+    @Inject hr.mrodek.apps.bela_turniri.repository.RepassagePurchaseRepository repassageRepo;
 
     @Inject hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster live;
+    @Inject MessageService messages;
 
     /**
      * Ping every open tournament page that something changed. The send is
@@ -56,6 +59,16 @@ public class TournamentLifecycleService {
      * self-registering two bogus pairs. Idempotent once STARTED.
      */
     public Tournaments start(Tournaments t) {
+        return start(t, null);
+    }
+
+    /**
+     * {@link #start(Tournaments)} with the organiser's choice of how results
+     * are entered. {@code scoreEntry} null keeps the stored mode; otherwise it
+     * is applied once every guard has passed, so a refused start changes
+     * nothing. Also applied on the idempotent STARTED → STARTED call.
+     */
+    public Tournaments start(Tournaments t, ScoreEntryMode scoreEntry) {
         if (t.getStatus() == TournamentStatus.FINISHED) {
             throw ApiCodes.conflict("ALREADY_FINISHED");
         }
@@ -72,12 +85,40 @@ public class TournamentLifecycleService {
             throw ApiCodes.conflict("UNPAID_REQUIRED");
         }
 
+        boolean modeChanged = scoreEntry != null && scoreEntry != t.getScoreEntry();
+        if (modeChanged) {
+            t.setScoreEntry(scoreEntry);
+        }
+
         if (t.getStatus() != TournamentStatus.STARTED) {
             t.setStatus(TournamentStatus.STARTED);
             t.setStartedAt(OffsetDateTime.now());
             t.setUpdatedAt(OffsetDateTime.now());
             broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
+        } else if (modeChanged) {
+            t.setUpdatedAt(OffsetDateTime.now());
+            broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
         }
+        return t;
+    }
+
+    /**
+     * Switch how results are entered ({@code PATCH …/score-entry}), in DRAFT
+     * or mid-tournament. A FINISHED tournament is read-only: 409. Only the
+     * mode changes — stored matches keep whatever they were saved with, so a
+     * tournament can hold scored and winner-only matches side by side.
+     */
+    public Tournaments setScoreEntry(Tournaments t, ScoreEntryMode scoreEntry) {
+        if (t.getStatus() == TournamentStatus.FINISHED) {
+            throw new IllegalStateException(messages.t("tournament.scoreEntry.finished"));
+        }
+        if (scoreEntry != null && scoreEntry != t.getScoreEntry()) {
+            t.setScoreEntry(scoreEntry);
+            t.setUpdatedAt(OffsetDateTime.now());
+        }
+        // Broadcast even on a no-op: cheap, and it resyncs a second organiser
+        // tab that may be showing the other mode.
+        broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
         return t;
     }
 
@@ -207,24 +248,33 @@ public class TournamentLifecycleService {
 
     /**
      * Wipe the bracket and return the tournament to DRAFT. Pair rows
-     * survive with their stats zeroed and their elimination cleared;
-     * {@code extraLife} is deliberately left alone, since a repassage was
-     * paid for and shouldn't evaporate because the organiser redrew.
+     * survive with their stats zeroed and their elimination cleared.
+     *
+     * <p>Bought lives go too (2026-12-05, owner; they used to be kept):
+     * with no rounds left there is no loss a life could belong to, and a
+     * pair still flagged {@code extraLife} could never be sold one again
+     * ({@code repassage.alreadyPurchased}). The purchase rows are deleted
+     * with the flag, so the repasaž takings start from zero as well. The
+     * podium is cleared for the same reason the winner is.
      */
     public Tournaments reset(Tournaments t) {
         // Matches first, then rounds — the FK points that way.
         matchesRepo.deleteByTournament(t);
         roundsRepo.deleteByTournament(t);
+        repassageRepo.deleteByTournament(t);
 
         for (var p : pairRepo.findByTournament_Id(t.getId())) {
             p.setWins(0);
             p.setLosses(0);
             p.setEliminated(false);
+            p.setExtraLife(false);
         }
 
         t.setStatus(TournamentStatus.DRAFT);
         t.setStartedAt(null);
         t.setWinnerName(null);
+        t.setSecondPlaceName(null);
+        t.setThirdPlaceName(null);
         t.setUpdatedAt(OffsetDateTime.now());
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
         return t;

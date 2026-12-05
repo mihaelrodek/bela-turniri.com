@@ -8,7 +8,7 @@ import { listPairRequestsForTournament, type PairRequest } from "../api/pairRequ
 import { fetchBlokLinks, type OrganiserBlokLink } from "../api/blokLink"
 import { useAuth } from "../auth/authContextValue"
 import { qk, queryClient } from "../queryClient"
-import { subscribeToOutcomes, useOfflineQueue } from "./useOfflineQueue"
+import { hasQueuedMatchScore, subscribeToOutcomes, useOfflineQueue } from "./useOfflineQueue"
 import { useLiveSocket } from "./useLiveSocket"
 import { usePolling } from "./usePolling"
 import { useCanManageTournament } from "./useCanManageTournament"
@@ -79,6 +79,7 @@ export function mergeConfirmedScore(mx: MatchLocal, saved: MatchDto): MatchLocal
         _score2: saved.score2 != null ? String(saved.score2) : "",
         _dirty: false,
         _editing: false,
+        _winnerPick: undefined,
         _pending: false,
     }
 }
@@ -186,6 +187,7 @@ function mergeRounds(
                             _score2: om._score2,
                             _dirty: om._dirty,
                             _editing: om._editing,
+                            _winnerPick: om._winnerPick,
                         }
                     }
                     return {
@@ -254,7 +256,12 @@ export function useTournamentData(uuid: string | undefined) {
         // the organiser made, which is the order they will also be sent in.
         for (const op of pendingOps) {
             if (op.kind === "matchScore") {
-                m.set(op.payload.matchId, { score1: op.payload.score1, score2: op.payload.score2 })
+                m.set(op.payload.matchId, {
+                    score1: op.payload.score1,
+                    score2: op.payload.score2,
+                    winnerOnly: op.payload.winnerOnly,
+                    winnerPairId: op.payload.winnerPairId,
+                })
             }
         }
         return m
@@ -711,18 +718,23 @@ export function useTournamentData(uuid: string | undefined) {
             }
             if (op.kind === "matchScore") {
                 const saved = outcome.data as MatchDto
-                setRounds((rs): RoundLocal[] =>
-                    rs.map((r) =>
-                        r.id !== op.payload.roundId
-                            ? r
-                            : {
-                                ...r,
-                                matches: r.matches.map((mx): MatchLocal =>
-                                    mx.id !== op.payload.matchId ? mx : mergeConfirmedScore(mx, saved)
-                                ),
-                            }
+                // A later tap/score on the same table is still queued: the
+                // row already shows THAT one, so this earlier answer must not
+                // repaint it (it would flicker back, then forward again).
+                if (!hasQueuedMatchScore(uuid, op.payload.matchId)) {
+                    setRounds((rs): RoundLocal[] =>
+                        rs.map((r) =>
+                            r.id !== op.payload.roundId
+                                ? r
+                                : {
+                                    ...r,
+                                    matches: r.matches.map((mx): MatchLocal =>
+                                        mx.id !== op.payload.matchId ? mx : mergeConfirmedScore(mx, saved)
+                                    ),
+                                }
+                        )
                     )
-                )
+                }
                 cancelInFlight()
                 void fetchTournamentPairs(uuid, { silent: true })
                     .then((list) => setPairs((prev) => withPendingPaid(

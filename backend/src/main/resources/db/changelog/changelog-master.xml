@@ -229,4 +229,10 @@
     <!-- 2026-12-02: game_result_players.abandoned. Append-only. -->
     <include file="db/changelog/game_result_players_abandoned.xml" relativeToChangelogFile="false"/>
 
+    <!-- 2026-12-05: tournaments.score_entry (WINNER | SCORE). Append-only. -->
+    <include file="db/changelog/tournaments_score_entry.xml" relativeToChangelogFile="false"/>
+
+    <!-- 2026-12-05: preserve_matchmaking defaults to true. Append-only. -->
+    <include file="db/changelog/tournaments_preserve_matchmaking_default.xml" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

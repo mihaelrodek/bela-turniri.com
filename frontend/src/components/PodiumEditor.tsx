@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { Box, Card, HStack, NativeSelect, Stack, Text } from "@chakra-ui/react"
-import { FaMedal } from "react-icons/fa"
+import { Box, HStack, NativeSelect, Text } from "@chakra-ui/react"
+import { FaMedal, FaTrophy } from "react-icons/fa"
 import { setPodium } from "../api/tournaments"
 import { useTranslation } from "../i18n"
 import type { PairShort } from "../types/pairs"
@@ -76,63 +76,63 @@ export default function PodiumEditor({
         }
     }
 
-    return (
-        <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
-            <Card.Body p={{ base: "3", md: "4" }}>
-                <Stack gap="3">
-                    <Box>
-                        <Text fontFamily="heading" fontSize="sm" fontWeight="semibold" letterSpacing="-0.015em">
-                            {t("common.podium.title")}
-                        </Text>
-                        <Text fontSize="xs" color="fg.muted">
-                            {t("common.podium.description")}
-                        </Text>
-                    </Box>
+    const slot = (
+        which: "second" | "third",
+        value: string | null,
+        other: string | null,
+        onChange: (v: string) => void,
+    ) => (
+        <HStack gap="2" flex="1" minW={{ base: "full", sm: "240px" }}>
+            <HStack gap="1.5" flexShrink="0" color={which === "second" ? "fg.muted" : "tan"}>
+                <FaMedal size={14} />
+                <Text fontSize="xs" fontWeight="semibold" color="fg" whiteSpace="nowrap">
+                    {t(which === "second" ? "common.podium.second" : "common.podium.third")}
+                </Text>
+            </HStack>
+            <NativeSelect.Root size="xs" flex="1" minW="0" disabled={saving !== null}>
+                <NativeSelect.Field
+                    aria-label={t(which === "second" ? "common.podium.second" : "common.podium.third")}
+                    value={value ?? ""}
+                    onChange={(e) => onChange(e.target.value)}
+                    // An unset slot reads as a muted placeholder, a set one as a value.
+                    color={value ? "fg" : "fg.muted"}
+                >
+                    <option value="">{t("common.podium.notSet")}</option>
+                    {candidateNames
+                        .filter((n) => norm(n) !== norm(other))
+                        .map((n) => (
+                            <option key={n} value={n}>{n}</option>
+                        ))}
+                </NativeSelect.Field>
+                <NativeSelect.Indicator />
+            </NativeSelect.Root>
+        </HStack>
+    )
 
-                    <HStack gap="3" align="end" wrap="wrap">
-                        <Box flex="1" minW="200px">
-                            <HStack gap="2" mb="1" align="center">
-                                <Box color="fg.muted"><FaMedal size={14} /></Box>
-                                <Text fontSize="xs" fontWeight="medium">{t("common.podium.second")}</Text>
-                            </HStack>
-                            <NativeSelect.Root size="sm" disabled={saving !== null}>
-                                <NativeSelect.Field
-                                    value={secondPlaceName ?? ""}
-                                    onChange={(e) => changeSecond(e.target.value)}
-                                >
-                                    <option value="">{t("common.podium.notSet")}</option>
-                                    {candidateNames
-                                        .filter((n) => norm(n) !== norm(thirdPlaceName))
-                                        .map((n) => (
-                                            <option key={n} value={n}>{n}</option>
-                                        ))}
-                                </NativeSelect.Field>
-                                <NativeSelect.Indicator />
-                            </NativeSelect.Root>
-                        </Box>
-                        <Box flex="1" minW="200px">
-                            <HStack gap="2" mb="1" align="center">
-                                <Box color="tan"><FaMedal size={14} /></Box>
-                                <Text fontSize="xs" fontWeight="medium">{t("common.podium.third")}</Text>
-                            </HStack>
-                            <NativeSelect.Root size="sm" disabled={saving !== null}>
-                                <NativeSelect.Field
-                                    value={thirdPlaceName ?? ""}
-                                    onChange={(e) => changeThird(e.target.value)}
-                                >
-                                    <option value="">{t("common.podium.notSet")}</option>
-                                    {candidateNames
-                                        .filter((n) => norm(n) !== norm(secondPlaceName))
-                                        .map((n) => (
-                                            <option key={n} value={n}>{n}</option>
-                                        ))}
-                                </NativeSelect.Field>
-                                <NativeSelect.Indicator />
-                            </NativeSelect.Root>
-                        </Box>
-                    </HStack>
-                </Stack>
-            </Card.Body>
-        </Card.Root>
+    // One compact strip (2026-12-05, owner), the same weight as the
+    // "Popis parova je javno vidljiv" strip above it: title, then the two
+    // slots side by side. The long explanation moved into the title's tooltip.
+    return (
+        <HStack
+            gap="3"
+            rowGap="2"
+            wrap="wrap"
+            align="center"
+            px="3"
+            py="2"
+            rounded="l2"
+            bg="bg.panel"
+            borderWidth="1px"
+            borderColor="border.subtle"
+        >
+            <HStack gap="2" flexShrink="0" title={t("common.podium.description")}>
+                <Box color="yellow.fg"><FaTrophy size={14} /></Box>
+                <Text fontFamily="heading" fontSize="sm" fontWeight="semibold" letterSpacing="-0.015em">
+                    {t("common.podium.title")}
+                </Text>
+            </HStack>
+            {slot("second", secondPlaceName, thirdPlaceName, changeSecond)}
+            {slot("third", thirdPlaceName, secondPlaceName, changeThird)}
+        </HStack>
     )
 }

@@ -45,6 +45,18 @@ export async function drawManualRound(
 }
 
 /**
+ * A match result. Either exact scores, or (`winnerOnly`) just the winning
+ * pair: the server then ignores and nulls the scores, `winnerPairId` null
+ * clears the result. On the override endpoint `winnerPairId` must be set.
+ */
+export type MatchResultBody = {
+    score1: number | null
+    score2: number | null
+    winnerOnly?: boolean
+    winnerPairId?: number | null
+}
+
+/**
  * `opts.silent` suppresses both the success and the error toast. The
  * "finish whole round" action saves every table in one go and would
  * otherwise stack one toast per match; it reports a single summary itself.
@@ -59,7 +71,7 @@ export async function updateMatchScore(
     uuid: string,
     roundId: number,
     matchId: number,
-    body: { score1: number | null; score2: number | null },
+    body: MatchResultBody,
     opts?: { silent?: boolean; opId?: string }
 ): Promise<MatchDto> {
     const { data } = await http.put<MatchDto>(
@@ -99,7 +111,7 @@ export async function overrideMatchScore(
     uuid: string,
     roundId: number,
     matchId: number,
-    payload: { score1: number | null; score2: number | null }
+    payload: MatchResultBody
 ): Promise<RoundDto> {
     const res = await http.patch<RoundDto>(
         `/tournaments/${uuid}/rounds/${roundId}/matches/${matchId}/override-score`,

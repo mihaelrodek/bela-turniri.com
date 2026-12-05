@@ -77,5 +77,10 @@ public record TournamentDetailsResponse(
          */
         OffsetDateTime updatedAt,
         boolean pairsPublic,
-        Long registeredPairs
+        Long registeredPairs,
+        /**
+         * How results are entered: {@code "WINNER"} (only who won; matches
+         * carry null scores) or {@code "SCORE"} (exact result). Never null.
+         */
+        String scoreEntry
 ) {}

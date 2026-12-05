@@ -59,7 +59,7 @@ export default function FullscreenRoundBoard({
     const badgePadX = `${Math.round(z.padX * 0.6)}px`
     const badgePadY = `${Math.max(2, Math.round(z.padY * 0.3))}px`
 
-    const pairLine = (name: string, score: string, isWinner: boolean) => (
+    const pairLine = (name: string, score: string, isWinner: boolean, decided: boolean) => (
         <HStack gap={`${z.rowGap}px`} minW="0" align="center">
             {isWinner && (
                 /* react-icons default to 1em, so the medal scales with the
@@ -73,7 +73,7 @@ export default function FullscreenRoundBoard({
                 minW="0"
                 fontSize={nameSize}
                 fontWeight={isWinner ? "bold" : "medium"}
-                color={isWinner ? "green.fg" : "fg.ink"}
+                color={isWinner ? "green.fg" : decided ? "fg.muted" : "fg.ink"}
                 lineHeight="1.2"
                 /* Two lines, then ellipsis: long pair names must READ, but a
                    card in a grid row can't be allowed to grow without a
@@ -211,9 +211,9 @@ export default function FullscreenRoundBoard({
                             </Text>
                         ) : (
                             <>
-                                {pairLine(a, scoreA, aWon)}
+                                {pairLine(a, scoreA, aWon, winner != null)}
                                 <Box h="1px" bg="border.subtle" flexShrink={0} />
-                                {pairLine(b, scoreB, bWon)}
+                                {pairLine(b, scoreB, bWon, winner != null)}
                             </>
                         )}
                     </Box>

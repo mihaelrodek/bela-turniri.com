@@ -3,6 +3,7 @@ package hr.mrodek.apps.bela_turniri.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import hr.mrodek.apps.bela_turniri.dtos.*;
 import hr.mrodek.apps.bela_turniri.dtos.SelfRegisterPairRequest;
+import hr.mrodek.apps.bela_turniri.enums.ScoreEntryMode;
 import hr.mrodek.apps.bela_turniri.mappers.TournamentMapper;
 import hr.mrodek.apps.bela_turniri.model.Resources;
 import hr.mrodek.apps.bela_turniri.model.Tournaments;
@@ -382,8 +383,13 @@ public class TournamentController {
     @Path("/{uuid}/start")
     @Authenticated
     @Transactional
-    public Response startTournament(@PathParam("uuid") String uuid) {
-        Tournaments t = lifecycleService.start(access.loadForEdit(uuid));
+    public Response startTournament(@PathParam("uuid") String uuid,
+                                    @Valid StartTournamentRequest req) {
+        // The body is optional (2026-12-05): none, or scoreEntry null, keeps
+        // the stored result-entry mode — the pre-existing body-less call.
+        ScoreEntryMode mode = (req == null || req.scoreEntry() == null)
+                ? null : ScoreEntryMode.valueOf(req.scoreEntry());
+        Tournaments t = lifecycleService.start(access.loadForEdit(uuid), mode);
         return Response.ok(tournamentMapper.toDetails(t)).build();
     }
 
@@ -447,6 +453,24 @@ public class TournamentController {
         t.setPreserveMatchmaking(body.preserveMatchmaking());
         t.setUpdatedAt(OffsetDateTime.now());
         return Response.ok(tournamentMapper.toDetails(t)).build();
+    }
+
+    /**
+     * Switch how results are entered — {@code WINNER} or {@code SCORE} —
+     * before or during play (2026-12-05). Organiser/admin only; 409 once
+     * FINISHED. Existing matches are never rewritten.
+     */
+    @PATCH
+    @Path("/{uuid}/score-entry")
+    @Authenticated
+    @Transactional
+    public Response setScoreEntry(
+            @PathParam("uuid") String uuid,
+            @Valid @jakarta.validation.constraints.NotNull(message = "validation.scoreEntry.required") ScoreEntryRequest body
+    ) {
+        Tournaments t = lifecycleService.setScoreEntry(
+                access.loadForEdit(uuid), ScoreEntryMode.valueOf(body.scoreEntry()));
+        return Response.ok(tournamentMapper.toDetails(t, pairRepo.countActiveByTournament_Id(t.getId()))).build();
     }
 
     /* ===================== Read ===================== */

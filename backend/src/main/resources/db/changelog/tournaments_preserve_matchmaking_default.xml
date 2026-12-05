@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      The draw avoids repeat opponents BY DEFAULT (owner, 2026-12-05): the
+      column defaulted to false, so unless the organiser found the switch even
+      round 2 could repeat round 1. New rows default to true, and tournaments
+      not started yet (DRAFT) are switched on too - nothing has been drawn for
+      them. STARTED / FINISHED rows keep what they were played with.
+    -->
+    <changeSet id="2026-12-05-tournaments-preserve-matchmaking-default" author="mrodek">
+        <addDefaultValue tableName="tournaments" columnName="preserve_matchmaking" defaultValueBoolean="true"/>
+        <update tableName="tournaments">
+            <column name="preserve_matchmaking" valueBoolean="true"/>
+            <where>status = 'DRAFT'</where>
+        </update>
+    </changeSet>
+
+</databaseChangeLog>

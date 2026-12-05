@@ -21,6 +21,7 @@ import hr.mrodek.apps.bela_turniri.repository.RoundsRepository;
 import hr.mrodek.apps.bela_turniri.repository.TournamentsRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 
 import java.time.OffsetDateTime;
@@ -48,6 +49,8 @@ import java.util.stream.Collectors;
 @ApplicationScoped
 public class RoundService {
 
+    @Inject
+    hr.mrodek.apps.bela_turniri.repository.RepassagePurchaseRepository repassageRepo;
     @Inject
     TournamentAccess access;
     @Inject
@@ -163,12 +166,20 @@ public class RoundService {
     @Transactional
     public RoundDto drawNextRound(String uuid) {
         Tournaments t = requireTournament(uuid);
+        lockAndAssertDrawable(t);
 
+        // The previous round, read before the new one exists: its BYE pair
+        // may not sit out again and plays at table 1 (owner, 2026-12-05).
+        Long previousRoundId = roundsRepo.findTopByTournamentOrderByNumberDesc(t)
+                .map(Rounds::getId).orElse(null);
         int nextNumber = nextRoundNumber(t);
 
-        // Active pairs (not eliminated)
+        // Active pairs (not eliminated). Sorted by id so the shuffle's input
+        // never depends on the order the database happens to return.
         List<Pairs> active = pairsRepo.findByTournament_Id(t.getId())
-                .stream().filter(p -> !p.isEliminated()).toList();
+                .stream().filter(p -> !p.isEliminated())
+                .sorted(Comparator.comparing(Pairs::getId))
+                .toList();
 
         if (active.size() < 2) throw new IllegalStateException(messages.t("round.draw.notEnoughPairs"));
 
@@ -177,21 +188,29 @@ public class RoundService {
 
         // Unordered pairings that already happened (exclude BYEs)
         Set<String> played = new HashSet<>();
-        // Collect who already received a BYE (either side, defensive)
-        Set<Long> byeRecipients = new HashSet<>();
+        // How many BYEs each pair has had (either side, defensive), and who
+        // had one in the previous round.
+        Map<Long, Integer> byeCounts = new HashMap<>();
+        Set<Long> lastRoundByes = new HashSet<>();
         for (Matches m : history) {
             if (m.getPair1() != null && m.getPair2() != null) {
                 played.add(RoundPairing.pairKey(m.getPair1().getId(), m.getPair2().getId()));
+                continue;
             }
-            if (m.getPair1() != null && m.getPair2() == null) byeRecipients.add(m.getPair1().getId());
-            if (m.getPair2() != null && m.getPair1() == null) byeRecipients.add(m.getPair2().getId());
+            Pairs alone = m.getPair1() != null ? m.getPair1() : m.getPair2();
+            if (alone == null) continue;
+            byeCounts.merge(alone.getId(), 1, Integer::sum);
+            if (previousRoundId != null && m.getRound() != null
+                    && Objects.equals(m.getRound().getId(), previousRoundId)) {
+                lastRoundByes.add(alone.getId());
+            }
         }
 
         // The algorithm works on ids only; the randomness lives here so the
         // pure part stays testable (see RoundPairing's determinism note).
         List<Long> activeIds = active.stream().map(Pairs::getId).toList();
         RoundPairing.Plan plan = RoundPairing.plan(
-                activeIds, played, byeRecipients, t.isPreserveMatchmaking(), new Random());
+                activeIds, played, byeCounts, lastRoundByes, t.isPreserveMatchmaking(), new Random());
 
         // ===== Persist round + matches =====
         Map<Long, Pairs> byId = new HashMap<>();
@@ -199,6 +218,8 @@ public class RoundService {
 
         Rounds round = newRound(t, nextNumber);
 
+        // Tables 1..n in plan order — the plan already lists the previous
+        // round's BYE pair first — and the BYE row, if any, last.
         int tableNo = 1;
         List<Matches> toSave = new ArrayList<>();
         for (RoundPairing.Matchup ab : plan.pairs()) {
@@ -249,6 +270,8 @@ public class RoundService {
             throw new IllegalStateException(messages.t("round.manual.tournamentFinished"));
         }
 
+        lockAndAssertDrawable(t);
+
         if (req == null || req.matches() == null || req.matches().isEmpty()) {
             throw new IllegalStateException(messages.t("round.manual.atLeastOneMatch"));
         }
@@ -263,9 +286,19 @@ public class RoundService {
         // Track which pair IDs the request already uses — catches both
         // duplicate-in-same-match and reused-across-matches in one pass.
         Set<Long> usedIds = new HashSet<>();
+        // (round_id, table_no) is unique in the database: a repeated table
+        // used to surface as a 500 at commit instead of a readable 400.
+        Set<Integer> usedTables = new HashSet<>();
         for (ManualRoundRequest.Match m : req.matches()) {
             if (m == null || m.pair1Id() == null || m.tableNo() == null) {
                 throw new IllegalStateException(messages.t("round.manual.matchFieldsRequired"));
+            }
+            if (m.tableNo() < 1) {
+                throw new IllegalArgumentException(messages.t("round.manual.tableInvalid"));
+            }
+            if (!usedTables.add(m.tableNo())) {
+                throw new IllegalArgumentException(messages.t("round.manual.tableDuplicated",
+                        String.valueOf(m.tableNo())));
             }
             Pairs p1 = pairsById.get(m.pair1Id());
             if (p1 == null) {
@@ -329,50 +362,16 @@ public class RoundService {
                 .filter(x -> Objects.equals(x.getRound().getId(), r.getId()))
                 .orElseThrow(() -> new NoSuchElementException(messages.t("match.notFound")));
 
-        Integer s1 = req.score1();
-        Integer s2 = req.score2();
-
         // Remember the old finished/winner state so we can push the loser
         // exactly when this call introduces a NEW loss (fresh finish or
         // a re-score that flipped the winner).
         boolean wasFinished = m.getStatus() == MatchStatus.FINISHED;
         Long prevWinnerId = (m.getWinnerPair() != null) ? m.getWinnerPair().getId() : null;
 
-        m.setScore1(s1);
-        m.setScore2(s2);
-
-        // if both scores present & not equal -> finish and update stats
-        if (s1 != null && s2 != null && !Objects.equals(s1, s2) && m.getPair1() != null && m.getPair2() != null) {
-            Pairs winner = (s1 > s2) ? m.getPair1() : m.getPair2();
-            Pairs loser = (s1 > s2) ? m.getPair2() : m.getPair1();
-
-            // If previously finished with different winner, revert old stats first
-            if (m.getStatus() == MatchStatus.FINISHED && m.getWinnerPair() != null) {
-                Pairs prevWinner = m.getWinnerPair();
-                Pairs prevLoser = (Objects.equals(prevWinner.getId(), m.getPair1().getId())) ? m.getPair2() : m.getPair1();
-                // revert
-                if (prevWinner.getWins() > 0) prevWinner.setWins(prevWinner.getWins() - 1);
-                if (prevLoser.getLosses() > 0) prevLoser.setLosses(prevLoser.getLosses() - 1);
-                // elimination may flip back if losses now 0
-                if (prevLoser.getLosses() == 0) prevLoser.setEliminated(false);
-                pairsRepo.save(prevWinner);
-                pairsRepo.save(prevLoser);
-            }
-
-            // apply new
-            m.setWinnerPair(winner);
-            m.setStatus(MatchStatus.FINISHED);
-
-            winner.setWins(winner.getWins() + 1);
-            loser.setLosses(loser.getLosses() + 1);
-            loser.setEliminated(true); // eliminated immediately after 1st loss; extra life can revive later
-
-            pairsRepo.save(winner);
-            pairsRepo.save(loser);
+        if (req.wantsWinnerOnly()) {
+            applyWinnerOnly(m, req.winnerPairId());
         } else {
-            // no decisive result -> mark scheduled & clear winner
-            m.setWinnerPair(null);
-            m.setStatus(MatchStatus.SCHEDULED);
+            applyScore(m, req.score1(), req.score2());
         }
 
         matchesRepo.save(m);
@@ -432,6 +431,16 @@ public class RoundService {
         matchesRepo.deleteByRound(r);
         roundsRepo.delete(r);
 
+        // 1b) Lives bought after a loss in THIS round go with it (2026-12-05,
+        //     owner): the loss is gone, and a pair left flagged extraLife
+        //     could never be sold a life again. Lives from earlier rounds
+        //     stay — those losses still stand. Before the recompute, which
+        //     reads extraLife for the elimination rule.
+        for (var rp : repassageRepo.findByTournamentAndRoundNumber(t, r.getNumber())) {
+            rp.getPair().setExtraLife(false);
+            repassageRepo.delete(rp);
+        }
+
         // 2) Recompute ALL pairs' wins/losses/elimination from the remaining
         //    FINISHED matches. BYEs contribute nothing here — a walkover is
         //    not a win the standings should show after a reset.
@@ -469,6 +478,11 @@ public class RoundService {
             Integer s2 = m.getScore2();
 
             if (s1 == null || s2 == null || Objects.equals(s1, s2)) {
+                // Winner-only result (2026-12-05): no scores, but decided —
+                // its stats were applied when the winner was marked.
+                if (m.getStatus() == MatchStatus.FINISHED && m.getWinnerPair() != null) {
+                    continue;
+                }
                 throw new IllegalStateException(messages.t("round.finish.scoresRequired"));
             }
 
@@ -526,8 +540,19 @@ public class RoundService {
             throw new IllegalArgumentException(messages.t("match.notInRound"));
         }
 
-        Integer s1 = req.score1();
-        Integer s2 = req.score2();
+        // Winner-only correction of a completed round: a winner is required
+        // (there is no "clear" here), and it must sit at this table. Checked
+        // before anything is written.
+        Pairs onlyWinner = null;
+        if (req.wantsWinnerOnly()) {
+            if (req.winnerPairId() == null) {
+                throw new IllegalArgumentException(messages.t("match.winnerRequired"));
+            }
+            onlyWinner = resolveWinner(match, req.winnerPairId());
+        }
+
+        Integer s1 = req.wantsWinnerOnly() ? null : req.score1();
+        Integer s2 = req.wantsWinnerOnly() ? null : req.score2();
 
         // Capture old state so we know whether this override actually
         // introduces a new loss for someone (vs. a no-op or unscore).
@@ -541,6 +566,10 @@ public class RoundService {
         if (match.getPair2() == null) {
             match.setStatus(MatchStatus.FINISHED);
             match.setWinnerPair(match.getPair1());
+        } else if (onlyWinner != null) {
+            // Stats are rebuilt from winnerPair by recomputePairStats below.
+            match.setStatus(MatchStatus.FINISHED);
+            match.setWinnerPair(onlyWinner);
         } else if (s1 != null && s2 != null && !s1.equals(s2)) {
             match.setStatus(MatchStatus.FINISHED);
             match.setWinnerPair(s1 > s2 ? match.getPair1() : match.getPair2());
@@ -582,6 +611,130 @@ public class RoundService {
     /* ===================== helpers ===================== */
 
     /**
+     * The score path of {@link #updateMatchScore} — behaviour as before
+     * winner-only entry: two different numbers on a two-pair match finish it
+     * (reverting a previous result first); anything else puts it back to
+     * SCHEDULED with no winner, reverting a previous result's stats too.
+     */
+    private void applyScore(Matches m, Integer s1, Integer s2) {
+        m.setScore1(s1);
+        m.setScore2(s2);
+
+        // if both scores present & not equal -> finish and update stats
+        if (s1 != null && s2 != null && !Objects.equals(s1, s2) && m.getPair1() != null && m.getPair2() != null) {
+            Pairs winner = (s1 > s2) ? m.getPair1() : m.getPair2();
+            Pairs loser = (s1 > s2) ? m.getPair2() : m.getPair1();
+
+            // If previously finished with different winner, revert old stats first
+            revertFinishedStats(m);
+            applyWin(m, winner, loser);
+        } else {
+            // no decisive result -> mark scheduled & clear winner. A previous
+            // result's win/loss goes with it (2026-12-05): it used to stay on
+            // the pairs, so wiping or tying a finished score left a loss (and
+            // an elimination) that no match accounted for.
+            revertFinishedStats(m);
+            m.setWinnerPair(null);
+            m.setStatus(MatchStatus.SCHEDULED);
+        }
+    }
+
+    /**
+     * Winner-only path of {@link #updateMatchScore} (2026-12-05). Scores are
+     * always stored as null.
+     *
+     * <ul>
+     *   <li>{@code winnerPairId} set: must be pair1 or pair2 (400 otherwise).
+     *       The match finishes with that winner and the stats move exactly as
+     *       a score save producing the same winner would — a previous,
+     *       different winner is reverted first. Re-marking the winner the
+     *       match already has changes no stats (so a retry or a mode switch
+     *       cannot re-eliminate a pair that bought a life since).</li>
+     *   <li>{@code winnerPairId} null: the result is cleared — SCHEDULED, no
+     *       winner, the previous result's stats reverted.</li>
+     *   <li>BYE row (no pair2): finished for pair1 or cleared; never stats,
+     *       same as everywhere else a walkover is handled.</li>
+     * </ul>
+     */
+    private void applyWinnerOnly(Matches m, Long winnerPairId) {
+        Pairs winner = resolveWinner(m, winnerPairId);
+
+        m.setScore1(null);
+        m.setScore2(null);
+
+        if (m.getPair2() == null) {
+            m.setWinnerPair(winner);
+            m.setStatus(winner != null ? MatchStatus.FINISHED : MatchStatus.SCHEDULED);
+            return;
+        }
+
+        if (winner != null
+                && m.getStatus() == MatchStatus.FINISHED
+                && m.getWinnerPair() != null
+                && Objects.equals(m.getWinnerPair().getId(), winner.getId())) {
+            return; // same result, only the scores were dropped
+        }
+
+        revertFinishedStats(m);
+        if (winner != null) {
+            Pairs loser = Objects.equals(winner.getId(), m.getPair1().getId()) ? m.getPair2() : m.getPair1();
+            applyWin(m, winner, loser);
+        } else {
+            m.setWinnerPair(null);
+            m.setStatus(MatchStatus.SCHEDULED);
+        }
+    }
+
+    /**
+     * The pair {@code winnerPairId} names at this table, or null for a null
+     * id. Anything that is neither pair1 nor pair2 is a 400.
+     */
+    private Pairs resolveWinner(Matches m, Long winnerPairId) {
+        if (winnerPairId == null) return null;
+        if (m.getPair1() != null && Objects.equals(m.getPair1().getId(), winnerPairId)) return m.getPair1();
+        if (m.getPair2() != null && Objects.equals(m.getPair2().getId(), winnerPairId)) return m.getPair2();
+        throw new IllegalArgumentException(messages.t("match.winnerNotInMatch"));
+    }
+
+    /**
+     * Undo the wins/losses a FINISHED two-pair match credited, before its
+     * result is replaced or cleared. No-op for an unfinished match, a match
+     * without a winner, or a BYE.
+     */
+    private void revertFinishedStats(Matches m) {
+        if (m.getStatus() != MatchStatus.FINISHED || m.getWinnerPair() == null
+                || m.getPair1() == null || m.getPair2() == null) {
+            return;
+        }
+        Pairs prevWinner = m.getWinnerPair();
+        Pairs prevLoser = (Objects.equals(prevWinner.getId(), m.getPair1().getId())) ? m.getPair2() : m.getPair1();
+        // revert
+        if (prevWinner.getWins() > 0) prevWinner.setWins(prevWinner.getWins() - 1);
+        if (prevLoser.getLosses() > 0) prevLoser.setLosses(prevLoser.getLosses() - 1);
+        // Elimination follows the same rule as recomputePairStats: out on two
+        // losses, or on one without a bought life. (It used to clear only at
+        // zero losses, so a pair with a life stayed out after its second
+        // loss was taken back.)
+        int losses = prevLoser.getLosses();
+        prevLoser.setEliminated(losses >= 2 || (losses >= 1 && !prevLoser.isExtraLife()));
+        pairsRepo.save(prevWinner);
+        pairsRepo.save(prevLoser);
+    }
+
+    /** Finish {@code m} for {@code winner} and credit the win and the loss. */
+    private void applyWin(Matches m, Pairs winner, Pairs loser) {
+        m.setWinnerPair(winner);
+        m.setStatus(MatchStatus.FINISHED);
+
+        winner.setWins(winner.getWins() + 1);
+        loser.setLosses(loser.getLosses() + 1);
+        loser.setEliminated(true); // eliminated immediately after 1st loss; extra life can revive later
+
+        pairsRepo.save(winner);
+        pairsRepo.save(loser);
+    }
+
+    /**
      * Map matches and stamp {@code hasDrinks} (one query for the batch). The
      * SPA needs it to keep the bill control on a table that already has drinks
      * after the price list was emptied. Organiser/admin only: the callers are
@@ -594,6 +747,33 @@ public class RoundService {
         return dtos.stream()
                 .map(d -> d.withHasDrinks(withDrinks.contains(d.id())))
                 .toList();
+    }
+
+    /**
+     * Preconditions shared by the automatic and the manual draw (2026-12-05).
+     *
+     * <p>The tournament row is locked first ({@code SELECT … FOR UPDATE}), so
+     * two organisers pressing "draw" at the same moment are served one after
+     * the other: the second one then sees the round the first one created
+     * and is refused below, instead of failing on the (tournament, number)
+     * unique constraint with a 500 — or, a moment later, drawing a second
+     * round on top of the first.
+     *
+     * <p>Refused (409): a FINISHED tournament, and any round that is not yet
+     * COMPLETED — its winners and losers are not known, so every pair still
+     * playing it would be drawn again. Mirrors the SPA's {@code
+     * canCreateRound} (no ongoing round), which until now was the only guard.
+     */
+    private void lockAndAssertDrawable(Tournaments t) {
+        tournamentsRepo.getEntityManager().lock(t, LockModeType.PESSIMISTIC_WRITE);
+        if (t.getStatus() == TournamentStatus.FINISHED) {
+            throw new IllegalStateException(messages.t("round.draw.tournamentFinished"));
+        }
+        boolean open = roundsRepo.findByTournament_Id(t.getId()).stream()
+                .anyMatch(r -> r.getStatus() != RoundStatus.COMPLETED);
+        if (open) {
+            throw new IllegalStateException(messages.t("round.draw.roundInProgress"));
+        }
     }
 
     private int nextRoundNumber(Tournaments t) {

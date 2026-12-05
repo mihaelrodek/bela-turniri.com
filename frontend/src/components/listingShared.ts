@@ -193,6 +193,29 @@ export function sortNeedsLocation(mode: SortMode): boolean {
     return mode === "distance_asc"
 }
 
+/** Local calendar day of a start instant, or null without a usable date. */
+function dayKey(t: ListingTournament): string | null {
+    if (!t.startAt) return null
+    const d = new Date(t.startAt)
+    if (Number.isNaN(d.getTime())) return null
+    return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+}
+
+/**
+ * Date orderings only (2026-12-05, owner): among tournaments announced for
+ * the SAME day, the ones being played right now come first — on a Saturday
+ * with eight tournaments the running ones were scattered between those that
+ * had not started. Returns 0 for different days, so the day order is untouched.
+ */
+function liveFirstSameDay(a: ListingTournament, b: ListingTournament): number {
+    const aLive = a.status === "STARTED"
+    const bLive = b.status === "STARTED"
+    if (aLive === bLive) return 0
+    const ka = dayKey(a)
+    if (ka === null || ka !== dayKey(b)) return 0
+    return aLive ? -1 : 1
+}
+
 export function sortTournaments(
     list: readonly ListingTournament[],
     mode: SortMode,
@@ -206,7 +229,7 @@ export function sortTournaments(
 
     switch (mode) {
         case "date_desc":
-            return arr.sort((a, b) => dateOf(b) - dateOf(a))
+            return arr.sort((a, b) => liveFirstSameDay(a, b) || dateOf(b) - dateOf(a))
         case "price_asc":
             return arr.sort((a, b) => {
                 const ap = typeof a.entryPrice === "number" ? a.entryPrice : Number.POSITIVE_INFINITY
@@ -233,7 +256,7 @@ export function sortTournaments(
             })
         case "date_asc":
         default:
-            return arr.sort((a, b) => dateOf(a) - dateOf(b))
+            return arr.sort((a, b) => liveFirstSameDay(a, b) || dateOf(a) - dateOf(b))
     }
 }
 

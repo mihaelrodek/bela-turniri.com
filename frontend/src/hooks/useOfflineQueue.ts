@@ -67,7 +67,15 @@ const RETRY_MAX_MS = 60_000
 
 /** Payload shape per operation kind. */
 type PayloadMap = {
-    matchScore: { roundId: number; matchId: number; score1: number | null; score2: number | null }
+    matchScore: {
+        roundId: number
+        matchId: number
+        score1: number | null
+        score2: number | null
+        /** "Samo pobjednik" save: scores are ignored, `winnerPairId` null clears. */
+        winnerOnly?: boolean
+        winnerPairId?: number | null
+    }
     billAddDrink: { matchId: number; priceId: number; quantity: number }
     billRemoveDrink: { matchId: number; drinkId: number }
     billPay: { matchId: number }
@@ -444,7 +452,14 @@ async function send(op: QueuedOp): Promise<unknown> {
         case "matchScore":
             return await updateMatchScore(
                 op.tournamentUuid, op.payload.roundId, op.payload.matchId,
-                { score1: op.payload.score1, score2: op.payload.score2 },
+                op.payload.winnerOnly
+                    ? {
+                        score1: null,
+                        score2: null,
+                        winnerOnly: true,
+                        winnerPairId: op.payload.winnerPairId ?? null,
+                    }
+                    : { score1: op.payload.score1, score2: op.payload.score2 },
                 { silent: true, opId: op.opId },
             )
         case "billAddDrink":
@@ -737,6 +752,17 @@ function discardAll() {
 }
 
 /** Subscribe to per-operation outcomes. Returns an unsubscribe function. */
+/**
+ * True while another score/winner save for this match is still queued. The
+ * outcome handler uses it so the confirmation of an EARLIER tap never repaints
+ * a row that a LATER tap has already moved on (last tap wins on screen too).
+ */
+export function hasQueuedMatchScore(tournamentUuid: string, matchId: number): boolean {
+    return ops.some(
+        (o) => o.kind === "matchScore" && o.tournamentUuid === tournamentUuid && o.payload.matchId === matchId,
+    )
+}
+
 export function subscribeToOutcomes(fn: OutcomeListener): () => void {
     ensureWired()
     outcomeListeners.add(fn)

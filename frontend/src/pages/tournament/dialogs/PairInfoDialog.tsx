@@ -181,9 +181,11 @@ export default function PairInfoDialog({
                                                         </Text>
                                                     </HStack>
                                                     <HStack gap="2" flexShrink={0}>
-                                                        {!x.isBye && x.isFinished && (
+                                                        {/* A "samo pobjednik" result has no score: the
+                                                            badge alone says win/loss, never "— : —". */}
+                                                        {!x.isBye && x.isFinished && (x.myScore != null || x.oppScore != null) && (
                                                             <Text fontWeight="semibold" fontSize="sm" fontFamily="mono" fontVariantNumeric="tabular-nums">
-                                                                {x.myScore ?? "—"} : {x.oppScore ?? "—"}
+                                                                {x.myScore ?? 0} : {x.oppScore ?? 0}
                                                             </Text>
                                                         )}
                                                         {x.isBye ? (
