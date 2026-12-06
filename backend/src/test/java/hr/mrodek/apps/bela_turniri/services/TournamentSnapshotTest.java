@@ -34,6 +34,7 @@ class TournamentSnapshotTest {
     @Inject MatchesRepository matchesRepo;
     @Inject TournamentSnapshotRepository snapshotRepo;
     @Inject TournamentLifecycleService lifecycle;
+    @Inject RoundService roundService;
 
     private Long tournamentId;
 
@@ -113,6 +114,67 @@ class TournamentSnapshotTest {
         QuarkusTransaction.requiringNew().run(() -> lifecycle.reset(tournamentsRepo.findById(tournamentId)));
         QuarkusTransaction.requiringNew().run(() ->
                 assertEquals(1, snapshotRepo.findByTournamentId(tournamentId).size()));
+    }
+
+    /**
+     * The snapshot loads every match of the tournament; the round reset then
+     * removes the round those matches point at. Regression (2026-12-06): the
+     * flush threw TransientPropertyValueException and the reset was refused.
+     */
+    @Test
+    void roundResetWorksAfterTheSnapshotLoadedItsMatches() {
+        String suffix = UUID.randomUUID().toString();
+        UUID uuid = UUID.randomUUID();
+        Long[] roundId = new Long[1];
+        tournamentId = QuarkusTransaction.requiringNew().call(() -> {
+            Tournaments t = new Tournaments();
+            t.setUuid(uuid);
+            t.setName("Snapshot runda " + suffix);
+            t.setStartAt(OffsetDateTime.now().minusHours(3));
+            t.setStatus(TournamentStatus.STARTED);
+            tournamentsRepo.persist(t);
+
+            Pairs a = pair(t, "Ana i Iva " + suffix);
+            Pairs b = pair(t, "Marko i Luka " + suffix);
+            a.setWins(1);
+            b.setLosses(1);
+            b.setEliminated(true);
+
+            Rounds r = new Rounds();
+            r.setTournament(t);
+            r.setNumber(1);
+            r.setStatus(RoundStatus.COMPLETED);
+            r.setCreatedAt(OffsetDateTime.now());
+            roundsRepo.persist(r);
+            roundId[0] = r.getId();
+
+            Matches m = new Matches();
+            m.setTournament(t);
+            m.setRound(r);
+            m.setTableNo(1);
+            m.setPair1(a);
+            m.setPair2(b);
+            m.setScore1(2);
+            m.setScore2(1);
+            m.setWinnerPair(a);
+            m.setStatus(MatchStatus.FINISHED);
+            matchesRepo.persist(m);
+            return t.getId();
+        });
+
+        roundService.hardResetRound(uuid.toString(), roundId[0]);
+
+        QuarkusTransaction.requiringNew().run(() -> {
+            assertTrue(roundsRepo.findByTournament_Id(tournamentId).isEmpty(), "the round is gone");
+            assertTrue(matchesRepo.findByTournament_Id(tournamentId).isEmpty(), "and so are its matches");
+            var snaps = snapshotRepo.findByTournamentId(tournamentId);
+            assertEquals(1, snaps.size());
+            assertEquals(TournamentSnapshotService.ROUND_RESET, snaps.get(0).getReason());
+            for (Pairs p : pairsRepo.findByTournament_Id(tournamentId)) {
+                assertEquals(0, p.getWins());
+                assertEquals(0, p.getLosses());
+            }
+        });
     }
 
     private Pairs pair(Tournaments t, String name) {

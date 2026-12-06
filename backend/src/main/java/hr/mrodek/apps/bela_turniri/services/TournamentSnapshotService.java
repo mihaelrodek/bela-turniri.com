@@ -143,6 +143,17 @@ public class TournamentSnapshotService {
         s.setPayload(root);
         snapshotRepo.save(s);
 
+        // The matches and drinks were loaded only to be copied. Both resets
+        // remove them with bulk deletes, which leave a loaded entity managed;
+        // the round reset then removes the round itself, and the next flush
+        // found a live match pointing at it and threw
+        // TransientPropertyValueException (2026-12-06). Flush first, so
+        // nothing a caller changed before the snapshot is lost.
+        var em = matchesRepo.getEntityManager();
+        em.flush();
+        drinksByMatch.values().forEach(list -> list.forEach(em::detach));
+        allMatches.forEach(em::detach);
+
         // Who reset what, in the application log as well (the AUTHZ lines
         // only cover refusals).
         LOG.warnf("RESET %s tournament=%s (%s) round=%s by uid=%s name=%s rounds=%d matches=%d",
