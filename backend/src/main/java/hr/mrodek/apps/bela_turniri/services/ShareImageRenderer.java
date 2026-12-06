@@ -252,7 +252,7 @@ public class ShareImageRenderer {
         }
     }
 
-    private BufferedImage loadLogo() throws IOException {
+    static BufferedImage loadLogo() throws IOException {
         try (InputStream in = ShareImageRenderer.class.getResourceAsStream(LOGO_RESOURCE)) {
             if (in == null) {
                 throw new UncheckedIOException(new IOException("Missing classpath resource " + LOGO_RESOURCE));
@@ -267,7 +267,7 @@ public class ShareImageRenderer {
      * hard-broken by character so pathological input (one absurdly long
      * "word") never blows past the box.
      */
-    private static List<String> wrap(FontMetrics fm, String text, int maxWidth, int maxLines) {
+    static List<String> wrap(FontMetrics fm, String text, int maxWidth, int maxLines) {
         List<String> lines = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         for (String word : text.split("\\s+")) {
@@ -305,7 +305,7 @@ public class ShareImageRenderer {
     }
 
     /** Trim {@code text} to fit {@code maxWidth}, appending "…" if it had to cut. */
-    private static String ellipsize(FontMetrics fm, String text, int maxWidth) {
+    static String ellipsize(FontMetrics fm, String text, int maxWidth) {
         if (fm.stringWidth(text) <= maxWidth) return text;
         String ellipsis = "…";
         int lo = 0, hi = text.length();

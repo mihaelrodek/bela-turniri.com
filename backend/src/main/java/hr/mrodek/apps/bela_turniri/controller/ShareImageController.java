@@ -1,7 +1,9 @@
 package hr.mrodek.apps.bela_turniri.controller;
 
 import hr.mrodek.apps.bela_turniri.model.Tournaments;
+import hr.mrodek.apps.bela_turniri.services.ResultsImageRenderer;
 import hr.mrodek.apps.bela_turniri.services.ShareImageRenderer;
+import jakarta.ws.rs.NotFoundException;
 import hr.mrodek.apps.bela_turniri.services.TournamentAccess;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
@@ -43,6 +45,7 @@ public class ShareImageController {
 
     @Inject TournamentAccess access;
     @Inject ShareImageRenderer renderer;
+    @Inject ResultsImageRenderer resultsRenderer;
 
     @ConfigProperty(name = "app.public-base-url", defaultValue = "https://bela-turniri.com")
     String publicBaseUrl;
@@ -104,6 +107,80 @@ public class ShareImageController {
             @HeaderParam("If-None-Match") String ifNoneMatch
     ) {
         return shareImage(idOrSlug, ifNoneMatch);
+    }
+
+    /**
+     * Link-preview card of a tournament WITH a podium (2026-12-06): name plus
+     * the top three pairs, 1200×630. Its own URL, not a second face of
+     * {@code share-image.png}: chat apps cache a preview image by URL, so the
+     * results must not hide behind the address they already fetched before
+     * the tournament was played. Without a podium it is the ordinary card.
+     */
+    @GET
+    @Path("/{idOrSlug}/results-card.png")
+    @Produces("image/png")
+    public Response resultsCard(
+            @PathParam("idOrSlug") String idOrSlug,
+            @HeaderParam("If-None-Match") String ifNoneMatch
+    ) {
+        Tournaments t = access.load(idOrSlug);
+        if (!ResultsImageRenderer.hasPodium(t.getWinnerName(), t.getSecondPlaceName(), t.getThirdPlaceName())) {
+            return shareImage(idOrSlug, ifNoneMatch);
+        }
+        String stamp = t.getUpdatedAt() != null ? t.getUpdatedAt().toString() : "none";
+        String etag = "\"" + shareImageEtag(t.getId(), "results-card|" + stamp) + "\"";
+        if (ifNoneMatch != null && etagMatches(ifNoneMatch, etag)) {
+            return Response.status(Response.Status.NOT_MODIFIED)
+                    .header("Cache-Control", CACHE_CONTROL)
+                    .header("ETag", etag)
+                    .build();
+        }
+        try {
+            byte[] png = resultsRenderer.renderShareCached(t.getId(), stamp, t.getName(), t.getStartAt(),
+                    t.getLocation(), t.getWinnerName(), t.getSecondPlaceName(), t.getThirdPlaceName());
+            return Response.ok(png)
+                    .header("Cache-Control", CACHE_CONTROL)
+                    .header("ETag", etag)
+                    .build();
+        } catch (RuntimeException e) {
+            LOG.errorf(e, "Failed to render results card for tournament id=%s", t.getId());
+            return shareImage(idOrSlug, ifNoneMatch);
+        }
+    }
+
+    /**
+     * The downloadable results picture behind the SPA's "Preuzmi" button
+     * (2026-12-06): 1080×1350, name, top three pairs and the QR code of the
+     * tournament page. 404 while the tournament has no podium.
+     */
+    @GET
+    @Path("/{idOrSlug}/results.png")
+    @Produces("image/png")
+    public Response resultsDownload(
+            @PathParam("idOrSlug") String idOrSlug,
+            @HeaderParam("If-None-Match") String ifNoneMatch
+    ) {
+        Tournaments t = access.load(idOrSlug);
+        if (!ResultsImageRenderer.hasPodium(t.getWinnerName(), t.getSecondPlaceName(), t.getThirdPlaceName())) {
+            throw new NotFoundException();
+        }
+        String stamp = t.getUpdatedAt() != null ? t.getUpdatedAt().toString() : "none";
+        String etag = "\"" + shareImageEtag(t.getId(), "results|" + stamp) + "\"";
+        if (ifNoneMatch != null && etagMatches(ifNoneMatch, etag)) {
+            return Response.status(Response.Status.NOT_MODIFIED)
+                    .header("Cache-Control", CACHE_CONTROL)
+                    .header("ETag", etag)
+                    .build();
+        }
+        String ref = (t.getSlug() != null && !t.getSlug().isBlank()) ? t.getSlug() : t.getUuid().toString();
+        String url = publicBaseUrl.replaceAll("/+$", "") + "/turniri/" + ref;
+        byte[] png = resultsRenderer.renderDownloadCached(t.getId(), stamp, "download", t.getName(),
+                t.getStartAt(), t.getLocation(), t.getWinnerName(), t.getSecondPlaceName(),
+                t.getThirdPlaceName(), url);
+        return Response.ok(png)
+                .header("Cache-Control", CACHE_CONTROL)
+                .header("ETag", etag)
+                .build();
     }
 
     /** Shorter than the QR's 24h: the card's bytes change on every tournament edit. */

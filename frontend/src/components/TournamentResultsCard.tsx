@@ -1,7 +1,9 @@
-import { Box, Flex, HStack, Text } from "@chakra-ui/react"
+import { Box, Button, Flex, HStack, Text } from "@chakra-ui/react"
 import { FaTrophy } from "react-icons/fa"
+import { FiDownload } from "react-icons/fi"
 import { useTranslation } from "../i18n"
 import { MEDALS } from "./medals"
+import { useTournamentResultsDownload } from "./tournamentQr"
 
 /* ──────────────────────────────────────────────────────────────────────────
    TournamentResultsCard — the podium of a finished tournament, as a compact
@@ -22,12 +24,17 @@ export default function TournamentResultsCard({
     winnerName,
     secondName,
     thirdName,
+    downloadRef,
 }: {
     winnerName?: string | null
     secondName?: string | null
     thirdName?: string | null
+    /** Slug or uuid: with it the card offers "Preuzmi" — the results as a
+     *  picture with the tournament's QR code, made to be shared (2026-12-06). */
+    downloadRef?: string | null
 }) {
     const { t: tr } = useTranslation()
+    const { downloading, download } = useTournamentResultsDownload(downloadRef ?? "")
 
     const places = [
         { label: tr("tournament.place.first"), name: winnerName },
@@ -96,6 +103,19 @@ export default function TournamentResultsCard({
                     ) : null,
                 )}
             </Flex>
+            {downloadRef && (
+                <Button
+                    mt="2.5"
+                    w="full"
+                    size="sm"
+                    variant="outline"
+                    loading={downloading}
+                    onClick={() => void download()}
+                >
+                    <FiDownload />
+                    {tr("common.results.download")}
+                </Button>
+            )}
         </Box>
     )
 }

@@ -102,13 +102,11 @@ export async function updateMatchScore(
     return data
 }
 
-/** Prefer deleting the whole round if your backend supports it; otherwise delete only matches. */
+/** Deletes the round with its matches. One call (2026-12-06): this used to try
+ *  `DELETE …/rounds/{id}` first, a route the backend never had, so every reset
+ *  toasted "Nije pronađeno." before the real request succeeded. */
 export async function hardResetRound(uuid: string, roundId: number): Promise<void> {
-    try {
-        await http.delete(`/tournaments/${uuid}/rounds/${roundId}`)
-    } catch {
-        await http.delete(`/tournaments/${uuid}/rounds/${roundId}/matches`)
-    }
+    await http.delete(`/tournaments/${uuid}/rounds/${roundId}/matches`)
 }
 
 /**

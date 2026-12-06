@@ -192,6 +192,7 @@ export const common: CommonDict = {
 
     // --- Podium editor -------------------------------------------------------------
     "podium.title": "Stopničke",
+    "podium.edit": "Uredi stopničke",
     "podium.description":
         "Izberi para, ki sta končala na drugem in tretjem mestu. Pojavila se bosta na vrhu seznama s srebrno in bronasto oznako.",
     "podium.second": "2. mesto (srebro)",
@@ -245,6 +246,8 @@ export const common: CommonDict = {
     "qr.altText": "QR koda za turnir {name}",
     "qr.downloadButton": "Prenesi QR",
     "qr.downloadSuccess": "QR koda je prenesena",
+    "results.downloadSuccess": "Slika rezultatov je prenesena",
+    "results.download": "Prenesi",
     "qr.downloadFailedTitle": "Prenos ni uspel",
     "qr.downloadFailedDescription": "Poskusi znova čez nekaj trenutkov.",
     "qr.copyFailedDescription": "Povezavo lahko kopiraš ročno iz naslovne vrstice.",

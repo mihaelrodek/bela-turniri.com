@@ -178,7 +178,9 @@
       (function () {
           try {
               var stored = localStorage.getItem("theme")
-              var followOs = stored === null || stored === "system"
+              /* 2026-12-06, owner: nothing stored = light. Only an explicit
+                 "system" choice follows the OS (color-mode.tsx agrees). */
+              var followOs = stored === "system"
               var osDark = followOs && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
               if (stored !== "dark" && !osDark) return
               document.documentElement.classList.add("dark")

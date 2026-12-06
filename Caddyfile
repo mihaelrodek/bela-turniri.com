@@ -340,7 +340,7 @@
     #
     # Same ordering rule as @preview: this MUST precede the general /api/*
     # handler, or the broader matcher swallows these paths first.
-    @render path /api/tournaments/*/qr.png /api/tournaments/*/share-image.png /api/site/qr.png
+    @render path /api/tournaments/*/qr.png /api/tournaments/*/share-image.png /api/tournaments/*/results.png /api/tournaments/*/results-card.png /api/site/qr.png
     handle @render {
         rate_limit {
             zone render_{args[0]} {

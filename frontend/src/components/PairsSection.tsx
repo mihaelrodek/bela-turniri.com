@@ -852,7 +852,7 @@ export default function PairsSection(props: PairsSectionProps) {
                 ? {
                     text: eliminated
                         ? `${tr("tournament.pairs.winLoss", { wins: p.wins ?? 0, losses: p.losses ?? 0 })} · ${tr("tournament.pairs.eliminated")}`
-                        : p.extraLife
+                        : p.extraLife && !finished
                             ? `${tr("tournament.pairs.winLoss", { wins: p.wins ?? 0, losses: p.losses ?? 0 })} · ${tr("tournament.pairs.noLife")}`
                             : tr("tournament.pairs.winLoss", { wins: p.wins ?? 0, losses: p.losses ?? 0 }),
                     color: "fg.muted",
@@ -1001,7 +1001,9 @@ export default function PairsSection(props: PairsSectionProps) {
                                         <FiHeart size={10} /> {tr("tournament.pairs.hasLife")}
                                     </Badge>
                                 )}
-                                {!eliminated && p.extraLife && (
+                                {/* Over once the tournament is: nobody buys a life then
+                                    (2026-12-06, owner). */}
+                                {!finished && !eliminated && p.extraLife && (
                                     <Badge size="sm" variant="subtle" colorPalette="red">
                                         <FiHeart size={10} /> {tr("tournament.pairs.noLife")}
                                     </Badge>

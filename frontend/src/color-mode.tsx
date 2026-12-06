@@ -55,8 +55,12 @@ export function ColorModeProvider({ children }: { children: React.ReactNode }) {
        ThemeSync) is untouched and still wins. index.html's pre-paint script
        makes the same call. The comment below is the flag-off behaviour. */
     if (DESIGN.systemTheme) {
+        /* 2026-12-06, owner: the default is LIGHT for everyone again — a
+           visitor with nothing stored no longer follows the OS. "Sustav"
+           stays a choice (enableSystem) for whoever picks it, and a stored
+           "light"/"dark"/"system" still wins. index.html makes the same call. */
         return (
-            <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+            <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
                 <ThemeColorSync />
                 {children}
             </ThemeProvider>

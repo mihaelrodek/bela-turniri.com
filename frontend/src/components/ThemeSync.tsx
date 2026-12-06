@@ -13,7 +13,7 @@ import { DESIGN } from "../designFlags"
  * Order of precedence:
  *   1. Server-side preference (this component, on every login)
  *   2. Local next-themes value (last picked on this device)
- *   3. App default (the OS — "system" — with DESIGN.systemTheme, else "light")
+ *   3. App default — "light" (2026-12-06; "Sustav" is a choice, not the default)
  *
  * Writes (when the user toggles the theme in Postavke) go in the other
  * direction — see updateColorMode in api/userMe.ts. ThemeSync is read-only.

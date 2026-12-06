@@ -84,12 +84,37 @@ export function blobToBase64(blob: Blob): Promise<string> {
  * time, which is exactly the behaviour we want here.
  */
 export function useTournamentQrDownload(ref: string) {
+    return usePngDownload(tournamentQrImageUrl(ref), `qr-${ref}.png`, "common.qr.downloadSuccess")
+}
+
+/** URL of the results picture (name, top three pairs, QR code) — 404 until
+ *  the tournament has a podium. Rendered by `ResultsImageRenderer`. */
+export function tournamentResultsImageUrl(ref: string): string {
+    return `${API_BASE}/tournaments/${encodeURIComponent(ref)}/results.png`
+}
+
+/** Downloads the results picture as `rezultati-{ref}.png` (2026-12-06). */
+export function useTournamentResultsDownload(ref: string) {
+    return usePngDownload(
+        tournamentResultsImageUrl(ref),
+        `rezultati-${ref}.png`,
+        "common.results.downloadSuccess",
+    )
+}
+
+/** The shared "fetch a PNG, hand it to the browser / OS share sheet, toast
+ *  the outcome" routine behind both hooks above. */
+function usePngDownload(
+    url: string,
+    name: string,
+    successKey: "common.qr.downloadSuccess" | "common.results.downloadSuccess",
+) {
     const [downloading, setDownloading] = useState(false)
 
     const download = useCallback(async () => {
         setDownloading(true)
         try {
-            const res = await fetch(tournamentQrImageUrl(ref))
+            const res = await fetch(url)
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
             const blob = await res.blob()
             if (isNative) {
@@ -99,7 +124,7 @@ export function useTournamentQrDownload(ref: string) {
                 // to the OS share sheet — "Save Image" is one of iOS's share
                 // targets, Android offers Photos/Files.
                 const base64 = await blobToBase64(blob)
-                const fileName = `qr-${ref}.png`.replace(/[^a-zA-Z0-9.-]/g, "")
+                const fileName = name.replace(/[^a-zA-Z0-9.-]/g, "")
                 const { Filesystem, Directory } = await nativeFilesystem()
                 const written = await Filesystem.writeFile({
                     directory: Directory.Cache,
@@ -109,7 +134,7 @@ export function useTournamentQrDownload(ref: string) {
                 const Share = await nativeShare()
                 try {
                     await Share.share({ title: fileName, url: written.uri })
-                    showSuccess(tStatic("common.qr.downloadSuccess"))
+                    showSuccess(tStatic(successKey))
                 } catch {
                     // Cancelling the share sheet is a no-op, not a failure —
                     // matches the web path's silent "click away" outcome.
@@ -119,12 +144,12 @@ export function useTournamentQrDownload(ref: string) {
             const objectUrl = URL.createObjectURL(blob)
             const a = document.createElement("a")
             a.href = objectUrl
-            a.download = `qr-${ref}.png`
+            a.download = name
             document.body.appendChild(a)
             a.click()
             a.remove()
             URL.revokeObjectURL(objectUrl)
-            showSuccess(tStatic("common.qr.downloadSuccess"))
+            showSuccess(tStatic(successKey))
         } catch {
             showError(
                 tStatic("common.qr.downloadFailedTitle"),
@@ -133,7 +158,7 @@ export function useTournamentQrDownload(ref: string) {
         } finally {
             setDownloading(false)
         }
-    }, [ref])
+    }, [url, name, successKey])
 
     return { downloading, download }
 }

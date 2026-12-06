@@ -163,6 +163,7 @@ public class TournamentPairService {
         }
 
         // 2) update managed rows, collect new rows to insert
+        boolean podiumRenamed = false;
         List<Pairs> toInsert = new ArrayList<>();
         for (var in : payload) {
             Long pid = (in.id() == null) ? null : in.id().longValue();
@@ -173,6 +174,7 @@ public class TournamentPairService {
                 pairMapper.updateEntity(entity, in);
                 clampCounters(entity);
                 PairState after = PairState.of(entity);
+                if (renamePodium(tournament, before.name(), after.name())) podiumRenamed = true;
                 if (!before.equals(after)) {
                     audit.log(tournament, TournamentAuditActions.PAIR_UPDATED, d -> {
                         TournamentAuditService.putPair(d, "pair", entity);
@@ -199,6 +201,10 @@ public class TournamentPairService {
         }
 
         broadcast(tournament, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_PAIRS);
+        // The podium lives on the tournament DTO, which a pairs ping does not refetch.
+        if (podiumRenamed) {
+            broadcast(tournament, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
+        }
 
         return toDtoListForViewer(tournament, pairRepo.findByTournament_Id(tournament.getId()));
     }
@@ -334,6 +340,35 @@ public class TournamentPairService {
             d.put("wins", pair.getWins());
             d.put("losses", pair.getLosses());
         });
+    }
+
+    /**
+     * The podium is stored on the tournament as pair NAMES, so a renamed pair
+     * (even just "patrik" → "Patrik") has to be renamed there too, or the
+     * results card and the link preview keep the old spelling (2026-12-06,
+     * owner). Matches like the podium itself does: trimmed, case-insensitive.
+     *
+     * @return true when a place was rewritten
+     */
+    private static boolean renamePodium(Tournaments t, String oldName, String newName) {
+        if (oldName == null || newName == null) return false;
+        String from = oldName.trim();
+        String to = newName.trim();
+        if (from.isEmpty() || to.isEmpty() || from.equals(to)) return false;
+        boolean changed = false;
+        if (t.getWinnerName() != null && t.getWinnerName().trim().equalsIgnoreCase(from)) {
+            t.setWinnerName(to);
+            changed = true;
+        }
+        if (t.getSecondPlaceName() != null && t.getSecondPlaceName().trim().equalsIgnoreCase(from)) {
+            t.setSecondPlaceName(to);
+            changed = true;
+        }
+        if (t.getThirdPlaceName() != null && t.getThirdPlaceName().trim().equalsIgnoreCase(from)) {
+            t.setThirdPlaceName(to);
+            changed = true;
+        }
+        return changed;
     }
 
     /** The roster fields the bulk PUT can change, for the PAIR_UPDATED diff. */

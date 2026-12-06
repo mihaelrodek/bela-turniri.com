@@ -593,6 +593,7 @@ export default function TournamentDetailsPage() {
                                 winnerName={t.winnerName}
                                 secondName={t.secondPlaceName}
                                 thirdName={t.thirdPlaceName}
+                                downloadRef={t.slug || t.uuid}
                             />
                         </Box>
                     )}

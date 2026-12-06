@@ -212,6 +212,7 @@ export const common = {
 
     // --- Podium editor (components/PodiumEditor.tsx) -------------------------
     "podium.title": "Postolje",
+    "podium.edit": "Uredi postolje",
     "podium.description":
         "Odaberi parove koji su završili na drugom i trećem mjestu. Pojavit će se na vrhu liste sa srebrnim i brončanim oznakama.",
     "podium.second": "2. mjesto (srebro)",
@@ -267,6 +268,8 @@ export const common = {
     "qr.altText": "QR kod za turnir {name}",
     "qr.downloadButton": "Preuzmi QR",
     "qr.downloadSuccess": "QR kod je preuzet",
+    "results.downloadSuccess": "Slika rezultata je preuzeta",
+    "results.download": "Preuzmi",
     "qr.downloadFailedTitle": "Preuzimanje nije uspjelo",
     "qr.downloadFailedDescription": "Pokušaj ponovno za nekoliko trenutaka.",
     "qr.copyFailedDescription": "Poveznicu možeš kopirati ručno iz adresne trake.",

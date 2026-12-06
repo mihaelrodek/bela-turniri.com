@@ -295,6 +295,7 @@ export function TournamentSideNav({
                 winnerName={t.winnerName}
                 secondName={t.secondPlaceName}
                 thirdName={t.thirdPlaceName}
+                downloadRef={t.slug || t.uuid}
             />
         </TournamentSidebar>
     )

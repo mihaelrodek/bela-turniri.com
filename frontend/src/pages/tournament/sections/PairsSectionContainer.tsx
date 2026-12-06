@@ -15,7 +15,7 @@ import type { PairShort } from "../../../types/pairs"
 import type { TournamentDetails } from "../../../types/tournaments"
 import { setTournamentPairsVisibility } from "../../../api/tournaments"
 import EmptyState from "../../../components/EmptyState"
-import { FiEye, FiEyeOff, FiUserPlus } from "react-icons/fi"
+import { FiEdit2, FiEye, FiEyeOff, FiUserPlus } from "react-icons/fi"
 import { showError } from "../../../toaster"
 import { errorMessage } from "../../../utils/apiError"
 import { useNetworkStatus } from "../../../platform/useNetworkStatus"
@@ -179,6 +179,7 @@ export default function PairsSectionContainer({
     const { user } = useAuth()
     const [claimLinkCopied, setClaimLinkCopied] = useState(false)
     const [savingVisibility, setSavingVisibility] = useState(false)
+    const [podiumOpen, setPodiumOpen] = useState(false)
     const online = useNetworkStatus()
     const pairsHidden = t.pairsPublic === false && !canEditTournament
 
@@ -313,6 +314,19 @@ export default function PairsSectionContainer({
                        backend validates the names and returns the canonical
                        details. */
                     tournamentLocked && canEditTournament && pairs.length > 0 ? (
+                        /* The final and the third-place match fill the podium by
+                           themselves, so a complete one shows no editor — only a
+                           quiet way back to it for a correction (2026-12-06,
+                           owner). Still open by default whenever a place is
+                           missing: a manual finish, or a bracket that ended
+                           without a third-place match. */
+                        t.secondPlaceName && t.thirdPlaceName && !podiumOpen ? (
+                            <HStack justify="flex-end">
+                                <Button size="xs" variant="ghost" color="fg.muted" onClick={() => setPodiumOpen(true)}>
+                                    <FiEdit2 /> {tr("common.podium.edit")}
+                                </Button>
+                            </HStack>
+                        ) :
                         <Suspense fallback={null}>
                             <PodiumEditor
                                 tournamentUuid={uuid ?? ""}

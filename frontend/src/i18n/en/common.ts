@@ -191,6 +191,7 @@ export const common: CommonDict = {
 
     // --- Podium editor -------------------------------------------------------------
     "podium.title": "Podium",
+    "podium.edit": "Edit podium",
     "podium.description":
         "Pick the pairs that finished second and third. They will appear at the top of the list with silver and bronze badges.",
     "podium.second": "2nd place (silver)",
@@ -244,6 +245,8 @@ export const common: CommonDict = {
     "qr.altText": "QR code for the tournament {name}",
     "qr.downloadButton": "Download QR",
     "qr.downloadSuccess": "QR code downloaded",
+    "results.downloadSuccess": "Results image downloaded",
+    "results.download": "Download",
     "qr.downloadFailedTitle": "Download failed",
     "qr.downloadFailedDescription": "Try again in a few moments.",
     "qr.copyFailedDescription": "You can copy the link manually from the address bar.",

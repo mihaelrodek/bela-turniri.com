@@ -3,6 +3,7 @@ package hr.mrodek.apps.bela_turniri.controller;
 import hr.mrodek.apps.bela_turniri.enums.TournamentStatus;
 import hr.mrodek.apps.bela_turniri.model.Pairs;
 import hr.mrodek.apps.bela_turniri.model.Tournaments;
+import hr.mrodek.apps.bela_turniri.services.ResultsImageRenderer;
 import hr.mrodek.apps.bela_turniri.repository.PairsRepository;
 import hr.mrodek.apps.bela_turniri.repository.TournamentsRepository;
 import hr.mrodek.apps.bela_turniri.services.PreviewHtml;
@@ -143,9 +144,14 @@ public class TournamentPreviewController {
            which is worse than the generic card. */
         String posterUrl = ogPosterUrl(t, base);
         boolean hasPoster = posterUrl != null;
+        // A tournament with a podium unfurls with its results card
+        // (2026-12-06) — a different URL from the announcement card, because
+        // chat apps cache the preview image by address.
+        boolean hasPodium = ResultsImageRenderer.hasPodium(
+                t.getWinnerName(), t.getSecondPlaceName(), t.getThirdPlaceName());
         String image = hasPoster
                 ? posterUrl
-                : base + "/api/tournaments/" + idOrSlug + "/share-image-v2.png";
+                : base + "/api/tournaments/" + idOrSlug + (hasPodium ? "/results-card.png" : "/share-image-v2.png");
 
         return PreviewPage.ok(renderHtml(t, name, description, image, spaUrl, hasPoster));
     }
@@ -179,6 +185,21 @@ public class TournamentPreviewController {
     String buildDescription(Tournaments t) {
         StringBuilder sb = new StringBuilder();
 
+        // Played and decided (2026-12-06, owner): the preview leads with the
+        // top three instead of the entry fee and the call to sign up.
+        if (ResultsImageRenderer.hasPodium(t.getWinnerName(), t.getSecondPlaceName(), t.getThirdPlaceName())) {
+            appendPlace(sb, "\uD83E\uDD47", t.getWinnerName());
+            appendPlace(sb, "\uD83E\uDD48", t.getSecondPlaceName());
+            appendPlace(sb, "\uD83E\uDD49", t.getThirdPlaceName());
+            if (t.getLocation() != null && !t.getLocation().isBlank()) {
+                sb.append(" • ").append(t.getLocation().trim());
+            }
+            if (t.getStartAt() != null) {
+                sb.append(" • ").append(formatHrDateTime(t.getStartAt()));
+            }
+            return sb.toString();
+        }
+
         if (t.getLocation() != null && !t.getLocation().isBlank()) {
             sb.append(t.getLocation().trim()).append(" • ");
         }
@@ -199,6 +220,13 @@ public class TournamentPreviewController {
 
         sb.append(" • Prijavi se i pogledaj sve detalje turnira na bela-turniri.com");
         return sb.toString();
+    }
+
+    /** "🥇 Ana i Iva", separated from an earlier place by a bullet; nothing for an empty place. */
+    private static void appendPlace(StringBuilder sb, String medal, String name) {
+        if (name == null || name.isBlank()) return;
+        if (!sb.isEmpty()) sb.append(" • ");
+        sb.append(medal).append(' ').append(name.trim());
     }
 
     /** "10" instead of "10.00" but "10.50" stays "10.50". */
