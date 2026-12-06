@@ -15,7 +15,7 @@ class MatchDtoTest {
 
     private static MatchDto sample(Boolean hasDrinks) {
         return new MatchDto(11L, 4, 21L, "Ana & Ivo", 22L, "Pero & Mate",
-                101, 87, 21L, "FINISHED", PAID, hasDrinks);
+                101, 87, 21L, "FINISHED", PAID, hasDrinks, "FINAL");
     }
 
     @Test
@@ -35,6 +35,7 @@ class MatchDtoTest {
             assertEquals(base.winnerPairId(), copy.winnerPairId());
             assertEquals(base.status(), copy.status());
             assertEquals(base.paidAt(), copy.paidAt());
+            assertEquals(base.kind(), copy.kind());
             // Record equality covers any component added later.
             assertEquals(sample(v), copy);
         }
@@ -43,14 +44,14 @@ class MatchDtoTest {
     @Test
     void nullsInOtherComponentsSurvive() {
         MatchDto bye = new MatchDto(12L, null, 21L, "Ana & Ivo", null, null,
-                null, null, null, "SCHEDULED", null, null);
+                null, null, null, "SCHEDULED", null, null, null);
         MatchDto copy = bye.withHasDrinks(false);
         assertEquals(Boolean.FALSE, copy.hasDrinks());
         assertNull(copy.pair2Id());
         assertNull(copy.pair2Name());
         assertNull(copy.paidAt());
         assertEquals(new MatchDto(12L, null, 21L, "Ana & Ivo", null, null,
-                null, null, null, "SCHEDULED", null, false), copy);
+                null, null, null, "SCHEDULED", null, false, null), copy);
     }
 
     @Test

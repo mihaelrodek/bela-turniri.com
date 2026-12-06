@@ -31,7 +31,8 @@ public class MatchesRepository implements AppRepository<Matches, Long> {
 
     /**
      * Round number of the pair's last FINISHED loss in the given tournament,
-     * or {@code null} if none found. Scalar projection, so we go through
+     * or {@code null} if none found. Third-place and round-robin results
+     * are not losses (2026-12-06, {@code MatchKind}) and are skipped. Scalar projection, so we go through
      * EntityManager rather than Panache's entity-shaped {@code find()}.
      */
     public Integer findLastLossRoundNumber(Tournaments tournament, Pairs pair) {
@@ -40,6 +41,9 @@ public class MatchesRepository implements AppRepository<Matches, Long> {
                         from Matches m
                         where m.tournament = :t
                           and m.status = hr.mrodek.apps.bela_turniri.enums.MatchStatus.FINISHED
+                          and (m.kind is null
+                               or m.kind not in (hr.mrodek.apps.bela_turniri.enums.MatchKind.THIRD_PLACE,
+                                                 hr.mrodek.apps.bela_turniri.enums.MatchKind.ROUND_ROBIN))
                           and (
                                 (m.pair1 = :p and m.winnerPair = m.pair2)
                              or (m.pair2 = :p and m.winnerPair = m.pair1)

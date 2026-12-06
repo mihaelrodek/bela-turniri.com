@@ -14,6 +14,7 @@ import { Link as RouterLink } from "react-router-dom"
 import { FiExternalLink, FiSearch, FiUser } from "react-icons/fi"
 import { adminListAllUsers, type AdminUserDto } from "../api/admin"
 import { useTranslation } from "../i18n"
+import { rankByQuery } from "../utils/search"
 
 /**
  * Admin-only "Popis igrača" tab on the profile page. Lists every
@@ -52,12 +53,9 @@ export default function AdminPlayersListTab() {
 
     const filtered = useMemo(() => {
         if (!users) return []
-        const q = search.trim().toLowerCase()
+        const q = search.trim()
         if (!q) return users
-        return users.filter((u) => {
-            const hay = `${u.displayName ?? ""} ${u.slug ?? ""}`.toLowerCase()
-            return hay.includes(q)
-        })
+        return rankByQuery(users, q, (u) => [u.displayName, u.slug])
     }, [users, search])
 
     return (

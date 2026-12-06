@@ -19,6 +19,7 @@ import {
     overrideMatchScore,
     updateMatchScore,
 } from "../api/round"
+import type { ThreePairsChoice } from "../api/round"
 import { showError } from "../toaster"
 import { t as tStatic, useTranslation } from "../i18n"
 import { errorMessage } from "../utils/apiError"
@@ -126,6 +127,11 @@ export function useTournamentRounds({
     // Manual round generation — for the late-bracket stage.
     const [manualRoundOpen, setManualRoundOpen] = useState(false)
     const [manualConfirmOpen, setManualConfirmOpen] = useState(false)
+    // Exactly three pairs left (2026-12-06): the server refuses a draw
+    // without the organiser's choice, and this dialog asks for it.
+    const [threePairsOpen, setThreePairsOpen] = useState(false)
+    /** The round just drawn by "Generiraj rundu", while its reveal is on screen. */
+    const [drawReveal, setDrawReveal] = useState<RoundDto | null>(null)
 
     /* ---------- Per-match local editing ---------- */
 
@@ -442,18 +448,32 @@ export function useTournamentRounds({
         setRounds((rs) => [...rs, toRoundLocal(created)])
     }
 
-    async function onCreateRound() {
+    async function onCreateRound(choice?: ThreePairsChoice) {
         if (!uuid) return
         if (creatingRound) return
         // Structural: the draw decides who plays whom. Never queued.
         if (!requireOnlineFor(tr("tournament.round.notGeneratedTitle"))) return
         setCreatingRound(true)
         try {
-            const created = await drawRound(uuid) // persisted on server
+            const created = await drawRound(uuid, choice) // persisted on server
             appendRoundLocally(created)
+            setThreePairsOpen(false)
+            // Show the draw happening (dialogs/DrawRevealDialog) — the round
+            // itself is already stored and listed.
+            setDrawReveal(created)
         } catch (e) {
             // Nothing was appended locally, so state is already consistent
-            // with the server. The interceptor showed why it failed.
+            // with the server. drawRound silences 409s for us: three pairs
+            // left → ask how to continue; any other 409 is toasted here.
+            const res = (e as { response?: { status?: number; data?: unknown } })?.response
+            if (res?.status === 409 && res?.data === "THREE_PAIRS_CHOICE_REQUIRED") {
+                setThreePairsOpen(true)
+                return
+            }
+            if (res?.status === 409) {
+                showError(tr("tournament.round.notGeneratedTitle"), errorMessage(e))
+                return
+            }
             console.warn("Generiranje runde nije uspjelo", e)
         } finally {
             setCreatingRound(false)
@@ -683,7 +703,9 @@ export function useTournamentRounds({
             setCollapsedRounds(() => {
                 const next: Record<number, boolean> = {}
                 rounds.forEach(r => {
-                    next[r.id] = true
+                    // A third-place match still to be played stays in view:
+                    // its result can be entered after the finish (2026-12-06).
+                    next[r.id] = !r.matches.some(m => m.kind === "THIRD_PLACE" && m.status !== "FINISHED")
                 })
                 return next
             })
@@ -840,6 +862,8 @@ export function useTournamentRounds({
         unpaidOpen, setUnpaidOpen,
         manualRoundOpen, setManualRoundOpen,
         manualConfirmOpen, setManualConfirmOpen,
+        threePairsOpen, setThreePairsOpen,
+        drawReveal, setDrawReveal,
         // per-match
         enterEdit, cancelEdit, setLocalMatchScore, pickWinner, saveMatch, saveEditedMatch, patchMatchPaidAt,
         // rounds

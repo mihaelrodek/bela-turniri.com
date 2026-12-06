@@ -129,6 +129,8 @@ public class WaiterAccessService {
     @Inject TournamentWaiterRepository waiterRepo;
     @Inject TournamentWaiterSessionRepository sessionRepo;
     @Inject MessageService messages;
+    @Inject TournamentAuditService audit;
+    @Inject AuditContext auditContext;
 
     /** What {@link #redeem} hands back: the fresh credential and the tournament it opens. */
     public record WaiterRedeemResult(String token, Tournaments tournament, boolean canEditCjenik) {}
@@ -169,6 +171,12 @@ public class WaiterAccessService {
         row.setCreatedAt(OffsetDateTime.now());
         row.setCanEditCjenik(canEditCjenik);
         waiterRepo.persist(row);
+        // Never the code: it is the waiter's password.
+        audit.log(t, TournamentAuditActions.WAITER_INVITED, d -> {
+            d.put("waiterId", row.getId());
+            d.put("waiterName", TournamentAuditService.text(row.getName()));
+            d.put("canEditCjenik", canEditCjenik);
+        });
         return row;
     }
 
@@ -188,6 +196,11 @@ public class WaiterAccessService {
                 .orElseThrow(() -> new NotFoundException(messages.t("waiter.notFound")));
         row.setRevokedAt(OffsetDateTime.now());
         long dropped = sessionRepo.deleteByWaiterId(row.getId());
+        audit.log(t, TournamentAuditActions.WAITER_REVOKED, d -> {
+            d.put("waiterId", row.getId());
+            d.put("waiterName", TournamentAuditService.text(row.getName()));
+            d.put("sessionsDropped", dropped);
+        });
         LOG.infof("Waiter %d ('%s') revoked for tournament %d — %d session(s) dropped",
                 row.getId(), row.getName(), t.getId(), dropped);
     }
@@ -202,6 +215,10 @@ public class WaiterAccessService {
         OffsetDateTime now = OffsetDateTime.now();
         long revoked = waiterRepo.revokeAllByTournamentId(t.getId(), now);
         long dropped = sessionRepo.deleteByTournamentId(t.getId());
+        audit.log(t, TournamentAuditActions.WAITERS_ALL_REVOKED, d -> {
+            d.put("waitersRevoked", revoked);
+            d.put("sessionsDropped", dropped);
+        });
         if (revoked > 0 || dropped > 0) {
             LOG.infof("All waiter access revoked for tournament %d — %d waiter(s), %d session(s)",
                     t.getId(), revoked, dropped);
@@ -257,6 +274,11 @@ public class WaiterAccessService {
         session.setToken(ClaimTokens.generate());
         session.setCreatedAt(OffsetDateTime.now());
         sessionRepo.persist(session);
+
+        // The waiter has no account: they are the actor from here on.
+        auditContext.asWaiter(waiter.getId(), waiter.getName());
+        audit.log(t, TournamentAuditActions.WAITER_SIGNED_IN, d ->
+                d.put("canEditCjenik", waiter.isCanEditCjenik()));
 
         return new WaiterRedeemResult(session.getToken(), t, waiter.isCanEditCjenik());
     }
@@ -358,6 +380,8 @@ public class WaiterAccessService {
         }
 
         touch(session);
+        // Attribute whatever this request does next to this waiter.
+        auditContext.asWaiter(waiter.getId(), waiter.getName());
         return waiter;
     }
 

@@ -47,6 +47,7 @@ public class TournamentPairService {
     @Inject TournamentAccess access;
     @Inject CurrentUser currentUser;
     @Inject MessageService messages;
+    @Inject TournamentAuditService audit;
 
     @Inject hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster live;
 
@@ -62,7 +63,10 @@ public class TournamentPairService {
     /* ===================== Read ===================== */
 
     public void setPublicVisibility(Tournaments t, boolean pairsPublic) {
+        boolean previous = t.isPairsPublic();
         t.setPairsPublic(pairsPublic);
+        audit.log(t, TournamentAuditActions.TOURNAMENT_PAIRS_VISIBILITY_CHANGED, d ->
+                TournamentAuditService.change(d.putObject("changes"), "pairsPublic", previous, pairsPublic));
         t.setUpdatedAt(OffsetDateTime.now());
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
     }
@@ -154,6 +158,7 @@ public class TournamentPairService {
                 } else {
                     pairRepo.delete(e);
                 }
+                logDeleted(tournament, e, !draft, "BULK");
             }
         }
 
@@ -164,8 +169,16 @@ public class TournamentPairService {
 
             if (pid != null && byId.containsKey(pid)) {
                 var entity = byId.get(pid);
+                PairState before = PairState.of(entity);
                 pairMapper.updateEntity(entity, in);
                 clampCounters(entity);
+                PairState after = PairState.of(entity);
+                if (!before.equals(after)) {
+                    audit.log(tournament, TournamentAuditActions.PAIR_UPDATED, d -> {
+                        TournamentAuditService.putPair(d, "pair", entity);
+                        before.diff(d.putObject("changes"), after);
+                    });
+                }
             } else {
                 var entity = new Pairs();
                 entity.setTournament(tournament);
@@ -177,6 +190,12 @@ public class TournamentPairService {
 
         if (!toInsert.isEmpty()) {
             pairRepo.saveAll(toInsert);
+            for (Pairs added : toInsert) {
+                audit.log(tournament, TournamentAuditActions.PAIR_ADDED, d -> {
+                    TournamentAuditService.putPair(d, "pair", added);
+                    d.put("paid", added.isPaid());
+                });
+            }
         }
 
         broadcast(tournament, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_PAIRS);
@@ -205,6 +224,10 @@ public class TournamentPairService {
 
         boolean wasPending = pair.isPendingApproval();
         pair.setPendingApproval(false);
+        if (wasPending) {
+            audit.log(t, TournamentAuditActions.PAIR_APPROVED, d ->
+                    TournamentAuditService.putPair(d, "pair", pair));
+        }
 
         if (wasPending) {
             String url = "/turniri/" + tournamentRef(t);
@@ -227,7 +250,14 @@ public class TournamentPairService {
 
     /** Flip the "platio" flag. {@code @UpdateTimestamp} on Pairs handles the touch. */
     public void setPaid(Tournaments t, Long pairId, boolean paid) {
-        requirePairOfTournament(t, pairId).setPaid(paid);
+        Pairs pair = requirePairOfTournament(t, pairId);
+        boolean previous = pair.isPaid();
+        pair.setPaid(paid);
+        audit.log(t, TournamentAuditActions.PAIR_PAID_CHANGED, d -> {
+            TournamentAuditService.putPair(d, "pair", pair);
+            TournamentAuditService.putValue(d, "old", previous);
+            TournamentAuditService.putValue(d, "new", paid);
+        });
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_PAIRS);
     }
 
@@ -242,7 +272,9 @@ public class TournamentPairService {
         if (!isDraft(t)) {
             throw ApiCodes.conflict("TOURNAMENT_ALREADY_STARTED");
         }
-        softDelete(requirePairOfTournament(t, pairId), currentUser.uidOrNull());
+        Pairs pair = requirePairOfTournament(t, pairId);
+        softDelete(pair, currentUser.uidOrNull());
+        logDeleted(t, pair, false, "SINGLE");
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_PAIRS);
     }
 
@@ -277,12 +309,50 @@ public class TournamentPairService {
         }
         pair.setDeletedAt(null);
         pair.setDeletedByUid(null);
+        audit.log(t, TournamentAuditActions.PAIR_RESTORED, d ->
+                TournamentAuditService.putPair(d, "pair", pair));
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_PAIRS);
         return toDto(pair);
     }
 
     private static boolean isDraft(Tournaments t) {
         return t.getStatus() != TournamentStatus.STARTED && t.getStatus() != TournamentStatus.FINISHED;
+    }
+
+    /**
+     * One PAIR_DELETED row. {@code pendingApproval} tells a rejected
+     * self-registration (the SPA's "Odbij" deletes the pending pair) from a
+     * removed roster entry.
+     */
+    private void logDeleted(Tournaments t, Pairs pair, boolean hard, String source) {
+        audit.log(t, TournamentAuditActions.PAIR_DELETED, d -> {
+            TournamentAuditService.putPair(d, "pair", pair);
+            d.put("hardDelete", hard);
+            d.put("source", source);
+            d.put("pendingApproval", pair.isPendingApproval());
+            d.put("paid", pair.isPaid());
+            d.put("wins", pair.getWins());
+            d.put("losses", pair.getLosses());
+        });
+    }
+
+    /** The roster fields the bulk PUT can change, for the PAIR_UPDATED diff. */
+    private record PairState(String name, boolean paid, int wins, int losses,
+                             boolean eliminated, boolean extraLife, boolean pendingApproval) {
+        static PairState of(Pairs p) {
+            return new PairState(p.getName(), p.isPaid(), p.getWins(), p.getLosses(),
+                    p.isEliminated(), p.isExtraLife(), p.isPendingApproval());
+        }
+
+        void diff(com.fasterxml.jackson.databind.node.ObjectNode changes, PairState after) {
+            TournamentAuditService.change(changes, "name", name, after.name);
+            TournamentAuditService.change(changes, "paid", paid, after.paid);
+            TournamentAuditService.change(changes, "wins", wins, after.wins);
+            TournamentAuditService.change(changes, "losses", losses, after.losses);
+            TournamentAuditService.change(changes, "eliminated", eliminated, after.eliminated);
+            TournamentAuditService.change(changes, "extraLife", extraLife, after.extraLife);
+            TournamentAuditService.change(changes, "pendingApproval", pendingApproval, after.pendingApproval);
+        }
     }
 
     private static void softDelete(Pairs pair, String byUid) {

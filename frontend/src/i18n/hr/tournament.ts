@@ -409,6 +409,22 @@ export const tournament = {
        so it has to read at a glance and fit next to the table numbers above
        it. The long form ("Slobodan prolaz") did neither. */
     "bracket.bye": "Slobodni",
+    "bracket.showPlaying": "Pokaži u igri",
+    "bracket.showDone": "Pokaži završene",
+    "bracket.kind.FINAL": "Finale",
+    "bracket.kind.THIRD_PLACE": "Za 3. mjesto",
+    "bracket.kind.PLAYOFF": "Za finale",
+    "bracket.kind.ROUND_ROBIN": "Svaki sa svakim",
+    "bracket.finalRoundTitle": "Finale",
+    "threePairs.title": "Ostala su tri para",
+    "threePairs.body": "Kako želiš nastaviti turnir?",
+    "threePairs.roundRobin": "Svaki sa svakim",
+    "threePairs.roundRobinHint": "Svaki par igra protiv druga dva — tri meča, jedan za drugim. Pobjednik je par s najviše pobjeda; kod istog broja pobjeda odlučuje razlika u bodovima (ako su upisani točni rezultati). Ako ni to ne odluči, pobjednika biraš sam preko „Završi ručno”.",
+    "threePairs.byeToFinal": "Jedan direktno u finale",
+    "threePairs.byeToFinalHint": "Jedan par čeka u finalu, druga dva igraju za drugo mjesto u finalu. Poraženi u tom meču je treći, poraženi u finalu drugi.",
+    "threePairs.byePairLabel": "Tko ide direktno u finale?",
+    "threePairs.byePairFair": "Ždrijeb (par s najmanje slobodnih rundi)",
+    "threePairs.confirm": "Generiraj rundu",
     "bracket.notStartedTitle": "Turnir još nije započeo",
     "bracket.notStartedOwner": "Kad su svi parovi spremni, startaj turnir (odabereš način unosa rezultata) pa generiraj prvu rundu.",
     "bracket.notStartedViewer": "Organizator još nije pokrenuo turnir. Provjeri kasnije.",
@@ -443,6 +459,10 @@ export const tournament = {
     "scoreEntry.menuItem": "Način unosa rezultata",
     "scoreEntry.changeNote": "Već upisani rezultati ostaju kakvi jesu.",
     "match.versus": "vs",
+    "drawReveal.title": "Ždrijeb — Runda {n}",
+    "drawReveal.skip": "Preskoči",
+    "drawReveal.done": "Gotovo",
+    "drawReveal.waiting": "Čekaju stol: {n}",
     "match.pickWinnerAria": "Označi pobjednika: {pair}",
     "match.clearWinnerAria": "Pobjednik: {pair}. Klikni za poništavanje.",
     "match.winnerRequiredDescription": "Klikni par koji je pobijedio pa spremi.",
@@ -504,6 +524,7 @@ export const tournament = {
 
     // --- Fullscreen round dialog -------------------------------------------
     fullscreenRoundTitle: "Runda {n} — Puni zaslon",
+    fullscreenFinalTitle: "Finale — Puni zaslon",
     /* The board is meant for a laptop or TV at the venue, so it has exactly
        two sizes: fewer + bigger cards, or more + smaller ones. Deliberately
        not a slider or a zoom percentage — the organiser picks one of two

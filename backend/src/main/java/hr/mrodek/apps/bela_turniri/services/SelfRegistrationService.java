@@ -71,6 +71,7 @@ public class SelfRegistrationService {
     @Inject SlugService slugService;
     @Inject TournamentPairService pairService;
     @Inject CurrentUser currentUser;
+    @Inject TournamentAuditService audit;
 
     @ConfigProperty(name = "app.public-base-url", defaultValue = "https://bela-turniri.com")
     String publicBaseUrl;
@@ -179,6 +180,14 @@ public class SelfRegistrationService {
         }
 
         pairRepo.save(p);
+
+        // Anonymous: no account, so the row's actor is the name they typed.
+        // The phone is deliberately left out — the action is not about it.
+        audit.log(t, TournamentAuditActions.PAIR_SELF_REGISTERED, anonymous ? trimmedName : null, d -> {
+            TournamentAuditService.putPair(d, "pair", p);
+            d.put("anonymous", anonymous);
+            if (p.getCoSubmittedByUid() != null) d.put("coSubmittedByUid", p.getCoSubmittedByUid());
+        });
 
         if (!anonymous) {
             rememberPairName(myUid, trimmedName);

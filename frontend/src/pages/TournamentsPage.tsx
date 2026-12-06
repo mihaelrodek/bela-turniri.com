@@ -72,6 +72,7 @@ import {
     TOUR_DEMO_TOURNAMENT_SLUG,
     notifyTourOfLayoutChange,
 } from "../components/tourSteps"
+import { matchesQuery } from "../utils/search"
 
 /* react-joyride and the whole tour runtime are only ever needed when the user
    taps the NavBar "?" button, which the overwhelming majority never do — so
@@ -173,11 +174,12 @@ function filterListing(
     const base: ListingTournament[] = []
 
     for (const item of items) {
-        const place = (item.location ?? "").toLowerCase()
+        const place = item.location ?? ""
         // The placeholder promises name / city / venue, and `location` is
         // where both the city and the hall end up, so one query hits both.
-        if (q && !item.name.toLowerCase().includes(q) && !place.includes(q)) continue
-        if (loc && !place.includes(loc)) continue
+        // Diacritics and small typos are forgiven (utils/search.ts).
+        if (q && !matchesQuery(q, item.name, place)) continue
+        if (loc && !matchesQuery(loc, place)) continue
 
         if (typeof item.entryPrice === "number") {
             if (min != null && item.entryPrice < min) continue
@@ -798,8 +800,8 @@ export default function TournamentsPage() {
     const filterOpts = useMemo(() => {
         const me = userPos ? { lat: userPos[0], lng: userPos[1] } : null
         return {
-            q: search.trim().toLowerCase(),
-            loc: locationFilter.trim().toLowerCase(),
+            q: search.trim(),
+            loc: locationFilter.trim(),
             min: parseNum(priceMin),
             max: parseNum(priceMax),
             repMin: parseNum(repassageMin),

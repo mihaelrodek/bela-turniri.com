@@ -18,6 +18,8 @@ import hr.mrodek.apps.bela_turniri.services.RepassageService;
 import hr.mrodek.apps.bela_turniri.services.SelfRegistrationService;
 import hr.mrodek.apps.bela_turniri.services.StorageService;
 import hr.mrodek.apps.bela_turniri.services.TournamentAccess;
+import hr.mrodek.apps.bela_turniri.services.TournamentAuditActions;
+import hr.mrodek.apps.bela_turniri.services.TournamentAuditService;
 import hr.mrodek.apps.bela_turniri.services.TournamentLifecycleService;
 import hr.mrodek.apps.bela_turniri.services.TournamentPairService;
 import hr.mrodek.apps.bela_turniri.services.TournamentSlugService;
@@ -81,6 +83,7 @@ public class TournamentController {
     @Inject TournamentPairService pairService;
     @Inject SelfRegistrationService selfRegistrationService;
     @Inject TournamentLifecycleService lifecycleService;
+    @Inject TournamentAuditService audit;
 
     @Inject TournamentsRepository tournamentsRepo;
     @Inject PairsRepository pairRepo;
@@ -188,6 +191,7 @@ public class TournamentController {
         // mapper at this point.
         t.setSlug(tournamentSlugService.generateUnique(t, null));
         Tournaments saved = tournamentsRepo.save(t);
+        logCreated(saved);
         return Response.created(URI.create("/tournaments/" + saved.getSlug()))
                 .entity(tournamentMapper.toDetails(saved))
                 .build();
@@ -238,6 +242,7 @@ public class TournamentController {
         applyLocation(t, req, true);
         t.setSlug(tournamentSlugService.generateUnique(t, null));
         Tournaments saved = tournamentsRepo.save(t);
+        logCreated(saved);
         URI location = URI.create("/tournaments/" + saved.getSlug());
         return Response.created(location)
                 .entity(tournamentMapper.toDetails(saved))
@@ -265,9 +270,14 @@ public class TournamentController {
         if (poster == null || poster.size() == 0) {
             throw new BadRequestException(messages.t("tournament.poster.missingFilePart"));
         }
+        Long previousResourceId = t.getResource() == null ? null : t.getResource().getId();
         Resources r = storageService.uploadPoster(poster);
         t.setResource(r);
         t.setUpdatedAt(OffsetDateTime.now());
+        audit.log(t, TournamentAuditActions.TOURNAMENT_POSTER_CHANGED, d -> {
+            d.put("previousResourceId", previousResourceId);
+            d.put("resourceId", r == null ? null : r.getId());
+        });
         return Response.ok(tournamentMapper.toDetails(t)).build();
     }
 
@@ -278,8 +288,11 @@ public class TournamentController {
     @Transactional
     public Response deletePoster(@PathParam("uuid") String uuid) {
         Tournaments t = access.loadForEdit(uuid);
+        Long previousResourceId = t.getResource() == null ? null : t.getResource().getId();
         t.setResource(null);
         t.setUpdatedAt(OffsetDateTime.now());
+        audit.log(t, TournamentAuditActions.TOURNAMENT_POSTER_REMOVED, d ->
+                d.put("previousResourceId", previousResourceId));
         return Response.ok(tournamentMapper.toDetails(t)).build();
     }
 
@@ -310,6 +323,8 @@ public class TournamentController {
         String previousLocation = t.getLocation();
         String previousName = t.getName();
         OffsetDateTime previousStartAt = t.getStartAt();
+        Map<String, Object> before = auditFields(t);
+        com.fasterxml.jackson.databind.JsonNode previousRules = t.getRules();
         tournamentMapper.applyUpdate(t, req);
         // Rules: absent key = untouched, JSON null = back to defaults, object = replace.
         if (req.rules() != null) t.setRules(normaliseRules(req.rules()));
@@ -326,7 +341,66 @@ public class TournamentController {
             t.setSlug(tournamentSlugService.generateUnique(t, t.getId()));
         }
 
+        Map<String, Object> after = auditFields(t);
+        boolean rulesChanged = !Objects.equals(previousRules, t.getRules());
+        audit.log(t, TournamentAuditActions.TOURNAMENT_UPDATED, d -> {
+            var changes = d.putObject("changes");
+            for (var e : before.entrySet()) {
+                TournamentAuditService.change(changes, e.getKey(), e.getValue(), after.get(e.getKey()));
+            }
+            // The rulebook is a whole document: say THAT it changed, not how.
+            if (rulesChanged) {
+                d.put("rulesChanged", true);
+                d.put("rulesReset", t.getRules() == null);
+            }
+        });
+
         return Response.ok(tournamentMapper.toDetails(t)).build();
+    }
+
+    /** One TOURNAMENT_CREATED row: the headline fields, not the request body. */
+    private void logCreated(Tournaments t) {
+        audit.log(t, TournamentAuditActions.TOURNAMENT_CREATED, d -> {
+            d.put("name", TournamentAuditService.text(t.getName()));
+            d.put("slug", t.getSlug());
+            TournamentAuditService.putValue(d, "startAt", t.getStartAt());
+            d.put("location", TournamentAuditService.text(t.getLocation()));
+            d.put("maxPairs", t.getMaxPairs());
+            TournamentAuditService.putValue(d, "entryPrice", t.getEntryPrice());
+        });
+    }
+
+    /**
+     * The edit-form fields compared for TOURNAMENT_UPDATED. Long free text
+     * (details) is capped by the audit helper; the rules document is
+     * handled separately; coordinates are derived from the location.
+     */
+    private static Map<String, Object> auditFields(Tournaments t) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("name", t.getName());
+        m.put("slug", t.getSlug());
+        m.put("location", t.getLocation());
+        m.put("details", t.getDetails());
+        m.put("startAt", t.getStartAt());
+        m.put("maxPairs", t.getMaxPairs());
+        m.put("entryPrice", t.getEntryPrice());
+        m.put("repassagePrice", t.getRepassagePrice());
+        m.put("repassageSecondPrice", t.getRepassageSecondPrice());
+        m.put("repassageUntil", t.getRepassageUntil());
+        m.put("targetScore", t.getTargetScore());
+        m.put("gameEndRule", t.getGameEndRule());
+        m.put("dealDirection", t.getDealDirection());
+        m.put("declarationsEnabled", t.getDeclarationsEnabled());
+        m.put("allowBela", t.getAllowBela());
+        m.put("contactName", t.getContactName());
+        // The organiser's contact phone: logged because this action is the
+        // one that changes it (privacy rule in TournamentAuditService).
+        m.put("contactPhone", t.getContactPhone());
+        m.put("rewardType", t.getRewardType());
+        m.put("rewardFirst", t.getRewardFirst());
+        m.put("rewardSecond", t.getRewardSecond());
+        m.put("rewardThird", t.getRewardThird());
+        return m;
     }
 
     /**
@@ -450,8 +524,14 @@ public class TournamentController {
             @Valid PreserveMatchmakingRequest body
     ) {
         Tournaments t = access.loadForEdit(uuid);
+        boolean previous = t.isPreserveMatchmaking();
         t.setPreserveMatchmaking(body.preserveMatchmaking());
         t.setUpdatedAt(OffsetDateTime.now());
+        if (previous != t.isPreserveMatchmaking()) {
+            audit.log(t, TournamentAuditActions.TOURNAMENT_PRESERVE_MATCHMAKING_CHANGED, d ->
+                    TournamentAuditService.change(d.putObject("changes"), "preserveMatchmaking",
+                            previous, t.isPreserveMatchmaking()));
+        }
         return Response.ok(tournamentMapper.toDetails(t)).build();
     }
 
@@ -902,7 +982,13 @@ public class TournamentController {
         if (!currentUser.isAdmin()) {
             throw new ForbiddenException(messages.t("tournament.delete.adminOnly"));
         }
-        access.load(uuid).setDeleted(true);
+        Tournaments t = access.load(uuid);
+        t.setDeleted(true);
+        audit.log(t, TournamentAuditActions.TOURNAMENT_DELETED, d -> {
+            d.put("name", TournamentAuditService.text(t.getName()));
+            TournamentAuditService.putValue(d, "status", t.getStatus());
+            d.put("createdByUid", t.getCreatedByUid());
+        });
         return Response.noContent().build();
     }
 }

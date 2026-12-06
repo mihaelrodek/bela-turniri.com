@@ -132,6 +132,8 @@ public class BlokLinkService {
     @Inject RoundService roundService;
     @Inject LiveBroadcaster live;
     @Inject BlokHistoryService history;
+    @Inject TournamentAuditService audit;
+    @Inject AuditContext auditContext;
 
     /* ===================== DTO assembly — §6.2 ===================== */
 
@@ -338,6 +340,9 @@ public class BlokLinkService {
         // table they are already at.
         link.setWriteToken(ClaimTokens.generate());
         linkRepo.save(link);
+
+        // Never the write token: it is the blok's credential.
+        audit.log(t, TournamentAuditActions.BLOK_LINK_REQUESTED, name, d -> putLink(d, link));
 
         notifyOrganiserOfRequest(t, m, link);
 
@@ -564,6 +569,7 @@ public class BlokLinkService {
         assertLinkable(t, link.getMatch().getRound());
 
         decide(link, MatchScoreLinkStatus.APPROVED);
+        audit.log(t, TournamentAuditActions.BLOK_LINK_APPROVED, d -> putLink(d, link));
         notifyRequesterOfDecision(t, link, true);
 
         broadcast(t);
@@ -578,6 +584,7 @@ public class BlokLinkService {
         requirePending(link);
 
         decide(link, MatchScoreLinkStatus.REJECTED);
+        audit.log(t, TournamentAuditActions.BLOK_LINK_REJECTED, d -> putLink(d, link));
         notifyRequesterOfDecision(t, link, false);
 
         broadcast(t);
@@ -615,7 +622,17 @@ public class BlokLinkService {
 
         if (!link.isActive()) return;
 
+        boolean byRequester = isRequester(link, writeToken);
+        var previousStatus = link.getStatus();
         decide(link, MatchScoreLinkStatus.REVOKED);
+        if (byRequester && currentUser.uidOrNull() == null) {
+            auditContext.via("BLOK_LINK", link.getRequestedByName());
+        }
+        audit.log(link.getTournament(), TournamentAuditActions.BLOK_LINK_REVOKED, d -> {
+            putLink(d, link);
+            d.put("byRequester", byRequester);
+            d.put("previousStatus", previousStatus == null ? null : previousStatus.name());
+        });
         broadcast(link.getTournament());
     }
 
@@ -716,6 +733,16 @@ public class BlokLinkService {
     }
 
     /** Stamp the terminal/decided state. {@code decidedByUid} is whoever is calling. */
+    /** Which link: its uuid (not a credential), the match and who asked. */
+    private static void putLink(com.fasterxml.jackson.databind.node.ObjectNode d, MatchScoreLink link) {
+        d.put("linkUuid", link.getUuid() == null ? null : link.getUuid().toString());
+        d.put("requestedByUid", link.getRequestedByUid());
+        d.put("requestedByName", TournamentAuditService.text(link.getRequestedByName()));
+        TournamentAuditService.putPair(d, "usPair", link.getUsPair());
+        Matches m = link.getMatch();
+        if (m != null) TournamentAuditService.putMatch(d, m);
+    }
+
     private void decide(MatchScoreLink link, MatchScoreLinkStatus status) {
         link.setStatus(status);
         link.setDecidedAt(OffsetDateTime.now());
@@ -817,6 +844,10 @@ public class BlokLinkService {
         Rounds r = m.getRound();
         Tournaments t = link.getTournament();
 
+        // Whatever this write changes is attributed to the blok link (and,
+        // for an anonymous blok, to the name typed on it).
+        auditContext.via("BLOK_LINK", link.getRequestedByName());
+
         // Re-checked per call, and fatal to the link: see §2.3(2). The revoke
         // has to survive the 409, which is why the resource method carries
         // dontRollbackOn — see BlokLinkController.
@@ -878,9 +909,21 @@ public class BlokLinkService {
             return toDto(link);
         } else {
             // §2.3(4): the two numbers, and strictly nothing else.
+            Integer old1 = m.getScore1();
+            Integer old2 = m.getScore2();
             m.setScore1(score1);
             m.setScore2(score2);
             matchesRepo.save(m);
+            // Only a push that moved the numbers: a blok resends the same
+            // series result many times and each copy is not an action.
+            if (!Objects.equals(old1, score1) || !Objects.equals(old2, score2)) {
+                audit.log(t, TournamentAuditActions.BLOK_LINK_SCORE_SYNCED, d -> {
+                    TournamentAuditService.putMatch(d, m);
+                    d.put("linkUuid", link.getUuid() == null ? null : link.getUuid().toString());
+                    d.set("old", TournamentAuditService.matchState(old1, old2, null, m.getStatus()));
+                    d.set("new", TournamentAuditService.matchState(score1, score2, null, m.getStatus()));
+                });
+            }
             broadcast(t);
         }
 

@@ -1,13 +1,17 @@
 // src/main/java/hr/mrodek/apps/bela_turniri/services/RoundService.java
 package hr.mrodek.apps.bela_turniri.services;
 
+import hr.mrodek.apps.bela_turniri.dtos.DrawRoundRequest;
 import hr.mrodek.apps.bela_turniri.dtos.ManualRoundRequest;
 import hr.mrodek.apps.bela_turniri.dtos.MatchDto;
 import hr.mrodek.apps.bela_turniri.dtos.RoundDto;
 import hr.mrodek.apps.bela_turniri.dtos.UpdateMatchRequest;
+import hr.mrodek.apps.bela_turniri.enums.MatchKind;
 import hr.mrodek.apps.bela_turniri.enums.MatchStatus;
 import hr.mrodek.apps.bela_turniri.enums.RoundStatus;
+import hr.mrodek.apps.bela_turniri.enums.ThreePairsMode;
 import hr.mrodek.apps.bela_turniri.enums.TournamentStatus;
+import hr.mrodek.apps.bela_turniri.errors.ApiCodes;
 import hr.mrodek.apps.bela_turniri.mappers.RoundMatchMapper;
 import hr.mrodek.apps.bela_turniri.model.Matches;
 import hr.mrodek.apps.bela_turniri.model.Pairs;
@@ -50,6 +54,8 @@ import java.util.stream.Collectors;
 public class RoundService {
 
     @Inject
+    TournamentSnapshotService snapshots;
+    @Inject
     hr.mrodek.apps.bela_turniri.repository.RepassagePurchaseRepository repassageRepo;
     @Inject
     TournamentAccess access;
@@ -74,6 +80,8 @@ public class RoundService {
     RoundNotifier notifier;
     @Inject
     MessageService messages;
+    @Inject
+    TournamentAuditService audit;
 
     /**
      * Ping every open tournament page that something changed. The uuid comes
@@ -165,6 +173,23 @@ public class RoundService {
 
     @Transactional
     public RoundDto drawNextRound(String uuid) {
+        return drawNextRound(uuid, null);
+    }
+
+    /**
+     * Automatic draw ("Generiraj rundu"). On top of the random pairing
+     * (2026-12-06, owner; rules in {@link BracketStage}):
+     * <ul>
+     *   <li>two active pairs right after a semifinal (or after a three-pair
+     *       "straight to the final" round) → the final round, with the
+     *       third-place match after a semifinal;</li>
+     *   <li>exactly three active pairs → the organiser must choose
+     *       ({@code req.threePairs}): 409 {@code THREE_PAIRS_CHOICE_REQUIRED}
+     *       without a choice.</li>
+     * </ul>
+     */
+    @Transactional
+    public RoundDto drawNextRound(String uuid, DrawRoundRequest req) {
         Tournaments t = requireTournament(uuid);
         lockAndAssertDrawable(t);
 
@@ -185,6 +210,45 @@ public class RoundService {
 
         // History for (1) pairing repeats and (2) prior BYEs
         List<Matches> history = matchesRepo.findByTournament_Id(t.getId());
+
+        Map<Long, Pairs> activeById = new HashMap<>();
+        for (Pairs p : active) activeById.put(p.getId(), p);
+
+        // ===== End stage (2026-12-06) =====
+        if (active.size() == 2 && previousRoundId != null) {
+            List<BracketStage.M> prev = history.stream()
+                    .filter(m -> m.getRound() != null && Objects.equals(m.getRound().getId(), previousRoundId))
+                    .map(RoundService::toM)
+                    .toList();
+            BracketStage.FinalRound fr = BracketStage.autoFinal(prev, activeById.keySet());
+            if (fr != null) {
+                Map<Long, Pairs> everyone = new HashMap<>();
+                for (Pairs p : pairsRepo.findByTournament_Id(t.getId())) everyone.put(p.getId(), p);
+                Rounds round = newRound(t, nextNumber);
+                List<Matches> rows = new ArrayList<>();
+                Matches fin = newMatch(t, round, 1, everyone.get(fr.fin().pair1Id()), everyone.get(fr.fin().pair2Id()));
+                fin.setKind(MatchKind.FINAL);
+                rows.add(fin);
+                if (fr.thirdPlace() != null) {
+                    // Both semifinal losers are eliminated and stay so: this
+                    // match never touches the pairs (see MatchKind).
+                    Matches third = newMatch(t, round, 2,
+                            everyone.get(fr.thirdPlace().pair1Id()), everyone.get(fr.thirdPlace().pair2Id()));
+                    third.setKind(MatchKind.THIRD_PLACE);
+                    rows.add(third);
+                }
+                return persistDrawn(t, round, rows, "FINAL", null);
+            }
+        }
+        if (active.size() == 3) {
+            ThreePairsMode mode = (req == null || req.threePairs() == null)
+                    ? null : ThreePairsMode.valueOf(req.threePairs());
+            if (mode == null) {
+                throw ApiCodes.conflict("THREE_PAIRS_CHOICE_REQUIRED");
+            }
+            return drawThreePairs(t, nextNumber, active, activeById, history, previousRoundId, mode,
+                    req.byePairId());
+        }
 
         // Unordered pairings that already happened (exclude BYEs)
         Set<String> played = new HashSet<>();
@@ -230,7 +294,22 @@ public class RoundService {
             toSave.add(newMatch(t, round, tableNo++, byId.get(plan.byeId()), null));
         }
 
-        var saved = matchesRepo.saveAll(toSave);
+        return persistDrawn(t, round, toSave, "RANDOM", null);
+    }
+
+    /**
+     * Save the drawn rows, notify the players, ping the pages, answer the
+     * round. {@code drawKind} / {@code threePairs} only go into the audit row.
+     */
+    private RoundDto persistDrawn(Tournaments t, Rounds round, List<Matches> rows,
+                                  String drawKind, ThreePairsMode threePairs) {
+        var saved = matchesRepo.saveAll(rows);
+
+        logDrawn(t, round, saved, TournamentAuditActions.ROUND_DRAWN, d -> {
+            d.put("drawKind", drawKind);
+            if (threePairs != null) d.put("threePairs", threePairs.name());
+            d.put("preserveMatchmaking", t.isPreserveMatchmaking());
+        });
 
         notifier.notifyMatches(t, round, saved);
 
@@ -238,6 +317,89 @@ public class RoundService {
 
         var dto = mapper.toRoundDto(round);
         return new RoundDto(dto.id(), dto.number(), dto.status(), mapper.toMatchDtoList(saved));
+    }
+
+    /**
+     * Three active pairs, the organiser's choice (2026-12-06):
+     * <ul>
+     *   <li>{@code ROUND_ROBIN}: ONE round with the three league matches,
+     *       tables 1–3 = the order they are played in (one pair always
+     *       plays twice in a row). Nobody wins, loses or goes out per match;
+     *       once all three are decided the league table eliminates everyone
+     *       but a clear leader ({@link #applyLeague}).</li>
+     *   <li>{@code BYE_TO_FINAL}: one {@code PLAYOFF} match at table 1 and
+     *       the BYE row at table 2. The BYE pair is {@code byePairId} when
+     *       given (must be one of the three, else 400), otherwise the fair
+     *       BYE rule of {@link RoundPairing#byeCandidates}. The next
+     *       automatic draw then makes the final ({@link BracketStage#autoFinal}).</li>
+     * </ul>
+     */
+    private RoundDto drawThreePairs(Tournaments t, int nextNumber, List<Pairs> active,
+                                    Map<Long, Pairs> activeById, List<Matches> history,
+                                    Long previousRoundId, ThreePairsMode mode, Long byePairId) {
+        List<Long> ids = new ArrayList<>(active.stream().map(Pairs::getId).toList());
+        Random rnd = new Random();
+        Rounds round;
+        List<Matches> rows = new ArrayList<>();
+        if (mode == ThreePairsMode.ROUND_ROBIN) {
+            Collections.shuffle(ids, rnd);
+            round = newRound(t, nextNumber);
+            int tableNo = 1;
+            for (BracketStage.Seat s : BracketStage.roundRobin(ids.get(0), ids.get(1), ids.get(2))) {
+                Matches m = newMatch(t, round, tableNo++, activeById.get(s.pair1Id()), activeById.get(s.pair2Id()));
+                m.setKind(MatchKind.ROUND_ROBIN);
+                rows.add(m);
+            }
+            return persistDrawn(t, round, rows, "THREE_PAIRS", mode);
+        }
+
+        Long bye;
+        if (byePairId != null) {
+            if (!activeById.containsKey(byePairId)) {
+                throw new IllegalArgumentException(messages.t("round.draw.byePairInvalid"));
+            }
+            bye = byePairId;
+        } else {
+            Map<Long, Integer> byeCounts = new HashMap<>();
+            Set<Long> lastRoundByes = new HashSet<>();
+            for (Matches m : history) {
+                if (m.getPair1() != null && m.getPair2() != null) continue;
+                Pairs alone = m.getPair1() != null ? m.getPair1() : m.getPair2();
+                if (alone == null) continue;
+                byeCounts.merge(alone.getId(), 1, Integer::sum);
+                if (previousRoundId != null && m.getRound() != null
+                        && Objects.equals(m.getRound().getId(), previousRoundId)) {
+                    lastRoundByes.add(alone.getId());
+                }
+            }
+            List<Long> candidates = RoundPairing.byeCandidates(ids, byeCounts, lastRoundByes);
+            Collections.shuffle(candidates, rnd);
+            bye = candidates.get(0);
+        }
+        List<Long> rest = new ArrayList<>(ids);
+        rest.remove(bye);
+        Collections.shuffle(rest, rnd);
+        round = newRound(t, nextNumber);
+        Matches playoff = newMatch(t, round, 1, activeById.get(rest.get(0)), activeById.get(rest.get(1)));
+        playoff.setKind(MatchKind.PLAYOFF);
+        rows.add(playoff);
+        rows.add(newMatch(t, round, 2, activeById.get(bye), null));
+        return persistDrawn(t, round, rows, byePairId != null ? "THREE_PAIRS_BYE_CHOSEN" : "THREE_PAIRS", mode);
+    }
+
+    /** Entity → {@link BracketStage.M}. */
+    static BracketStage.M toM(Matches m) {
+        return new BracketStage.M(
+                m.getId() == null ? 0L : m.getId(),
+                m.getRound() == null ? 0 : m.getRound().getNumber(),
+                m.getTableNo(),
+                m.getPair1() == null ? null : m.getPair1().getId(),
+                m.getPair2() == null ? null : m.getPair2().getId(),
+                m.getWinnerPair() == null ? null : m.getWinnerPair().getId(),
+                m.getStatus() == MatchStatus.FINISHED,
+                m.getKind(),
+                m.getScore1(),
+                m.getScore2());
     }
 
     /**
@@ -340,6 +502,8 @@ public class RoundService {
 
         var saved = matchesRepo.saveAll(toSave);
 
+        logDrawn(t, round, saved, TournamentAuditActions.ROUND_DRAWN_MANUALLY, null);
+
         // Same push-notification logic as the automatic draw — players get a
         // deep link into their match, one payload per recipient.
         notifier.notifyMatches(t, round, saved);
@@ -367,6 +531,9 @@ public class RoundService {
         // a re-score that flipped the winner).
         boolean wasFinished = m.getStatus() == MatchStatus.FINISHED;
         Long prevWinnerId = (m.getWinnerPair() != null) ? m.getWinnerPair().getId() : null;
+        // Old result for the audit row — fields of the row already loaded.
+        var oldState = TournamentAuditService.matchState(
+                m.getScore1(), m.getScore2(), m.getWinnerPair(), m.getStatus());
 
         if (req.wantsWinnerOnly()) {
             applyWinnerOnly(m, req.winnerPairId());
@@ -375,6 +542,11 @@ public class RoundService {
         }
 
         matchesRepo.save(m);
+
+        String action = !req.wantsWinnerOnly() ? TournamentAuditActions.MATCH_SCORE_SAVED
+                : req.winnerPairId() == null ? TournamentAuditActions.MATCH_RESULT_CLEARED
+                : TournamentAuditActions.MATCH_WINNER_SAVED;
+        logMatch(t, r, m, action, oldState);
 
         if (introducesNewLoss(m, wasFinished, prevWinnerId)) {
             notifier.notifyLoser(t, m);
@@ -392,6 +564,14 @@ public class RoundService {
             r.setStatus(RoundStatus.IN_PROGRESS);
             r.setCompletedAt(null);
             roundsRepo.save(r);
+        }
+
+        if (m.getKind() == MatchKind.ROUND_ROBIN) {
+            applyLeague(r);
+            broadcast(t, LiveBroadcaster.SCOPE_PAIRS);
+        }
+        if (fillThirdPlaceAfterFinish(t, m)) {
+            broadcast(t, LiveBroadcaster.SCOPE_TOURNAMENT);
         }
 
         broadcast(t, LiveBroadcaster.SCOPE_MATCH);
@@ -427,6 +607,12 @@ public class RoundService {
             }
         }
 
+        // 0b) Keep a full copy of the tournament as it stands (2026-12-06).
+        var snapshot = snapshots.capture(t, TournamentSnapshotService.ROUND_RESET, r.getNumber());
+        int resetNumber = r.getNumber();
+        Long resetRoundId = r.getId();
+        var resetStatus = r.getStatus();
+
         // 1) Delete this round's matches, then the round itself
         matchesRepo.deleteByRound(r);
         roundsRepo.delete(r);
@@ -436,8 +622,10 @@ public class RoundService {
         //     could never be sold a life again. Lives from earlier rounds
         //     stay — those losses still stand. Before the recompute, which
         //     reads extraLife for the elimination rule.
+        List<String> livesRemoved = new ArrayList<>();
         for (var rp : repassageRepo.findByTournamentAndRoundNumber(t, r.getNumber())) {
             rp.getPair().setExtraLife(false);
+            livesRemoved.add(rp.getPair().getName());
             repassageRepo.delete(rp);
         }
 
@@ -449,6 +637,15 @@ public class RoundService {
         // 3) Touch tournament
         t.setUpdatedAt(OffsetDateTime.now());
         tournamentsRepo.save(t);
+
+        audit.log(t, TournamentAuditActions.ROUND_RESET, d -> {
+            d.put("roundId", resetRoundId);
+            d.put("roundNumber", resetNumber);
+            d.put("roundStatus", resetStatus == null ? null : resetStatus.name());
+            d.put("snapshotId", snapshot == null ? null : snapshot.getId());
+            var lives = d.putArray("extraLivesRemoved");
+            livesRemoved.forEach(n -> lives.add(TournamentAuditService.text(n)));
+        });
 
         broadcast(t, LiveBroadcaster.SCOPE_ROUND);
     }
@@ -462,12 +659,15 @@ public class RoundService {
                 .orElseThrow(() -> new NoSuchElementException(messages.t("round.notFound")));
 
         var matches = matchesRepo.findByRound(r);
+        // Matches this call decides (not the ones already finished before).
+        List<Matches> decidedHere = new ArrayList<>();
 
         // Validate & apply missing finals
         for (var m : matches) {
             // BYE
             if (m.getPair2() == null) {
                 // Just mark finished; do NOT change wins/losses for BYE
+                if (m.getStatus() != MatchStatus.FINISHED) decidedHere.add(m);
                 m.setStatus(MatchStatus.FINISHED);
                 m.setWinnerPair(m.getPair1());
                 matchesRepo.save(m);
@@ -498,6 +698,14 @@ public class RoundService {
             m.setWinnerPair(winner);
             m.setStatus(MatchStatus.FINISHED);
             matchesRepo.save(m);
+            decidedHere.add(m);
+
+            if (MatchKind.skipsStats(m.getKind())) {
+                // Third place / round robin: never a win or loss on the pair.
+                notifier.notifyLoser(t, m);
+                fillThirdPlaceAfterFinish(t, m);
+                continue;
+            }
 
             // Update stats
             winner.setWins(winner.getWins() + 1);
@@ -512,9 +720,27 @@ public class RoundService {
         }
 
         // Mark round completed
+        var previousRoundStatus = r.getStatus();
         r.setStatus(RoundStatus.COMPLETED);
         r.setCompletedAt(OffsetDateTime.now());
         roundsRepo.save(r);
+
+        applyLeague(r);
+
+        audit.log(t, TournamentAuditActions.ROUND_FINISHED, d -> {
+            d.put("roundId", r.getId());
+            d.put("roundNumber", r.getNumber());
+            d.put("previousRoundStatus", previousRoundStatus == null ? null : previousRoundStatus.name());
+            var arr = d.putArray("decidedByFinish");
+            for (Matches m : decidedHere) {
+                var x = arr.addObject();
+                x.put("matchId", m.getId());
+                x.put("tableNo", m.getTableNo());
+                x.put("score1", m.getScore1());
+                x.put("score2", m.getScore2());
+                TournamentAuditService.putPair(x, "winner", m.getWinnerPair());
+            }
+        });
 
         broadcast(t, LiveBroadcaster.SCOPE_ROUND);
 
@@ -558,6 +784,8 @@ public class RoundService {
         // introduces a new loss for someone (vs. a no-op or unscore).
         boolean wasFinished = match.getStatus() == MatchStatus.FINISHED;
         Long prevWinnerId = (match.getWinnerPair() != null) ? match.getWinnerPair().getId() : null;
+        var oldState = TournamentAuditService.matchState(
+                match.getScore1(), match.getScore2(), match.getWinnerPair(), match.getStatus());
 
         match.setScore1(s1);
         match.setScore2(s2);
@@ -578,6 +806,8 @@ public class RoundService {
             match.setWinnerPair(null);
         }
         matchesRepo.save(match);
+
+        logMatch(tournament, round, match, TournamentAuditActions.MATCH_SCORE_OVERRIDDEN, oldState);
 
         // Loss push — same gating as updateMatchScore (fresh finish or
         // winner flip). Skip for BYE (handled inside notifyLoser).
@@ -600,6 +830,10 @@ public class RoundService {
         round.setStatus(allDecided ? RoundStatus.COMPLETED : RoundStatus.IN_PROGRESS);
         roundsRepo.save(round);
 
+        if (fillThirdPlaceAfterFinish(tournament, match)) {
+            broadcast(tournament, LiveBroadcaster.SCOPE_TOURNAMENT);
+        }
+
         broadcast(tournament, LiveBroadcaster.SCOPE_MATCH);
 
         // 4) Return updated RoundDto (with ordered matches)
@@ -609,6 +843,41 @@ public class RoundService {
     }
 
     /* ===================== helpers ===================== */
+
+    /** One ROUND_DRAWN(_MANUALLY) row: the round and every table as drawn. */
+    private void logDrawn(Tournaments t, Rounds round, List<Matches> saved, String action,
+                          java.util.function.Consumer<com.fasterxml.jackson.databind.node.ObjectNode> extra) {
+        audit.log(t, action, d -> {
+            d.put("roundId", round.getId());
+            d.put("roundNumber", round.getNumber());
+            var arr = d.putArray("matches");
+            for (Matches m : saved) {
+                var x = arr.addObject();
+                x.put("matchId", m.getId());
+                x.put("tableNo", m.getTableNo());
+                if (m.getKind() != null) x.put("kind", m.getKind().name());
+                TournamentAuditService.putPair(x, "pair1", m.getPair1());
+                TournamentAuditService.putPair(x, "pair2", m.getPair2());
+            }
+            if (extra != null) extra.accept(d);
+        });
+    }
+
+    /**
+     * One audit row for a result write: which match (ids, table, both pair
+     * names) and the result before and after. Built purely from rows this
+     * method already holds — the hottest write gets one INSERT, no SELECT.
+     */
+    private void logMatch(Tournaments t, Rounds r, Matches m, String action,
+                          com.fasterxml.jackson.databind.node.ObjectNode oldState) {
+        audit.log(t, action, d -> {
+            TournamentAuditService.putMatch(d, m);
+            d.put("roundNumber", r.getNumber());
+            d.set("old", oldState);
+            d.set("new", TournamentAuditService.matchState(
+                    m.getScore1(), m.getScore2(), m.getWinnerPair(), m.getStatus()));
+        });
+    }
 
     /**
      * The score path of {@link #updateMatchScore} — behaviour as before
@@ -624,6 +893,13 @@ public class RoundService {
         if (s1 != null && s2 != null && !Objects.equals(s1, s2) && m.getPair1() != null && m.getPair2() != null) {
             Pairs winner = (s1 > s2) ? m.getPair1() : m.getPair2();
             Pairs loser = (s1 > s2) ? m.getPair2() : m.getPair1();
+
+            if (MatchKind.skipsStats(m.getKind())) {
+                // Third place / round robin: the result, never the stats.
+                m.setWinnerPair(winner);
+                m.setStatus(MatchStatus.FINISHED);
+                return;
+            }
 
             // If previously finished with different winner, revert old stats first
             revertFinishedStats(m);
@@ -675,6 +951,13 @@ public class RoundService {
             return; // same result, only the scores were dropped
         }
 
+        if (MatchKind.skipsStats(m.getKind())) {
+            // Third place / round robin: the result, never the stats.
+            m.setWinnerPair(winner);
+            m.setStatus(winner != null ? MatchStatus.FINISHED : MatchStatus.SCHEDULED);
+            return;
+        }
+
         revertFinishedStats(m);
         if (winner != null) {
             Pairs loser = Objects.equals(winner.getId(), m.getPair1().getId()) ? m.getPair2() : m.getPair1();
@@ -703,7 +986,8 @@ public class RoundService {
      */
     private void revertFinishedStats(Matches m) {
         if (m.getStatus() != MatchStatus.FINISHED || m.getWinnerPair() == null
-                || m.getPair1() == null || m.getPair2() == null) {
+                || m.getPair1() == null || m.getPair2() == null
+                || MatchKind.skipsStats(m.getKind())) {
             return;
         }
         Pairs prevWinner = m.getWinnerPair();
@@ -840,6 +1124,7 @@ public class RoundService {
         var finished = matchesRepo.findByTournament_IdAndStatus(tournamentId, MatchStatus.FINISHED);
         for (var m : finished) {
             if (m.getPair2() == null) continue; // BYE: no stats, see updateMatchScore
+            if (MatchKind.skipsStats(m.getKind())) continue; // third place / round robin
 
             if (m.getWinnerPair() != null) {
                 Pairs winner = byId.get(m.getWinnerPair().getId());
@@ -858,6 +1143,82 @@ public class RoundService {
             int losses = p.getLosses();
             p.setEliminated((losses >= 2) || (losses >= 1 && !p.isExtraLife()));
         }
+        // A finished three-pair league eliminates on its table, not per match.
+        List<Matches> league = finished.stream()
+                .filter(m -> m.getKind() == MatchKind.ROUND_ROBIN)
+                .toList();
+        if (!league.isEmpty()) {
+            int lastLeague = league.stream().mapToInt(m -> m.getRound().getNumber()).max().orElse(0);
+            List<Matches> rows = matchesRepo.findByTournament_Id(tournamentId).stream()
+                    .filter(m -> m.getKind() == MatchKind.ROUND_ROBIN
+                            && m.getRound() != null && m.getRound().getNumber() == lastLeague)
+                    .toList();
+            overlayLeague(rows, byId);
+        }
         pairsRepo.saveAll(pairs);
+    }
+
+    /**
+     * After any change to a round-robin round: re-derive the elimination of
+     * its three pairs (2026-12-06). Complete league with a clear leader →
+     * the leader stays in, the other two are out. Otherwise (still playing,
+     * or a tie at the top the organiser settles with "Završi ručno") each
+     * pair gets back the elimination its own losses give it — they were all
+     * active when the league was drawn, so that is "in". No-op for any other
+     * round.
+     */
+    private void applyLeague(Rounds r) {
+        List<Matches> rows = matchesRepo.findByRound(r).stream()
+                .filter(m -> m.getKind() == MatchKind.ROUND_ROBIN)
+                .toList();
+        if (rows.isEmpty()) return;
+        Map<Long, Pairs> byId = new HashMap<>();
+        for (Matches m : rows) {
+            if (m.getPair1() != null) byId.put(m.getPair1().getId(), m.getPair1());
+            if (m.getPair2() != null) byId.put(m.getPair2().getId(), m.getPair2());
+        }
+        overlayLeague(rows, byId);
+        pairsRepo.saveAll(new ArrayList<>(byId.values()));
+    }
+
+    private static void overlayLeague(List<Matches> rows, Map<Long, Pairs> byId) {
+        BracketStage.LeagueOutcome o = BracketStage.league(rows.stream().map(RoundService::toM).toList());
+        Set<Long> inLeague = new HashSet<>();
+        for (Matches m : rows) {
+            if (m.getPair1() != null) inLeague.add(m.getPair1().getId());
+            if (m.getPair2() != null) inLeague.add(m.getPair2().getId());
+        }
+        for (Long id : inLeague) {
+            Pairs p = byId.get(id);
+            if (p == null) continue;
+            if (o.complete() && o.first() != null) {
+                p.setEliminated(!Objects.equals(id, o.first()));
+            } else {
+                int losses = p.getLosses();
+                p.setEliminated((losses >= 2) || (losses >= 1 && !p.isExtraLife()));
+            }
+        }
+    }
+
+    /**
+     * Third place decided AFTER the tournament was finished (2026-12-06):
+     * the third-place match's winner goes onto the podium if the 3rd slot
+     * is still empty and the name is not already 1st or 2nd. Returns true
+     * when the podium changed.
+     */
+    private boolean fillThirdPlaceAfterFinish(Tournaments t, Matches m) {
+        if (t.getStatus() != TournamentStatus.FINISHED) return false;
+        if (m.getKind() != MatchKind.THIRD_PLACE) return false;
+        if (m.getStatus() != MatchStatus.FINISHED || m.getWinnerPair() == null) return false;
+        if (t.getThirdPlaceName() != null && !t.getThirdPlaceName().isBlank()) return false;
+        String name = m.getWinnerPair().getName();
+        if (name == null || name.isBlank()) return false;
+        if (name.equalsIgnoreCase(Objects.toString(t.getWinnerName(), "").trim())
+                || name.equalsIgnoreCase(Objects.toString(t.getSecondPlaceName(), "").trim())) {
+            return false;
+        }
+        t.setThirdPlaceName(name.trim());
+        t.setUpdatedAt(OffsetDateTime.now());
+        return true;
     }
 }

@@ -43,6 +43,7 @@ import { showError, showSuccess } from "../toaster"
 import { errorMessage } from "../utils/apiError"
 import { useTranslation, usePlural } from "../i18n"
 import { formatDateCompact } from "../utils/format"
+import { rankByQuery } from "../utils/search"
 
 /**
  * Admin-only "Dashboard" tab on the profile page. Two parallel flows
@@ -100,12 +101,9 @@ export default function AdminDashboardTab() {
     // would be marginal complexity for a list this size (~tens of rows).
     const filteredTournaments = useMemo(() => {
         if (!tournaments) return []
-        const q = tournamentSearch.trim().toLowerCase()
+        const q = tournamentSearch.trim()
         if (!q) return tournaments
-        return tournaments.filter((t) => {
-            const hay = `${t.name} ${t.location ?? ""} ${t.slug ?? ""}`.toLowerCase()
-            return hay.includes(q)
-        })
+        return rankByQuery(tournaments, q, (t) => [t.name, t.location, t.slug])
     }, [tournaments, tournamentSearch])
 
     const selectedTournament = useMemo(

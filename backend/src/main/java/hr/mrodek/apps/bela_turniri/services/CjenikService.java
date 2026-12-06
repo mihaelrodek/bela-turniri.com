@@ -27,6 +27,7 @@ public class CjenikService {
     @Inject TournamentDrinkPriceRepository priceRepo;
     @Inject UserDrinkTemplateRepository templateRepo;
     @Inject MessageService messages;
+    @Inject TournamentAuditService audit;
 
     @Inject hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster live;
 
@@ -59,9 +60,17 @@ public class CjenikService {
      */
     @Transactional
     public List<DrinkPriceDto> replaceTournamentCjenik(Tournaments t, List<DrinkPriceDto> items) {
+        return replaceTournamentCjenik(t, items, null);
+    }
+
+    /** {@code fromTemplate}: the template name when this is an import — audit only. */
+    private List<DrinkPriceDto> replaceTournamentCjenik(Tournaments t, List<DrinkPriceDto> items, String fromTemplate) {
         Map<Long, TournamentDrinkPrice> existing = new HashMap<>();
+        // Before-image for the audit row: id → "name|price".
+        Map<Long, String[]> before = new HashMap<>();
         for (var p : priceRepo.findByTournamentId(t.getId())) {
             existing.put(p.getId(), p);
+            before.put(p.getId(), new String[]{p.getName(), p.getPrice() == null ? null : p.getPrice().toPlainString()});
         }
 
         List<TournamentDrinkPrice> kept = new ArrayList<>();
@@ -90,6 +99,33 @@ public class CjenikService {
         for (var orphan : existing.values()) {
             priceRepo.delete(orphan);
         }
+
+        audit.log(t, TournamentAuditActions.CJENIK_CHANGED, d -> {
+            if (fromTemplate != null) d.put("importedTemplate", TournamentAuditService.text(fromTemplate));
+            var added = d.putArray("added");
+            var changed = d.putArray("changed");
+            for (var row : kept) {
+                String[] old = before.get(row.getId());
+                String price = row.getPrice() == null ? null : row.getPrice().toPlainString();
+                if (old == null) {
+                    added.addObject().put("name", TournamentAuditService.text(row.getName())).put("price", price);
+                } else if (!java.util.Objects.equals(old[0], row.getName())
+                        || (old[1] == null ? price != null
+                            : price == null || new BigDecimal(old[1]).compareTo(row.getPrice()) != 0)) {
+                    var c = changed.addObject();
+                    c.put("id", row.getId());
+                    c.put("oldName", TournamentAuditService.text(old[0]));
+                    c.put("newName", TournamentAuditService.text(row.getName()));
+                    c.put("oldPrice", old[1]);
+                    c.put("newPrice", price);
+                }
+            }
+            var removed = d.putArray("removed");
+            for (var orphan : existing.values()) {
+                removed.addObject().put("name", TournamentAuditService.text(orphan.getName()))
+                        .put("price", orphan.getPrice() == null ? null : orphan.getPrice().toPlainString());
+            }
+        });
 
         broadcast(t);
 
@@ -180,7 +216,7 @@ public class CjenikService {
         var items = templateRepo.findByUserUidAndTemplateName(userUid, templateName).stream()
                 .map(p -> new DrinkPriceDto(null, p.getName(), p.getPrice(), p.getSortOrder()))
                 .toList();
-        return replaceTournamentCjenik(t, items);
+        return replaceTournamentCjenik(t, items, templateName);
     }
 
     /* =========================================================

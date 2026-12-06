@@ -1,5 +1,6 @@
 package hr.mrodek.apps.bela_turniri.model;
 
+import hr.mrodek.apps.bela_turniri.enums.MatchKind;
 import hr.mrodek.apps.bela_turniri.enums.MatchStatus;
 import jakarta.persistence.*;
 import lombok.*;
@@ -39,6 +40,14 @@ public class Matches {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20)
     private MatchStatus status = MatchStatus.SCHEDULED;
+
+    /**
+     * What the match is played for (2026-12-06): null = an ordinary
+     * knockout match. See {@link MatchKind}.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kind", length = 16)
+    private MatchKind kind;
 
     /**
      * Set when the bartender marks the table's drinks bill as collected.

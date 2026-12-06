@@ -22,6 +22,7 @@ import {
 import type { OrganiserBlokLink } from "../../../api/blokLink"
 import type { PairShort } from "../../../types/pairs"
 import { useTablet } from "../../../utils/tablet"
+import { MATCH_KIND_KEY } from "../../../utils/bracketStage"
 
 /** Motif 1 on the phone layout: the score column sits behind one vertical
  *  rule shared by both rows, like the paper blok's MI | ONI line. */
@@ -109,7 +110,12 @@ function MatchRow({
     const b = m.pair2Name ?? (m.pair2Id ? pairById.get(m.pair2Id)?.name : undefined) ?? (m.pair2Id ? "—" : "-")
     const isFinished = m.status === "FINISHED"
     const editing = !!m._editing
-    const canEditNow = !tournamentFinished && !!m.pair1Id && !!m.pair2Id
+    /* A third-place match stays open for results after the tournament is
+       finished (2026-12-06): closing the tournament does not wait for it,
+       and its winner then fills 3rd on the podium. */
+    const openAfterFinish = m.kind === "THIRD_PLACE"
+    const locked = tournamentFinished && !openAfterFinish
+    const canEditNow = !locked && !!m.pair1Id && !!m.pair2Id
     const inputsEnabled =
         !!m.pair1Id && !!m.pair2Id &&
         ((!roundCompleted && !isFinished) || (isFinished && editing))
@@ -126,7 +132,7 @@ function MatchRow({
     /* Who may tap a name: the organiser, on an open round — or on any round
        while its result is being corrected (the pencil). */
     const pickable =
-        winnerMode && canEdit && !tournamentFinished && !!onPickWinner && (editing || !roundCompleted)
+        winnerMode && canEdit && !locked && !!onPickWinner && (editing || !roundCompleted)
     const hasScores = m.score1 != null || m.score2 != null
 
     /* One palette per state (see MATCH_STATE_PALETTE). The rail is the only
@@ -316,9 +322,18 @@ function MatchRow({
     /* Fixed-width reservation for the bill chip + the trailing control.
        Right-aligned, so the control itself sits on the same x on every row of
        the round whatever state each row is in. */
+    /* Winner mode on the desktop grid (2026-12-06, owner): there is no save
+       button to reserve room for, so the slot shrinks to what it holds and
+       disappears when it holds nothing — table | pair 1 | VS | pair 2 then
+       span the row instead of leaving a blank strip on the right. Score
+       mode, tablets and phones keep the fixed reservation. */
     const actionSlot = (
         <Box
-            w={tablet ? actionColWPhone : { base: actionColWPhone, md: actionColW }}
+            w={tablet ? actionColWPhone : { base: actionColWPhone, md: winnerMode ? "auto" : actionColW }}
+            // Empty when there is neither a bill nor a control to show. On the
+            // phone header an empty slot drew nothing either, so hiding it
+            // there too changes nothing on screen.
+            _empty={winnerMode ? { display: "none" } : undefined}
             flexShrink={0}
             display="flex"
             alignItems="center"
@@ -540,6 +555,19 @@ function MatchRow({
             px={{ base: "2", md: "2.5" }}
             py={{ base: "1.5", md: "2" }}
         >
+            {/* What the match is played for — "Finale", "Za 3. mjesto", … —
+                above both layouts (2026-12-06). Ordinary matches have none. */}
+            {m.kind && (
+                <Badge
+                    variant="subtle"
+                    colorPalette={m.kind === "FINAL" ? "brand" : "gray"}
+                    size="sm"
+                    mb="1.5"
+                >
+                    {m.kind === "FINAL" && <FiAward size={11} />}
+                    {tr(MATCH_KIND_KEY[m.kind])}
+                </Badge>
+            )}
             {/* Phone layout — scoreboard style. One pair per line with its own
                 score box at the right edge, and a header bar carrying the table
                 chip and the same fixed action slot the desktop grid uses.
@@ -595,7 +623,9 @@ function MatchRow({
                 still waiting for one are the same shape. */}
             <Box
                 display={tablet ? "none" : { base: "none", md: "grid" }}
-                gridTemplateColumns={`${MATCH_TABLE_COL_W} minmax(0, 1fr) ${MATCH_SCORE_COL_W} minmax(0, 1fr) ${actionColW}`}
+                gridTemplateColumns={winnerMode
+                    ? `${MATCH_TABLE_COL_W} minmax(0, 1fr) ${MATCH_SCORE_COL_W} minmax(0, 1fr) auto`
+                    : `${MATCH_TABLE_COL_W} minmax(0, 1fr) ${MATCH_SCORE_COL_W} minmax(0, 1fr) ${actionColW}`}
                 alignItems="center"
                 gap="2"
             >

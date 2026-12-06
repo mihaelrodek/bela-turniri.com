@@ -45,6 +45,7 @@ public class ExtraBillService {
     @Inject TournamentDrinkPriceRepository priceRepo;
     @Inject MessageService messages;
     @Inject LiveBroadcaster live;
+    @Inject TournamentAuditService audit;
 
     private void broadcast(ExtraBill e) {
         Tournaments t = e.getTournament();
@@ -68,6 +69,7 @@ public class ExtraBillService {
         e.setTournament(tournament);
         e.setLabel(normaliseLabel(label));
         extraRepo.persist(e);
+        audit.log(tournament, TournamentAuditActions.EXTRA_BILL_CREATED, x -> putBill(x, e));
         broadcast(e);
         return summary(e);
     }
@@ -75,8 +77,13 @@ public class ExtraBillService {
     @Transactional
     public MatchBillDto rename(Tournaments tournament, Long id, String label) {
         ExtraBill e = requireOfTournament(tournament, id);
+        String previousLabel = e.getLabel();
         e.setLabel(normaliseLabel(label));
         extraRepo.persist(e);
+        audit.log(tournament, TournamentAuditActions.EXTRA_BILL_RENAMED, x -> {
+            x.put("extraBillId", e.getId());
+            TournamentAuditService.change(x.putObject("changes"), "label", previousLabel, e.getLabel());
+        });
         broadcast(e);
         return buildBill(e);
     }
@@ -93,8 +100,13 @@ public class ExtraBillService {
             throw new IllegalStateException(messages.t("extraBill.notEmpty"));
         }
         broadcast(e);
-        drinkRepo.delete("extraBill.id", e.getId());
+        long drinksDeleted = drinkRepo.delete("extraBill.id", e.getId());
         extraRepo.delete(e);
+        audit.log(tournament, TournamentAuditActions.EXTRA_BILL_DELETED, x -> {
+            putBill(x, e);
+            x.put("drinksDeleted", drinksDeleted);
+            x.put("wasPaid", e.getPaidAt() != null);
+        });
     }
 
     @Transactional
@@ -119,6 +131,10 @@ public class ExtraBillService {
         d.setPriceSnapshot(p.getPrice() != null ? p.getPrice() : BigDecimal.ZERO);
         d.setQuantity(quantity);
         drinkRepo.persist(d);
+        audit.log(tournament, TournamentAuditActions.EXTRA_BILL_DRINK_ADDED, x -> {
+            putBill(x, e);
+            MatchBillService.putDrink(x, d);
+        });
         broadcast(e);
         return buildBill(e);
     }
@@ -133,6 +149,10 @@ public class ExtraBillService {
             throw new BadRequestException(messages.t("extraBill.drink.otherBill"));
         }
         drinkRepo.delete(d);
+        audit.log(tournament, TournamentAuditActions.EXTRA_BILL_DRINK_REMOVED, x -> {
+            putBill(x, e);
+            MatchBillService.putDrink(x, d);
+        });
         broadcast(e);
         return buildBill(e);
     }
@@ -140,10 +160,16 @@ public class ExtraBillService {
     @Transactional
     public MatchBillDto markPaid(Tournaments tournament, Long id, String byUid, String byName) {
         ExtraBill e = requireOfTournament(tournament, id);
+        boolean wasPaid = e.getPaidAt() != null;
         e.setPaidAt(OffsetDateTime.now());
         e.setPaidByUid(byUid);
         e.setPaidByName(byName);
         extraRepo.persist(e);
+        audit.log(tournament, TournamentAuditActions.EXTRA_BILL_PAID, x -> {
+            putBill(x, e);
+            x.put("wasPaid", wasPaid);
+            x.put("paidByName", TournamentAuditService.text(byName));
+        });
         broadcast(e);
         return buildBill(e);
     }
@@ -151,15 +177,27 @@ public class ExtraBillService {
     @Transactional
     public MatchBillDto markUnpaid(Tournaments tournament, Long id) {
         ExtraBill e = requireOfTournament(tournament, id);
+        var previousPaidAt = e.getPaidAt();
+        String previousPaidBy = e.getPaidByName();
         e.setPaidAt(null);
         e.setPaidByUid(null);
         e.setPaidByName(null);
         extraRepo.persist(e);
+        audit.log(tournament, TournamentAuditActions.EXTRA_BILL_UNPAID, x -> {
+            putBill(x, e);
+            TournamentAuditService.putValue(x, "previousPaidAt", previousPaidAt);
+            x.put("previousPaidByName", TournamentAuditService.text(previousPaidBy));
+        });
         broadcast(e);
         return buildBill(e);
     }
 
     /* ===================== helpers ===================== */
+
+    private static void putBill(com.fasterxml.jackson.databind.node.ObjectNode x, ExtraBill e) {
+        x.put("extraBillId", e.getId());
+        x.put("label", TournamentAuditService.text(e.getLabel()));
+    }
 
     /** Same freeze rule as match bills: a paid bill is read-only until "Poništi plaćeno". */
     private void assertEditable(ExtraBill e) {

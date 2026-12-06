@@ -39,6 +39,7 @@ public class PairClaimController {
     @Inject UserProfileRepository userProfileRepo;
     @Inject SlugService slugService;
     @Inject CurrentUser currentUser;
+    @Inject hr.mrodek.apps.bela_turniri.services.TournamentAuditService audit;
 
     /**
      * Public read used by the claim landing page. Returns the minimum
@@ -110,6 +111,7 @@ public class PairClaimController {
             p.setSubmittedByUid(me);
             p.setUpdatedAt(OffsetDateTime.now());
             pairRepo.persist(p);
+            logClaim(p, "OWNER");
             return new ClaimResultDto(true, p.getId());
         }
 
@@ -132,8 +134,17 @@ public class PairClaimController {
         p.setCoSubmittedByUid(me);
         p.setUpdatedAt(OffsetDateTime.now());
         pairRepo.persist(p);
+        logClaim(p, "CO_OWNER");
 
         return new ClaimResultDto(true, p.getId());
+    }
+
+    /** One PAIR_CLAIMED row — never the claim token itself. */
+    private void logClaim(Pairs p, String role) {
+        audit.log(p.getTournament(), hr.mrodek.apps.bela_turniri.services.TournamentAuditActions.PAIR_CLAIMED, d -> {
+            hr.mrodek.apps.bela_turniri.services.TournamentAuditService.putPair(d, "pair", p);
+            d.put("role", role);
+        });
     }
 
     /* ===================== DTOs ===================== */

@@ -36,10 +36,20 @@ cd "$(dirname "$0")/.."
 # pick the dump target on the host side of the `exec`), not inside the
 # container - so they need to be in the environment here too, not just
 # passed to compose via --env-file. Source .env.prod to get them.
-set -a
-# shellcheck disable=SC1091
-. .env.prod
-set +a
+#
+# Read just the two keys instead of sourcing the whole file (2026-12-06): one
+# malformed line anywhere in .env.prod (a stray character on its own line)
+# made `. .env.prod` fail, and under `set -e` that aborted the backup before
+# it started — silently, every night.
+env_value() {
+    grep -m1 "^$1=" .env.prod | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"
+}
+POSTGRES_USER="$(env_value POSTGRES_USER)"
+POSTGRES_DB="$(env_value POSTGRES_DB)"
+if [ -z "$POSTGRES_USER" ] || [ -z "$POSTGRES_DB" ]; then
+    echo "❌ POSTGRES_USER / POSTGRES_DB nisu nađeni u .env.prod" >&2
+    exit 1
+fi
 
 COMPOSE=(docker compose -f docker-compose.prod.yaml --env-file .env.prod)
 BACKUP_DIR="backups"
@@ -48,6 +58,12 @@ mkdir -p "$BACKUP_DIR"
 OUT="$BACKUP_DIR/bela-$(date +%F-%H%M).sql.gz"
 
 "${COMPOSE[@]}" exec -T postgres pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > "$OUT"
+# An empty dump (pg_dump failed inside the pipe's left side) is not a backup.
+if [ "$(stat -c %s "$OUT" 2>/dev/null || stat -f %z "$OUT")" -lt 1000 ]; then
+    echo "❌ Backup $OUT je prazan - pg_dump nije uspio" >&2
+    rm -f "$OUT"
+    exit 1
+fi
 echo "✅ Backup written to $OUT"
 
 # Keep last 14 days.

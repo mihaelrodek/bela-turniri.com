@@ -364,6 +364,22 @@ export const tournament: TournamentDict = {
        so it has to read at a glance and fit next to the table numbers above
        it. The long form ("Bye — no opponent") did neither. */
     "bracket.bye": "Bye",
+    "bracket.showPlaying": "Show playing",
+    "bracket.showDone": "Show finished",
+    "bracket.kind.FINAL": "Final",
+    "bracket.kind.THIRD_PLACE": "3rd place",
+    "bracket.kind.PLAYOFF": "For the final",
+    "bracket.kind.ROUND_ROBIN": "Round robin",
+    "bracket.finalRoundTitle": "Final",
+    "threePairs.title": "Three pairs left",
+    "threePairs.body": "How do you want to continue the tournament?",
+    "threePairs.roundRobin": "Round robin",
+    "threePairs.roundRobinHint": "Every pair plays the other two — three matches, one after another. The pair with the most wins takes it; on equal wins the points difference decides (if exact scores were entered). If that still doesn't decide it, you pick the winner with “Finish manually”.",
+    "threePairs.byeToFinal": "One straight to the final",
+    "threePairs.byeToFinalHint": "One pair waits in the final, the other two play for the other place in it. The loser of that match is 3rd, the loser of the final 2nd.",
+    "threePairs.byePairLabel": "Who goes straight to the final?",
+    "threePairs.byePairFair": "Draw (the pair with the fewest byes)",
+    "threePairs.confirm": "Generate round",
     "bracket.notStartedTitle": "Tournament hasn't started yet",
     "bracket.notStartedOwner": "Once all pairs are ready, start the tournament (you choose how results are entered), then generate the first round.",
     "bracket.notStartedViewer": "The organizer hasn't started the tournament yet. Check back later.",
@@ -398,6 +414,10 @@ export const tournament: TournamentDict = {
     "scoreEntry.menuItem": "Result entry mode",
     "scoreEntry.changeNote": "Results already entered stay as they are.",
     "match.versus": "vs",
+    "drawReveal.title": "Draw — Round {n}",
+    "drawReveal.skip": "Skip",
+    "drawReveal.done": "Done",
+    "drawReveal.waiting": "Waiting for a table: {n}",
     "match.pickWinnerAria": "Mark as winner: {pair}",
     "match.clearWinnerAria": "Winner: {pair}. Tap to undo.",
     "match.winnerRequiredDescription": "Tap the pair that won, then save.",
@@ -459,6 +479,7 @@ export const tournament: TournamentDict = {
 
     // --- Fullscreen round dialog -------------------------------------------
     fullscreenRoundTitle: "Round {n} — Fullscreen",
+    fullscreenFinalTitle: "Final — Fullscreen",
     /* The board is meant for a laptop or TV at the venue, so it has exactly
        two sizes: fewer + bigger cards, or more + smaller ones. Deliberately
        not a slider or a zoom percentage — the organizer picks one of two

@@ -100,6 +100,26 @@ class TournamentSearchControllerTest {
     }
 
     @Test
+    void ignoresDiacriticsInBothDirections() {
+        String tag = "Zz" + suffix.replace("-", "");
+        Long[] id = new Long[1];
+        QuarkusTransaction.requiringNew().run(() ->
+                id[0] = persist("\u0110akovo \u010c\u0107\u017e\u0161 " + tag, "Medjugorje", TournamentStatus.FINISHED));
+        try {
+            String name = "\u0110akovo \u010c\u0107\u017e\u0161 " + tag;
+            for (String q : new String[] {"dakovo cczs " + tag, "djakovo cczs " + tag, "\u0111akovo \u010d\u0107\u017e\u0161 " + tag,
+                    "medugorje", "MEDJUGORJE", "medjugorje"}) {
+                given().queryParam("status", "finished").queryParam("q", q).when().get("/tournaments")
+                        .then().statusCode(200)
+                        .body("name", org.hamcrest.Matchers.hasItem(name));
+            }
+        } finally {
+            QuarkusTransaction.requiringNew().run(() ->
+                    em.createNativeQuery("delete from tournaments where id = :id").setParameter("id", id[0]).executeUpdate());
+        }
+    }
+
+    @Test
     void noMatchReturnsEmpty() {
         given().when()
                 .get("/tournaments?status=finished&q=" + encode("NoSuchTournament" + suffix))

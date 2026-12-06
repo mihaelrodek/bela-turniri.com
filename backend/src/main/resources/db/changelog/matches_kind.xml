@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      What a match is played for: NULL = ordinary knockout match, otherwise
+      FINAL | THIRD_PLACE | PLAYOFF | ROUND_ROBIN (enums/MatchKind). Nullable,
+      no backfill: every existing match stays an ordinary one.
+    -->
+    <changeSet id="2026-12-06-matches-kind" author="mrodek">
+        <addColumn tableName="matches">
+            <column name="kind" type="varchar(16)"/>
+        </addColumn>
+    </changeSet>
+</databaseChangeLog>

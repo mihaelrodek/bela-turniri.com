@@ -39,6 +39,7 @@ public class AdminService {
     @Inject LiveBroadcaster live;
     @Inject FcmSender fcm;
     @Inject SlugService slugService;
+    @Inject TournamentAuditService audit;
 
     /**
      * Ping every open tournament page that something changed. The send is
@@ -109,6 +110,14 @@ public class AdminService {
                 createdPreset = true;
             }
         }
+
+        boolean presetCreated = createdPreset;
+        audit.log(pair.getTournament(), TournamentAuditActions.PAIR_ATTACHED_TO_USER, d -> {
+            TournamentAuditService.putPair(d, "pair", pair);
+            d.put("userUid", target.getUserUid());
+            d.put("userName", TournamentAuditService.text(target.getDisplayName()));
+            d.put("presetCreated", presetCreated);
+        });
 
         broadcast(pair.getTournament(), LiveBroadcaster.SCOPE_PAIRS);
 
@@ -181,9 +190,16 @@ public class AdminService {
         UserProfile target = profileRepo.findByUid(userUid).orElse(null);
         if (target == null) throw ApiCodes.notFound("USER_NOT_FOUND");
 
+        String previousUid = tournament.getCreatedByUid();
+        String previousName = tournament.getCreatedByName();
         tournament.setCreatedByUid(target.getUserUid());
         tournament.setCreatedByName(target.getDisplayName());
         tournamentsRepo.persist(tournament);
+        audit.log(tournament, TournamentAuditActions.TOURNAMENT_TRANSFERRED, d -> {
+            var changes = d.putObject("changes");
+            TournamentAuditService.change(changes, "createdByUid", previousUid, target.getUserUid());
+            TournamentAuditService.change(changes, "createdByName", previousName, target.getDisplayName());
+        });
 
         broadcast(tournament, LiveBroadcaster.SCOPE_TOURNAMENT);
 
@@ -249,6 +265,13 @@ public class AdminService {
         }
         tournament.setUpdatedAt(OffsetDateTime.now());
         tournamentsRepo.persist(tournament);
+
+        audit.log(tournament, TournamentAuditActions.TOURNAMENT_STATUS_OVERRIDDEN, d -> {
+            TournamentAuditService.change(d.putObject("changes"), "status", prev, next);
+            if (prev == TournamentStatus.FINISHED) {
+                d.put("podiumCleared", next != TournamentStatus.FINISHED);
+            }
+        });
 
         broadcast(tournament, LiveBroadcaster.SCOPE_TOURNAMENT);
 

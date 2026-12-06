@@ -88,7 +88,7 @@ export default function PairInfoDialog({
                                 borderColor="border.emphasized"
                                 css={TABLET_DIALOG_PART}
                             >
-                                <HStack gap="3" align="center">
+                                <HStack gap="3" align="center" w="full">
                                     <PairAvatar name={pair.name} eliminated={pair.isEliminated} />
                                     <Box flex="1" minW="0">
                                         <Text fontWeight="semibold" lineHeight="short">{pair.name || "—"}</Text>
@@ -162,12 +162,15 @@ export default function PairInfoDialog({
                                                                 : "red.subtle"
                                                 }
                                             >
-                                                <HStack justify="space-between" gap="2" wrap="wrap">
+                                                {/* Fixed-width columns on the right (2026-12-06,
+                                                    owner): the score and the result badge line up
+                                                    from row to row whatever their text. */}
+                                                <HStack justify="space-between" gap="2">
                                                     <HStack gap="2" minW="0" flex="1">
-                                                        <Badge variant="solid" colorPalette="gray" size="sm" flexShrink={0} fontFamily="mono" fontVariantNumeric="tabular-nums">
+                                                        <Badge variant="solid" colorPalette="gray" size="sm" flexShrink={0} fontFamily="mono" fontVariantNumeric="tabular-nums" minW="34px" justifyContent="center">
                                                             {tr("tournament.history.roundShort", { n: x.round })}
                                                         </Badge>
-                                                        <Text fontSize="xs" color="fg.muted" flexShrink={0}>
+                                                        <Text fontSize="xs" color="fg.muted" flexShrink={0} minW="44px">
                                                             {tr("tournament.table", { n: x.tableNo })}
                                                         </Text>
                                                         <Text
@@ -182,24 +185,33 @@ export default function PairInfoDialog({
                                                     </HStack>
                                                     <HStack gap="2" flexShrink={0}>
                                                         {/* A "samo pobjednik" result has no score: the
-                                                            badge alone says win/loss, never "— : —". */}
-                                                        {!x.isBye && x.isFinished && (x.myScore != null || x.oppScore != null) && (
-                                                            <Text fontWeight="semibold" fontSize="sm" fontFamily="mono" fontVariantNumeric="tabular-nums">
-                                                                {x.myScore ?? 0} : {x.oppScore ?? 0}
-                                                            </Text>
-                                                        )}
+                                                            badge alone says win/loss, never "— : —".
+                                                            The slot keeps its width either way. */}
+                                                        <Text
+                                                            w="52px"
+                                                            textAlign="center"
+                                                            fontWeight="semibold"
+                                                            fontSize="sm"
+                                                            fontFamily="mono"
+                                                            fontVariantNumeric="tabular-nums"
+                                                            whiteSpace="nowrap"
+                                                        >
+                                                            {!x.isBye && x.isFinished && (x.myScore != null || x.oppScore != null)
+                                                                ? `${x.myScore ?? 0} : ${x.oppScore ?? 0}`
+                                                                : ""}
+                                                        </Text>
                                                         {x.isBye ? (
-                                                            <Badge variant="solid" colorPalette="blue" size="sm">
+                                                            <Badge variant="solid" colorPalette="blue" size="sm" minW="92px" justifyContent="center">
                                                                 <HStack gap="1"><FiCheckCircle size={11} /> {tr("tournament.history.advanced")}</HStack>
                                                             </Badge>
                                                         ) : !x.isFinished ? (
-                                                            <Badge variant="solid" colorPalette="yellow" size="sm">{tr("tournament.history.inProgress")}</Badge>
+                                                            <Badge variant="solid" colorPalette="yellow" size="sm" minW="92px" justifyContent="center">{tr("tournament.history.inProgress")}</Badge>
                                                         ) : x.isWinner ? (
-                                                            <Badge variant="solid" colorPalette="green" size="sm">
+                                                            <Badge variant="solid" colorPalette="green" size="sm" minW="92px" justifyContent="center">
                                                                 <HStack gap="1"><FiAward size={11} /> {tr("tournament.history.win")}</HStack>
                                                             </Badge>
                                                         ) : (
-                                                            <Badge variant="solid" colorPalette="red" size="sm">{tr("tournament.history.loss")}</Badge>
+                                                            <Badge variant="solid" colorPalette="red" size="sm" minW="92px" justifyContent="center">{tr("tournament.history.loss")}</Badge>
                                                         )}
                                                     </HStack>
                                                 </HStack>

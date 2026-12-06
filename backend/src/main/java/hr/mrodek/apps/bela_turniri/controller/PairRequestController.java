@@ -40,6 +40,7 @@ public class PairRequestController {
     @Inject TournamentAccess access;
     @Inject PairRequestMapper mapper;
     @Inject CurrentUser currentUser;
+    @Inject hr.mrodek.apps.bela_turniri.services.TournamentAuditService audit;
     @Inject hr.mrodek.apps.bela_turniri.services.MessageService messages;
 
     /** Throws 403 if the current user neither posted the request nor is an admin. */
@@ -101,6 +102,7 @@ public class PairRequestController {
         r.setCreatedByUid(currentUser.requireUid());
 
         repo.save(r);
+        logRequest(r, hr.mrodek.apps.bela_turniri.services.TournamentAuditActions.PAIR_REQUEST_CREATED, null);
         return Response.status(Response.Status.CREATED).entity(mapper.toDto(r)).build();
     }
 
@@ -140,10 +142,20 @@ public class PairRequestController {
         var r = load(requestUuid);
         assertCanManage(r);
 
+        String previousName = r.getPlayerName();
+        String previousPhone = r.getPhone();
+        String previousNote = r.getNote();
         r.setPlayerName(body.playerName().trim());
         r.setPhone(body.phone() == null || body.phone().isBlank() ? null : body.phone().trim());
         r.setNote(body.note() == null || body.note().isBlank() ? null : body.note().trim());
         r.setUpdatedAt(OffsetDateTime.now());
+        logRequest(r, hr.mrodek.apps.bela_turniri.services.TournamentAuditActions.PAIR_REQUEST_UPDATED, d -> {
+            var changes = d.putObject("changes");
+            hr.mrodek.apps.bela_turniri.services.TournamentAuditService.change(changes, "playerName", previousName, r.getPlayerName());
+            // The phone is this action's subject when it changes.
+            hr.mrodek.apps.bela_turniri.services.TournamentAuditService.change(changes, "phone", previousPhone, r.getPhone());
+            hr.mrodek.apps.bela_turniri.services.TournamentAuditService.change(changes, "note", previousNote, r.getNote());
+        });
         return Response.ok(mapper.toDto(r)).build();
     }
 
@@ -158,6 +170,7 @@ public class PairRequestController {
         if (r.getStatus() != PairRequestStatus.MATCHED) {
             r.setStatus(PairRequestStatus.MATCHED);
             r.setUpdatedAt(OffsetDateTime.now());
+            logRequest(r, hr.mrodek.apps.bela_turniri.services.TournamentAuditActions.PAIR_REQUEST_MATCHED, null);
         }
         return Response.ok(mapper.toDto(r)).build();
     }
@@ -170,6 +183,18 @@ public class PairRequestController {
         var r = load(requestUuid);
         assertCanManage(r);
         repo.delete(r);
+        logRequest(r, hr.mrodek.apps.bela_turniri.services.TournamentAuditActions.PAIR_REQUEST_DELETED, null);
         return Response.noContent().build();
+    }
+
+    /** One audit row on the request's tournament: who posted it, never the phone. */
+    private void logRequest(PairRequest r, String action,
+                            java.util.function.Consumer<com.fasterxml.jackson.databind.node.ObjectNode> extra) {
+        audit.log(r.getTournament(), action, d -> {
+            d.put("requestUuid", r.getUuid() == null ? null : r.getUuid().toString());
+            d.put("playerName", hr.mrodek.apps.bela_turniri.services.TournamentAuditService.text(r.getPlayerName()));
+            d.put("createdByUid", r.getCreatedByUid());
+            if (extra != null) extra.accept(d);
+        });
     }
 }

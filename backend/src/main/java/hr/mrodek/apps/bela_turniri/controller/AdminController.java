@@ -46,6 +46,12 @@ public class AdminController {
     @Inject PairsRepository pairsRepo;
     @Inject UserProfileRepository profileRepo;
     @Inject AdminService adminService;
+    @Inject hr.mrodek.apps.bela_turniri.repository.TournamentSnapshotRepository snapshotRepo;
+    @Inject hr.mrodek.apps.bela_turniri.repository.TournamentAuditLogRepository auditRepo;
+
+    /** Default / maximum page size of the audit log endpoints. */
+    static final int AUDIT_DEFAULT_LIMIT = 100;
+    static final int AUDIT_MAX_LIMIT = 500;
 
     /** Cap on user-search results — see UserProfileRepository.searchByDisplayName. */
     private static final int USER_SEARCH_LIMIT = 25;
@@ -286,6 +292,103 @@ public class AdminController {
 
     public record TransferTournamentResponse(Long tournamentId, String userUid,
                                              String displayName) {}
+
+    /** ──────────────────────────────────────────────────────────────────
+     * Snapshots taken before a tournament / round reset (2026-12-06):
+     * who reset what and when, newest first. `tournamentId` narrows the
+     * list to one tournament; without it the latest 100 across all.
+     * ──────────────────────────────────────────────────────────────── */
+    @GET
+    @Path("/snapshots")
+    public List<SnapshotRow> listSnapshots(@QueryParam("tournamentId") Long tournamentId) {
+        var rows = tournamentId != null
+                ? snapshotRepo.findByTournamentId(tournamentId)
+                : snapshotRepo.findRecent(100);
+        return rows.stream().map(s -> new SnapshotRow(
+                s.getId(), s.getTournamentId(),
+                s.getTournamentUuid() == null ? null : s.getTournamentUuid().toString(),
+                s.getTournamentName(), s.getReason(), s.getRoundNumber(),
+                s.getCreatedAt(), s.getCreatedByUid(), s.getCreatedByName())).toList();
+    }
+
+    /** One snapshot with its full payload (pairs, rounds, matches, results, drinks, lives). */
+    @GET
+    @Path("/snapshots/{id}")
+    public Response getSnapshot(@PathParam("id") Long id) {
+        var s = snapshotRepo.findById(id);
+        if (s == null) throw ApiCodes.notFound("SNAPSHOT_NOT_FOUND");
+        return Response.ok(s.getPayload()).build();
+    }
+
+    /** ──────────────────────────────────────────────────────────────────
+     * Tournament audit log (2026-12-06): every action taken on any
+     * tournament, newest first. All filters optional and combinable:
+     * {@code tournamentId}, {@code actorUid}, {@code action} (exact code
+     * from TournamentAuditActions), {@code from} (inclusive) / {@code to}
+     * (exclusive) as ISO-8601 instants with offset, e.g.
+     * {@code 2026-12-06T18:00:00+01:00}. {@code limit} defaults to 100,
+     * capped at 500; {@code offset} pages further back.
+     * ──────────────────────────────────────────────────────────────── */
+    @GET
+    @Path("/audit")
+    public List<AuditRow> listAudit(@QueryParam("tournamentId") Long tournamentId,
+                                    @QueryParam("actorUid") String actorUid,
+                                    @QueryParam("action") String action,
+                                    @QueryParam("from") String from,
+                                    @QueryParam("to") String to,
+                                    @QueryParam("limit") Integer limit,
+                                    @QueryParam("offset") Integer offset) {
+        int lim = limit == null || limit <= 0 ? AUDIT_DEFAULT_LIMIT : Math.min(limit, AUDIT_MAX_LIMIT);
+        int off = offset == null || offset < 0 ? 0 : offset;
+        return auditRepo.search(tournamentId, blankToNull(actorUid),
+                        blankToNull(action) == null ? null : action.trim().toUpperCase(java.util.Locale.ROOT),
+                        parseInstant(from, "from"), parseInstant(to, "to"), off, lim)
+                .stream().map(AuditRow::of).toList();
+    }
+
+    /** The audit log of one tournament (id), newest first; same paging as {@link #listAudit}. */
+    @GET
+    @Path("/tournaments/{tournamentId}/audit")
+    public List<AuditRow> tournamentAudit(@PathParam("tournamentId") Long tournamentId,
+                                          @QueryParam("limit") Integer limit,
+                                          @QueryParam("offset") Integer offset) {
+        return listAudit(tournamentId, null, null, null, null, limit, offset);
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    /** ISO-8601 with offset, or a bare date (start of that day, UTC). 400 on anything else. */
+    private static OffsetDateTime parseInstant(String raw, String param) {
+        String v = blankToNull(raw);
+        if (v == null) return null;
+        try {
+            return OffsetDateTime.parse(v);
+        } catch (java.time.format.DateTimeParseException e) {
+            try {
+                return java.time.LocalDate.parse(v).atStartOfDay().atOffset(java.time.ZoneOffset.UTC);
+            } catch (java.time.format.DateTimeParseException e2) {
+                throw ApiCodes.badRequest("INVALID_" + param.toUpperCase(java.util.Locale.ROOT));
+            }
+        }
+    }
+
+    public record AuditRow(Long id, Long tournamentId, String tournamentUuid, String action,
+                           String actorUid, String actorName, String actorEmail, boolean actorAdmin,
+                           OffsetDateTime createdAt, String requestId, String ip,
+                           com.fasterxml.jackson.databind.JsonNode details) {
+        static AuditRow of(hr.mrodek.apps.bela_turniri.model.TournamentAuditLog r) {
+            return new AuditRow(r.getId(), r.getTournamentId(),
+                    r.getTournamentUuid() == null ? null : r.getTournamentUuid().toString(),
+                    r.getAction(), r.getActorUid(), r.getActorName(), r.getActorEmail(), r.isActorAdmin(),
+                    r.getCreatedAt(), r.getRequestId(), r.getIp(), r.getDetails());
+        }
+    }
+
+    public record SnapshotRow(Long id, Long tournamentId, String tournamentUuid, String tournamentName,
+                              String reason, Integer roundNumber, OffsetDateTime createdAt,
+                              String createdByUid, String createdByName) {}
 
     public record SetStatusRequest(@NotBlank String status) {}
 

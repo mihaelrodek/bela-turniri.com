@@ -1,5 +1,6 @@
 package hr.mrodek.apps.bela_turniri.controller;
 
+import hr.mrodek.apps.bela_turniri.dtos.DrawRoundRequest;
 import hr.mrodek.apps.bela_turniri.dtos.ManualRoundRequest;
 import hr.mrodek.apps.bela_turniri.dtos.MatchDto;
 import hr.mrodek.apps.bela_turniri.dtos.RoundDto;
@@ -51,9 +52,12 @@ public class RoundController {
     @Path("/draw")
     @Authenticated
     @Transactional
-    public RoundDto draw(@PathParam("uuid") String uuid) {
+    public RoundDto draw(@PathParam("uuid") String uuid,
+                         @Valid DrawRoundRequest req) {
+        // The body is optional (2026-12-06): it only carries the organiser's
+        // choice for three active pairs. See RoundService#drawNextRound.
         assertCanEdit(uuid);
-        return roundService.drawNextRound(uuid);
+        return roundService.drawNextRound(uuid, req);
     }
 
     /**

@@ -12,8 +12,25 @@ export async function fetchRounds(uuid: string, opts?: { silent?: boolean }): Pr
     return data
 }
 
-export async function drawRound(uuid: string): Promise<RoundDto> {
-    const { data } = await http.post<RoundDto>(`/tournaments/${uuid}/rounds/draw`)
+/** The organiser's choice when exactly three pairs are left (2026-12-06). */
+export type ThreePairsChoice = {
+    threePairs: "ROUND_ROBIN" | "BYE_TO_FINAL"
+    /** BYE_TO_FINAL only: the pair sent straight to the final; null = fair draw. */
+    byePairId?: number | null
+}
+
+/**
+ * Automatic draw. With three active pairs the server answers 409
+ * `THREE_PAIRS_CHOICE_REQUIRED` unless `choice` is sent; that 409 is left
+ * to the caller (silent here), which opens the choice dialog — every other
+ * 409 the caller must toast itself.
+ */
+export async function drawRound(uuid: string, choice?: ThreePairsChoice): Promise<RoundDto> {
+    const { data } = await http.post<RoundDto>(
+        `/tournaments/${uuid}/rounds/draw`,
+        choice ?? {},
+        { silentErrorStatuses: [409] },
+    )
     return data
 }
 

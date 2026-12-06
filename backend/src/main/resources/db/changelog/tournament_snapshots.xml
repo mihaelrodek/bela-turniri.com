@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      A full copy of a tournament's played state, taken BEFORE anything
+      destructive (tournament reset, round reset) - 2026-12-06, after a
+      finished tournament was reset and nothing of it was left in the
+      database. `payload` is one JSON document: tournament header, pairs with
+      their record, every round with its matches, results and drinks, bought
+      lives. Deliberately NO foreign key to tournaments: a snapshot must
+      outlive whatever happens to the row it describes.
+    -->
+    <changeSet id="2026-12-06-tournament-snapshots" author="mrodek">
+        <createTable tableName="tournament_snapshots">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tournament_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="tournament_uuid" type="uuid"/>
+            <column name="tournament_name" type="varchar(300)"/>
+            <column name="reason" type="varchar(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="round_number" type="int"/>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by_uid" type="varchar(128)"/>
+            <column name="created_by_name" type="varchar(300)"/>
+            <column name="payload" type="jsonb">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="tournament_snapshots" indexName="idx_tournament_snapshots_tournament">
+            <column name="tournament_id"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

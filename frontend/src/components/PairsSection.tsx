@@ -40,6 +40,7 @@ import SyncIndicator from "./SyncIndicator"
 import { CONTENT_STICKY_TOP, NAVBAR_TOP } from "./navChrome"
 import { usePlural, useTranslation } from "../i18n"
 import { formatDateTime } from "../utils/format"
+import { matchesQuery } from "../utils/search"
 
 /* ──────────────────────────────────────────────────────────────────────────
    "Parovi" — the tournament's pair roster as a master/detail.
@@ -713,7 +714,7 @@ export default function PairsSection(props: PairsSectionProps) {
     // The selected pair always stays listed: filtering must never yank the row
     // whose panel (or accordion) the organiser has open.
     const matches = (p: PairShort) =>
-        !foldedQuery || p.id === selectedPairId || fold(p.name).includes(foldedQuery)
+        !foldedQuery || p.id === selectedPairId || matchesQuery(query, p.name)
     const visiblePending = pendingPairs.filter(matches)
     const visibleActive = activeRows.filter(matches)
     const visibleEliminated = eliminatedRows.filter(matches)
@@ -1282,9 +1283,24 @@ export default function PairsSection(props: PairsSectionProps) {
     // owner): the column headings already carry the counts.
     // The organiser's sync pill ("Spremam…", "N promjena čeka", offline) is
     // part of THIS screen; hidden while idle.
+    // It FLOATS (zero-height slot, pill positioned over it): in the flow it
+    // took a line of its own for the second a save lasted, so every tap on
+    // "Označi plaćeno" pushed the whole roster down and back up — which read
+    // as the page refreshing (2026-12-06, reported).
     const syncPill = canEdit ? (
-        <Box w="full" display="flex" justifyContent="center">
-            <SyncIndicator tournamentUuid={tournamentUuid} hideWhenIdle />
+        <Box w="full" h="0" position="relative" zIndex={5} css={{ pointerEvents: "none" }}>
+            <Box
+                position="absolute"
+                top="0"
+                left="50%"
+                transform="translateX(-50%)"
+                rounded="full"
+                bg="bg.panel"
+                shadow="sm"
+                css={{ pointerEvents: "auto", "&:empty": { display: "none" } }}
+            >
+                <SyncIndicator tournamentUuid={tournamentUuid} hideWhenIdle />
+            </Box>
         </Box>
     ) : null
     const chipsWrapRow = syncPill

@@ -48,6 +48,7 @@ import { GameStatsCard } from "./profile/GameStatsCard"
 import { BlokHistoryCard } from "./profile/BlokHistoryCard"
 import { buildProfileSections, SIDEBAR_MAX_H, type ProfileSectionDef, type ProfileSectionKey } from "./profile/sections"
 import ProfilePageSkeleton, { ProfileCardSkeleton } from "../components/ProfilePageSkeleton"
+import { matchesQuery } from "../utils/search"
 
 /* The three admin consoles are reachable only by an admin, only on their own
    profile, and only after clicking the tab — so their (sizeable) code is
@@ -237,13 +238,12 @@ export default function PublicProfilePage() {
     /** Tournaments filtered to the active pair, then optionally to the search query. */
     const filteredTournaments = useMemo<MyTournamentParticipation[]>(() => {
         if (!profile) return []
-        const q = search.trim().toLowerCase()
+        const q = search.trim()
         return profile.tournaments
             .filter((t) => activePair == null || pairKey(t.pairName) === pairKey(activePair))
             .filter((t) => {
                 if (!q) return true
-                const blob = `${t.tournamentName} ${t.tournamentLocation ?? ""}`.toLowerCase()
-                return blob.includes(q)
+                return matchesQuery(q, t.tournamentName, t.tournamentLocation)
             })
     }, [profile, activePair, search])
 

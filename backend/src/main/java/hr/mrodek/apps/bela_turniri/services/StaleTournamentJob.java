@@ -61,6 +61,7 @@ public class StaleTournamentJob {
     @Inject PairsRepository pairRepo;
     @Inject EntityManager em;
     @Inject LiveBroadcaster live;
+    @Inject TournamentAuditService audit;
 
     @Scheduled(every = "1h", delayed = "5m")
     void scheduledSweep() {
@@ -84,9 +85,17 @@ public class StaleTournamentJob {
             OffsetDateTime last = lastActivity(t);
             if (last != null && last.isAfter(cutoff)) continue;
 
+            TournamentStatus previousStatus = t.getStatus();
             t.setWinnerName(soleSurvivor(t));
             t.setStatus(TournamentStatus.FINISHED);
             t.setUpdatedAt(now);
+            OffsetDateTime lastActivity = last;
+            audit.log(t, TournamentAuditActions.TOURNAMENT_AUTO_FINISHED, TournamentAuditService.SYSTEM_ACTOR, d -> {
+                TournamentAuditService.putValue(d, "previousStatus", previousStatus);
+                d.put("winnerName", TournamentAuditService.text(t.getWinnerName()));
+                TournamentAuditService.putValue(d, "lastActivity", lastActivity);
+                d.put("staleAfterHours", STALE_AFTER_HOURS);
+            });
             if (t.getUuid() != null) {
                 live.notifyTournament(t.getUuid().toString(), LiveBroadcaster.SCOPE_TOURNAMENT);
             }

@@ -7,6 +7,7 @@ import { useTranslation } from "../i18n"
 import { formatDateTime } from "../utils/format"
 import { showError } from "../toaster"
 import SuitSpinner from "./SuitSpinner"
+import { rankByQuery } from "../utils/search"
 
 /* ──────────────────────────────────────────────────────────────────────────
    LoadTournamentTemplateDialog — "Učitaj iz predloška" on the create-tournament
@@ -20,11 +21,6 @@ import SuitSpinner from "./SuitSpinner"
    it's a one-shot picker, not a page the user revisits, and a stale list
    here would just show a tournament that no longer exists.
    ────────────────────────────────────────────────────────────────────── */
-
-/** Lower-cased and stripped of diacritics, so "cakovec" finds "Čakovec". */
-function fold(text: string | null | undefined): string {
-    return (text ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase()
-}
 
 /** The search box appears only when the list is long enough to need one. */
 const SEARCH_FROM = 6
@@ -50,12 +46,7 @@ export default function LoadTournamentTemplateDialog({
 
     // Every word typed has to appear in the name or the location.
     const visible = useMemo(() => {
-        const words = fold(query).split(/\s+/).filter(Boolean)
-        if (words.length === 0) return items
-        return items.filter((card) => {
-            const haystack = `${fold(card.name)} ${fold(card.location)}`
-            return words.every((w) => haystack.includes(w))
-        })
+        return rankByQuery(items, query, (card) => [card.name, card.location])
     }, [items, query])
 
     useEffect(() => {

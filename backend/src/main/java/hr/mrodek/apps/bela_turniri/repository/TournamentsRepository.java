@@ -131,8 +131,8 @@ public class TournamentsRepository implements AppRepository<Tournaments, Long> {
         StringBuilder hql = new StringBuilder("from Tournaments t left join fetch t.resource where t.status = ?1");
         if (pattern != null) {
             args.add(pattern);
-            hql.append(" and (lower(t.name) like ?").append(args.size())
-               .append(" escape '\\' or lower(t.location) like ?").append(args.size()).append(")");
+            hql.append(" and (").append(FOLDED_NAME).append(" like ?").append(args.size())
+               .append(" escape '\\' or ").append(FOLDED_LOCATION).append(" like ?").append(args.size()).append(")");
         }
         appendBlockFilter(hql, args, blockerUid);
         hql.append(" order by t.startAt desc");
@@ -157,28 +157,45 @@ public class TournamentsRepository implements AppRepository<Tournaments, Long> {
                 + " (select b.blockedUid from UserBlock b where b.blockerUid = ?").append(args.size()).append("))");
     }
 
+    /** SQL twin of {@link #fold}: Croatian/Slovenian/Serbian letters to plain
+     *  ASCII, then "dj" to "d". Plain translate() because the unaccent
+     *  extension is not guaranteed to be installable by the app's DB user. */
+    private static String foldedColumn(String column) {
+        return "replace(lower(translate(" + column
+                + ", '\u010d\u0107\u017e\u0161\u0111\u010c\u0106\u017d\u0160\u0110',"
+                + " 'cczsdcczsd')), 'dj', 'd')";
+    }
+
+    private static final String FOLDED_NAME = foldedColumn("t.name");
+    private static final String FOLDED_LOCATION = foldedColumn("t.location");
+
+    /** Java twin of {@link #foldedColumn}: lower-case, diacritics stripped, "dj" to "d". */
+    static String fold(String s) {
+        String d = java.text.Normalizer.normalize(
+                s.replace('\u0111', 'd').replace('\u0110', 'D'), java.text.Normalizer.Form.NFD);
+        return d.replaceAll("\\p{M}+", "").toLowerCase().replace("dj", "d");
+    }
+
     /**
-     * Builds a {@code lower(column) like ?} pattern for a search box query:
-     * lower-cased and wrapped in {@code %...%}, with {@code %}, {@code _} and
-     * the escape character itself backslash-escaped so user-typed wildcards
-     * can't widen the match. Returns {@code null} for a blank/absent query so
-     * callers can skip the filter clause entirely instead of matching
-     * everything with {@code %%}.
+     * Builds a {@code like ?} pattern for a search box query against the
+     * folded columns: folded (case and diacritics insensitive: "cakovec"
+     * finds "\u010cakovec" and the reverse), wrapped in {@code %...%}, with
+     * {@code %}, {@code _} and the escape character backslash-escaped so
+     * user-typed wildcards can't widen the match. Returns {@code null} for a
+     * blank/absent query so callers skip the filter clause entirely.
      *
-     * <p>Plain {@code lower()} rather than Postgres {@code ILIKE} — case
-     * folding works the same everywhere and there's no
-     * {@code CREATE EXTENSION unaccent} in the changelog yet, so this is
-     * intentionally NOT accent-insensitive ("čevap" won't match "cevap").
+     * <p>Typos are not handled here (no pg_trgm); the SPA applies its fuzzy
+     * rule to whatever this returns.
      */
     private static String likePattern(String q) {
         if (q == null) return null;
         String trimmed = q.trim();
         if (trimmed.isEmpty()) return null;
-        String escaped = trimmed
+        String escaped = fold(trimmed)
                 .replace("\\", "\\\\")
                 .replace("%", "\\%")
                 .replace("_", "\\_");
-        return "%" + escaped.toLowerCase() + "%";
+        return "%" + escaped + "%";
     }
 
     /**
@@ -219,8 +236,8 @@ public class TournamentsRepository implements AppRepository<Tournaments, Long> {
         StringBuilder hql = new StringBuilder("from Tournaments t where t.status = ?1");
         if (pattern != null) {
             args.add(pattern);
-            hql.append(" and (lower(t.name) like ?").append(args.size())
-               .append(" escape '\\' or lower(t.location) like ?").append(args.size()).append(")");
+            hql.append(" and (").append(FOLDED_NAME).append(" like ?").append(args.size())
+               .append(" escape '\\' or ").append(FOLDED_LOCATION).append(" like ?").append(args.size()).append(")");
         }
         appendBlockFilter(hql, args, blockerUid);
         return count(hql.toString(), args.toArray());

@@ -54,6 +54,7 @@ import { hasMapCoordinates, mapLinkFor } from "../utils/mapLink"
 import { joinPhone, PHONE_COUNTRIES, sanitizePhone, splitPhone } from "../utils/phone"
 import { useTranslation, usePlural } from "../i18n"
 import { TABLET } from "../utils/tablet"
+import { matchesQuery } from "../utils/search"
 
 /* ──────────────────────────────────────────────────────────────────────────
    FindPairPage — the "tražim para" board.
@@ -348,15 +349,13 @@ export default function FindPairPage() {
     }
 
     const visibleRequests = useMemo(() => {
-        const q = search.trim().toLowerCase()
+        const q = search.trim()
         const mine = user?.uid
         const base = requests.filter((r) => {
             if (tournamentFilter && r.tournamentUuid !== tournamentFilter) return false
             if (onlyMine && (!mine || r.createdByUid !== mine)) return false
             if (q) {
-                const blob = `${r.playerName} ${r.tournamentName} ${r.note ?? ""} ${r.tournamentLocation ?? ""}`
-                    .toLowerCase()
-                if (!blob.includes(q)) return false
+                if (!matchesQuery(q, r.playerName, r.tournamentName, r.note, r.tournamentLocation)) return false
             }
             return true
         })

@@ -10,6 +10,7 @@ import hr.mrodek.apps.bela_turniri.repository.PairsRepository;
 import hr.mrodek.apps.bela_turniri.repository.RoundsRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.time.OffsetDateTime;
 import java.util.Locale;
@@ -40,6 +41,8 @@ public class TournamentLifecycleService {
 
     @Inject hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster live;
     @Inject MessageService messages;
+    @Inject TournamentSnapshotService snapshots;
+    @Inject TournamentAuditService audit;
 
     /**
      * Ping every open tournament page that something changed. The send is
@@ -86,18 +89,28 @@ public class TournamentLifecycleService {
         }
 
         boolean modeChanged = scoreEntry != null && scoreEntry != t.getScoreEntry();
+        ScoreEntryMode previousMode = t.getScoreEntry();
         if (modeChanged) {
             t.setScoreEntry(scoreEntry);
         }
 
         if (t.getStatus() != TournamentStatus.STARTED) {
+            TournamentStatus previousStatus = t.getStatus();
             t.setStatus(TournamentStatus.STARTED);
             t.setStartedAt(OffsetDateTime.now());
             t.setUpdatedAt(OffsetDateTime.now());
             broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
+            audit.log(t, TournamentAuditActions.TOURNAMENT_STARTED, d -> {
+                TournamentAuditService.putValue(d, "previousStatus", previousStatus);
+                TournamentAuditService.putValue(d, "scoreEntry", t.getScoreEntry());
+                if (modeChanged) TournamentAuditService.putValue(d, "previousScoreEntry", previousMode);
+                d.put("pairsPaidApproved", paidApprovedCount);
+            });
         } else if (modeChanged) {
             t.setUpdatedAt(OffsetDateTime.now());
             broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
+            audit.log(t, TournamentAuditActions.TOURNAMENT_SCORE_ENTRY_CHANGED, d ->
+                    TournamentAuditService.change(d.putObject("changes"), "scoreEntry", previousMode, scoreEntry));
         }
         return t;
     }
@@ -113,8 +126,11 @@ public class TournamentLifecycleService {
             throw new IllegalStateException(messages.t("tournament.scoreEntry.finished"));
         }
         if (scoreEntry != null && scoreEntry != t.getScoreEntry()) {
+            ScoreEntryMode previous = t.getScoreEntry();
             t.setScoreEntry(scoreEntry);
             t.setUpdatedAt(OffsetDateTime.now());
+            audit.log(t, TournamentAuditActions.TOURNAMENT_SCORE_ENTRY_CHANGED, d ->
+                    TournamentAuditService.change(d.putObject("changes"), "scoreEntry", previous, scoreEntry));
         }
         // Broadcast even on a no-op: cheap, and it resyncs a second organiser
         // tab that may be showing the other mode.
@@ -147,11 +163,63 @@ public class TournamentLifecycleService {
             }
         }
 
+        TournamentStatus previousStatus = t.getStatus();
         t.setStatus(TournamentStatus.FINISHED);
         t.setWinnerName(winner.getName());
+        autoFillPodium(t, winner.getId(), allPairs);
         t.setUpdatedAt(OffsetDateTime.now());
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
+        audit.log(t, TournamentAuditActions.TOURNAMENT_FINISHED, d -> {
+            TournamentAuditService.putValue(d, "previousStatus", previousStatus);
+            TournamentAuditService.putPair(d, "winner", winner);
+            d.put("secondPlaceName", TournamentAuditService.text(t.getSecondPlaceName()));
+            d.put("thirdPlaceName", TournamentAuditService.text(t.getThirdPlaceName()));
+        });
         return t;
+    }
+
+    /**
+     * Podium on a normal finish (2026-12-06, owner: "Automatski upiši"):
+     * 2nd/3rd from {@link BracketStage#podium} — the final's loser and the
+     * third-place winner (or the playoff loser), the round-robin table, or
+     * else the pairs eliminated last, when unambiguous. Only EMPTY slots are
+     * filled, never a name the organiser already set, and never a name that
+     * is already on the podium. A third-place match finished later fills 3rd
+     * then (RoundService#fillThirdPlaceAfterFinish). The organiser can change
+     * both in the podium editor as before. Not used by {@link #finishManually}.
+     */
+    private void autoFillPodium(Tournaments t, Long championId, java.util.List<hr.mrodek.apps.bela_turniri.model.Pairs> allPairs) {
+        var rows = matchesRepo.findByTournament_Id(t.getId()).stream()
+                .map(RoundService::toM)
+                .toList();
+        Set<Long> eliminated = allPairs.stream()
+                .filter(p -> p.isEliminated())
+                .map(p -> p.getId())
+                .collect(Collectors.toSet());
+        BracketStage.Podium podium = BracketStage.podium(rows, championId, eliminated);
+        java.util.Map<Long, String> names = new java.util.HashMap<>();
+        for (var p : allPairs) names.put(p.getId(), p.getName());
+
+        if (isBlank(t.getSecondPlaceName()) && podium.second() != null) {
+            String n = names.get(podium.second());
+            if (!isBlank(n) && !sameName(n, t.getWinnerName()) && !sameName(n, t.getThirdPlaceName())) {
+                t.setSecondPlaceName(n.trim());
+            }
+        }
+        if (isBlank(t.getThirdPlaceName()) && podium.third() != null) {
+            String n = names.get(podium.third());
+            if (!isBlank(n) && !sameName(n, t.getWinnerName()) && !sameName(n, t.getSecondPlaceName())) {
+                t.setThirdPlaceName(n.trim());
+            }
+        }
+    }
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+
+    private static boolean sameName(String a, String b) {
+        return a != null && b != null && a.trim().equalsIgnoreCase(b.trim());
     }
 
     /**
@@ -188,10 +256,17 @@ public class TournamentLifecycleService {
                     .orElseThrow(() -> ApiCodes.badRequest("WINNER_PAIR_NOT_FOUND"));
         }
 
+        TournamentStatus previousStatus = t.getStatus();
         t.setStatus(TournamentStatus.FINISHED);
         t.setWinnerName(winnerName);
         t.setUpdatedAt(OffsetDateTime.now());
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
+        String loggedWinner = winnerName;
+        audit.log(t, TournamentAuditActions.TOURNAMENT_FINISHED_MANUALLY, d -> {
+            TournamentAuditService.putValue(d, "previousStatus", previousStatus);
+            d.put("winnerPairId", winnerPairId);
+            d.put("winnerName", TournamentAuditService.text(loggedWinner));
+        });
         return t;
     }
 
@@ -239,9 +314,16 @@ public class TournamentLifecycleService {
             }
         }
 
+        String previousSecond = t.getSecondPlaceName();
+        String previousThird = t.getThirdPlaceName();
         t.setSecondPlaceName(second);
         t.setThirdPlaceName(third);
         t.setUpdatedAt(OffsetDateTime.now());
+        audit.log(t, TournamentAuditActions.TOURNAMENT_PODIUM_CHANGED, d -> {
+            ObjectNode changes = d.putObject("changes");
+            TournamentAuditService.change(changes, "secondPlaceName", previousSecond, second);
+            TournamentAuditService.change(changes, "thirdPlaceName", previousThird, third);
+        });
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
         return t;
     }
@@ -258,6 +340,13 @@ public class TournamentLifecycleService {
      * podium is cleared for the same reason the winner is.
      */
     public Tournaments reset(Tournaments t) {
+        // Keep a full copy of what is about to be deleted (2026-12-06).
+        var snapshot = snapshots.capture(t, TournamentSnapshotService.TOURNAMENT_RESET, null);
+        TournamentStatus previousStatus = t.getStatus();
+        String previousWinner = t.getWinnerName();
+        String previousSecond = t.getSecondPlaceName();
+        String previousThird = t.getThirdPlaceName();
+
         // Matches first, then rounds — the FK points that way.
         matchesRepo.deleteByTournament(t);
         roundsRepo.deleteByTournament(t);
@@ -277,6 +366,20 @@ public class TournamentLifecycleService {
         t.setThirdPlaceName(null);
         t.setUpdatedAt(OffsetDateTime.now());
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
+        audit.log(t, TournamentAuditActions.TOURNAMENT_RESET, d -> {
+            TournamentAuditService.putValue(d, "previousStatus", previousStatus);
+            d.put("previousWinnerName", TournamentAuditService.text(previousWinner));
+            d.put("previousSecondPlaceName", TournamentAuditService.text(previousSecond));
+            d.put("previousThirdPlaceName", TournamentAuditService.text(previousThird));
+            if (snapshot != null) {
+                d.put("snapshotId", snapshot.getId());
+                if (snapshot.getPayload() != null && snapshot.getPayload().has("rounds")) {
+                    d.put("roundsDeleted", snapshot.getPayload().get("rounds").size());
+                }
+            } else {
+                d.putNull("snapshotId");
+            }
+        });
         return t;
     }
 

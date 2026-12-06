@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      One row per action taken on a tournament (2026-12-06: a tournament was
+      reset in the middle of its final round and nobody could tell who did
+      it). Written inside the action's own transaction by
+      TournamentAuditService, so a row exists if and only if the action
+      committed. `action` is a stable machine code (TournamentAuditActions),
+      `details` a small JSON object with the specifics (ids, names,
+      old -> new values). Deliberately NO foreign key to tournaments: the log
+      must outlive the tournament it describes.
+    -->
+    <changeSet id="2026-12-06-tournament-audit-log" author="mrodek">
+        <createTable tableName="tournament_audit_log">
+            <column name="id" type="bigint" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="tournament_id" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="tournament_uuid" type="uuid"/>
+            <column name="action" type="varchar(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="actor_uid" type="varchar(128)"/>
+            <column name="actor_name" type="varchar(300)"/>
+            <column name="actor_email" type="varchar(320)"/>
+            <column name="actor_admin" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="timestamptz" defaultValueComputed="now()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="request_id" type="varchar(64)"/>
+            <column name="ip" type="varchar(64)"/>
+            <column name="details" type="jsonb"/>
+        </createTable>
+        <createIndex tableName="tournament_audit_log" indexName="idx_tournament_audit_log_tournament">
+            <column name="tournament_id"/>
+            <column name="created_at"/>
+        </createIndex>
+        <createIndex tableName="tournament_audit_log" indexName="idx_tournament_audit_log_actor">
+            <column name="actor_uid"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

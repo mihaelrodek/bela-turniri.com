@@ -10,6 +10,8 @@ import {
     HStack,
     Icon,
     IconButton,
+    Input,
+    InputGroup,
     Menu,
     Spinner,
     Switch,
@@ -34,6 +36,7 @@ import {
     FiRotateCcw,
     FiCheckSquare,
     FiShuffle,
+    FiSearch,
     FiX,
 } from "react-icons/fi"
 
@@ -46,11 +49,16 @@ import FullscreenRoundBoard from "../bracket/FullscreenRoundBoard"
 import { FS_SIZE_STORAGE_KEY, type FsSize, readStoredFsSize } from "../bracket/fullscreenSize"
 import { usePlural, useTranslation } from "../../../i18n"
 import { canFinish, type MatchLocal, type RoundLocal } from "../../../utils/tournamentMatch"
+import { isFinalRound } from "../../../utils/bracketStage"
+import { matchesQuery } from "../../../utils/search"
 import type { OrganiserBlokLink } from "../../../api/blokLink"
 import type { PairShort } from "../../../types/pairs"
 import type { TournamentDetails } from "../../../types/tournaments"
 import { TABLET } from "../../../utils/tablet"
 import { TABLET_DIALOG } from "../tabletCss"
+
+/** A round shows its pair search from this many tables up. */
+const ROUND_SEARCH_MIN_MATCHES = 4
 
 export type BracketSectionProps = {
     t: TournamentDetails
@@ -202,6 +210,10 @@ export default function BracketSection(props: BracketSectionProps) {
     const plural = usePlural()
 
     const [fullscreenRound, setFullscreenRound] = useState<number | null>(null)
+    /** Per-round "Traži par" text, by round id. */
+    const [roundQuery, setRoundQuery] = useState<Record<number, string>>({})
+    /** Per-round "Pokaži u igri" / "Pokaži završene"; absent = all tables. */
+    const [roundShow, setRoundShow] = useState<Record<number, "playing" | "done" | undefined>>({})
     /* Card size on the fullscreen board. Persisted so the organiser sets it
        once for the room they are in and it survives closing and reopening the
        overlay — same sessionStorage lifetime as the tournaments list's
@@ -490,7 +502,7 @@ export default function BracketSection(props: BracketSectionProps) {
                         size="sm"
                         variant="solid"
                         colorPalette="blue"
-                        onClick={onCreateRound}
+                        onClick={() => onCreateRound()}
                         loading={creatingRound}
                         disabled={!canCreateRound || creatingRound}
                         title={canCreateRound ? tr("tournament.round.generateNextTitle") : tr("tournament.round.generateBlockedTitle")}
@@ -732,6 +744,18 @@ export default function BracketSection(props: BracketSectionProps) {
                     <VStack align="stretch" gap="3">
                         {rounds.map((r, rIdx) => {
                             const collapsed = !!collapsedRounds[r.id]
+                            const allRoundMatches = sortedMatchesByRound.get(r.id) ?? r.matches
+                            const rq = (roundQuery[r.id] ?? "").trim()
+                            const isDone = (m: MatchLocal) => m.status === "FINISHED"
+                            const doneCount = allRoundMatches.filter(isDone).length
+                            const show = r.status === "COMPLETED" ? undefined : roundShow[r.id]
+                            const roundMatches = allRoundMatches.filter((m) =>
+                                (show === undefined || (show === "done") === isDone(m))
+                                && (rq === "" || matchesQuery(
+                                    rq,
+                                    m.pair1Name ?? (m.pair1Id ? pairById.get(m.pair1Id)?.name : undefined),
+                                    m.pair2Name ?? (m.pair2Id ? pairById.get(m.pair2Id)?.name : undefined),
+                                )))
                             const isActive = r.id === activeRoundId
                             const completed = r.status === "COMPLETED"
                             const finishable = canFinish(r) && !completed
@@ -771,7 +795,16 @@ export default function BracketSection(props: BracketSectionProps) {
                                                 >
                                                     {collapsed ? <FiChevronRight size={18} /> : <FiChevronDown size={18} />}
                                                 </IconButton>
-                                                <Heading textStyle="heading" fontSize="lg" /* was size="sm" — 2026-10-14, art-director pass */>{tr("tournament.round.heading", { n: r.number })}</Heading>
+                                                {/* The round holding the final reads "Finale", its number kept
+                                                    small next to it (2026-12-06). */}
+                                                {isFinalRound(r) ? (
+                                                    <HStack gap="1.5" align="baseline">
+                                                        <Heading textStyle="heading" fontSize="lg">{tr("tournament.bracket.finalRoundTitle")}</Heading>
+                                                        <Text fontSize="xs" color="fg.muted">{tr("tournament.round.heading", { n: r.number })}</Text>
+                                                    </HStack>
+                                                ) : (
+                                                    <Heading textStyle="heading" fontSize="lg" /* was size="sm" — 2026-10-14, art-director pass */>{tr("tournament.round.heading", { n: r.number })}</Heading>
+                                                )}
                                                 <Badge
                                                     variant="subtle"
                                                     colorPalette={completed ? "green" : "yellow"}
@@ -870,6 +903,74 @@ export default function BracketSection(props: BracketSectionProps) {
                                                     </Text>
                                                 </Box>
                                             ) : (
+                                                <>
+                                                {/* "Na kojem stolu igram?" (2026-12-06, owner):
+                                                    a search over the pair names of THIS round,
+                                                    forgiving of diacritics and typos like every
+                                                    other search (utils/search). Only from a
+                                                    handful of tables up — below that the eye
+                                                    is faster. */}
+                                                {r.matches.length >= ROUND_SEARCH_MIN_MATCHES && (
+                                                    <HStack gap="2" mb="2.5" wrap="wrap">
+                                                    <InputGroup
+                                                        flex="1"
+                                                        minW="200px"
+                                                        maxW={{ base: "full", md: "sm" }}
+                                                        startElement={<FiSearch />}
+                                                        endElement={roundQuery[r.id] ? (
+                                                            <IconButton
+                                                                aria-label={tr("tournament.pairs.searchClear")}
+                                                                size="2xs"
+                                                                variant="ghost"
+                                                                onClick={() => setRoundQuery((q) => ({ ...q, [r.id]: "" }))}
+                                                            >
+                                                                <FiX />
+                                                            </IconButton>
+                                                        ) : undefined}
+                                                    >
+                                                        <Input
+                                                            size="sm"
+                                                            value={roundQuery[r.id] ?? ""}
+                                                            onChange={(e) => setRoundQuery((q) => ({ ...q, [r.id]: e.target.value }))}
+                                                            onKeyDown={(e) => {
+                                                                if (e.key === "Escape") setRoundQuery((q) => ({ ...q, [r.id]: "" }))
+                                                            }}
+                                                            placeholder={tr("tournament.pairs.searchPlaceholder")}
+                                                            aria-label={tr("tournament.pairs.searchPlaceholder")}
+                                                        />
+                                                    </InputGroup>
+                                                    {/* Which tables are still playing / done (2026-12-06,
+                                                        owner). A second press on the active one shows all
+                                                        again. Not offered on a completed round — every
+                                                        table is done there. */}
+                                                    {!completed && ([
+                                                        ["playing", "tournament.bracket.showPlaying", allRoundMatches.length - doneCount],
+                                                        ["done", "tournament.bracket.showDone", doneCount],
+                                                    ] as const).map(([key, label, n]) => {
+                                                        const on = roundShow[r.id] === key
+                                                        return (
+                                                            <Button
+                                                                key={key}
+                                                                size="sm"
+                                                                variant={on ? "solid" : "outline"}
+                                                                colorPalette={on ? "brand" : "gray"}
+                                                                aria-pressed={on}
+                                                                onClick={() => setRoundShow((v) => ({ ...v, [r.id]: on ? undefined : key }))}
+                                                            >
+                                                                {tr(label)}
+                                                                <Text as="span" fontFamily="mono" fontVariantNumeric="tabular-nums" opacity={0.8}>
+                                                                    {n}
+                                                                </Text>
+                                                            </Button>
+                                                        )
+                                                    })}
+                                                    </HStack>
+                                                )}
+                                                {roundMatches.length === 0 && (
+                                                    <Text color="fg.muted" fontSize="sm" py="3" textAlign="center">
+                                                        {tr("tournament.pairs.searchNoResults")}
+                                                    </Text>
+                                                )}
                                                 <VStack
                                                     align="stretch"
                                                     gap="2"
@@ -885,7 +986,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                                         },
                                                     }}
                                                 >
-                                                    {(sortedMatchesByRound.get(r.id) ?? r.matches).map((m) => (
+                                                    {roundMatches.map((m) => (
                                                         <MatchRow
                                                             key={m.id}
                                                             roundId={r.id}
@@ -912,6 +1013,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                                         />
                                                     ))}
                                                 </VStack>
+                                                </>
                                             )}
                                         </Card.Body>
                                     )}
@@ -1021,7 +1123,9 @@ export default function BracketSection(props: BracketSectionProps) {
                                 textOverflow="ellipsis"
                                 whiteSpace="nowrap"
                             >
-                                {fsRound
+                                {fsRound && isFinalRound(fsRound)
+                                    ? tr("tournament.fullscreenFinalTitle")
+                                    : fsRound
                                     ? tr("tournament.fullscreenRoundTitle", {
                                         // String(), not `?? …`: the template
                                         // literal this replaced rendered the

@@ -3,6 +3,7 @@ import { FiAward, FiCheckCircle } from "react-icons/fi"
 
 import { useTranslation } from "../../../i18n"
 import { type MatchLocal, winnerOf } from "../../../utils/tournamentMatch"
+import { MATCH_KIND_KEY } from "../../../utils/bracketStage"
 import type { PairShort } from "../../../types/pairs"
 import { type FsSize, fsMetrics, fsScoreText } from "./fullscreenSize"
 
@@ -197,6 +198,20 @@ export default function FullscreenRoundBoard({
                                 </>
                             )}
                         </HStack>
+
+                        {/* "Finale" / "Za 3. mjesto" / … (2026-12-06). */}
+                        {m.kind && (
+                            <Text
+                                fontSize={labelSize}
+                                fontWeight="bold"
+                                letterSpacing="wider"
+                                textTransform="uppercase"
+                                lineHeight="1.2"
+                                color={m.kind === "FINAL" ? "brand.fg" : "fg.muted"}
+                            >
+                                {tr(MATCH_KIND_KEY[m.kind])}
+                            </Text>
+                        )}
 
                         {isBye ? (
                             <Text

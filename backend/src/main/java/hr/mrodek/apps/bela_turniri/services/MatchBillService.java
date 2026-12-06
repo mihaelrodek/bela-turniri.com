@@ -38,6 +38,7 @@ public class MatchBillService {
     @Inject MatchDrinkRepository drinkRepo;
     @Inject TournamentDrinkPriceRepository priceRepo;
     @Inject MessageService messages;
+    @Inject TournamentAuditService audit;
 
     @Inject hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster live;
 
@@ -84,6 +85,10 @@ public class MatchBillService {
         d.setPriceSnapshot(p.getPrice() != null ? p.getPrice() : BigDecimal.ZERO);
         d.setQuantity(quantity);
         drinkRepo.persist(d);
+        audit.log(m.getTournament(), TournamentAuditActions.MATCH_DRINK_ADDED, x -> {
+            putBillMatch(x, m);
+            putDrink(x, d);
+        });
         broadcast(m);
         return buildBill(m);
     }
@@ -99,6 +104,10 @@ public class MatchBillService {
             throw new BadRequestException(messages.t("matchBill.drink.otherMatch"));
         }
         drinkRepo.delete(d);
+        audit.log(m.getTournament(), TournamentAuditActions.MATCH_DRINK_REMOVED, x -> {
+            putBillMatch(x, m);
+            putDrink(x, d);
+        });
         broadcast(m);
         return buildBill(m);
     }
@@ -256,10 +265,16 @@ public class MatchBillService {
     public MatchBillDto markPaid(Long matchId, String byUid, String byName) {
         Matches m = matchesRepo.findByIdOptional(matchId)
                 .orElseThrow(() -> new NotFoundException(messages.t("match.notFound")));
+        boolean wasPaid = m.getPaidAt() != null;
         m.setPaidAt(OffsetDateTime.now());
         m.setPaidByUid(byUid);
         m.setPaidByName(byName);
         matchesRepo.persist(m);
+        audit.log(m.getTournament(), TournamentAuditActions.MATCH_BILL_PAID, x -> {
+            putBillMatch(x, m);
+            x.put("wasPaid", wasPaid);
+            x.put("paidByName", TournamentAuditService.text(byName));
+        });
         broadcast(m);
         return buildBill(m);
     }
@@ -268,12 +283,34 @@ public class MatchBillService {
     public MatchBillDto markUnpaid(Long matchId) {
         Matches m = matchesRepo.findByIdOptional(matchId)
                 .orElseThrow(() -> new NotFoundException(messages.t("match.notFound")));
+        var previousPaidAt = m.getPaidAt();
+        String previousPaidBy = m.getPaidByName();
         m.setPaidAt(null);
         m.setPaidByUid(null);
         m.setPaidByName(null);
         matchesRepo.persist(m);
+        audit.log(m.getTournament(), TournamentAuditActions.MATCH_BILL_UNPAID, x -> {
+            putBillMatch(x, m);
+            TournamentAuditService.putValue(x, "previousPaidAt", previousPaidAt);
+            x.put("previousPaidByName", TournamentAuditService.text(previousPaidBy));
+        });
         broadcast(m);
         return buildBill(m);
+    }
+
+    /* ===================== audit ===================== */
+
+    /** Which bill: the match id, table and both pairs (the round only by id — no extra load). */
+    private static void putBillMatch(com.fasterxml.jackson.databind.node.ObjectNode x, Matches m) {
+        TournamentAuditService.putMatch(x, m);
+    }
+
+    /** One drink line as it was added / removed. Shared with {@link ExtraBillService}. */
+    static void putDrink(com.fasterxml.jackson.databind.node.ObjectNode x, MatchDrink d) {
+        x.put("drinkId", d.getId());
+        x.put("drinkName", TournamentAuditService.text(d.getNameSnapshot()));
+        TournamentAuditService.putValue(x, "price", d.getPriceSnapshot());
+        x.put("quantity", d.getQuantity());
     }
 
     /* ===================== assembly ===================== */

@@ -17,7 +17,8 @@ public interface RoundMatchMapper {
             @Mapping(target = "pair2Id", source = "pair2.id"),
             @Mapping(target = "pair2Name", source = "pair2.name"),
             @Mapping(target = "winnerPairId", source = "winnerPair.id"),
-            @Mapping(target = "status", expression = "java(m.getStatus() == null ? null : m.getStatus().name())")
+            @Mapping(target = "status", expression = "java(m.getStatus() == null ? null : m.getStatus().name())"),
+            @Mapping(target = "kind", expression = "java(m.getKind() == null ? null : m.getKind().name())")
     })
     MatchDto toMatchDto(Matches m);
 

@@ -44,6 +44,9 @@ import PairInfoDialog from "./tournament/dialogs/PairInfoDialog"
 import TournamentPageDialogs from "./tournament/dialogs/TournamentPageDialogs"
 import ManualFinishDialog from "./tournament/dialogs/ManualFinishDialog"
 import ScoreEntryDialog from "./tournament/dialogs/ScoreEntryDialog"
+import ThreePairsDialog from "./tournament/dialogs/ThreePairsDialog"
+import DrawRevealDialog from "./tournament/dialogs/DrawRevealDialog"
+import { lastLossRoundByPair as lastLossRounds, roundBlocksTournamentFinish, stageAllowsLife } from "../utils/bracketStage"
 import BracketSection from "./tournament/sections/BracketSection"
 import DetailsSection from "./tournament/sections/DetailsSection"
 import PairsSectionContainer from "./tournament/sections/PairsSectionContainer"
@@ -347,20 +350,8 @@ export default function TournamentDetailsPage() {
         return m
     }, [pairs])
 
-    const lastLossRoundByPair = useMemo(() => {
-        const map = new Map<number, number>()
-        for (const r of rounds) {
-            for (const m of r.matches) {
-                if (m.status !== "FINISHED") continue
-                if (!m.pair1Id || !m.pair2Id || !m.winnerPairId) continue
-
-                const loserId = m.winnerPairId === m.pair1Id ? m.pair2Id : m.pair1Id
-                const prev = map.get(loserId) ?? 0
-                if (r.number > prev) map.set(loserId, r.number)
-            }
-        }
-        return map
-    }, [rounds])
+    // Third-place and round-robin results are not losses (2026-12-06).
+    const lastLossRoundByPair = useMemo(() => lastLossRounds(rounds), [rounds])
 
     const activeCount = pairsView.activePairs.length
     const canCreateRound = !roundsCtl.hasOngoingRound && activeCount >= 2
@@ -372,21 +363,34 @@ export default function TournamentDetailsPage() {
         return rounds.some((r) => r.number > lossRound)
     }, [lastLossRoundByPair, rounds])
 
+    const activeIds = useMemo(
+        () => new Set(pairsView.activePairs.map((p) => p.id)),
+        [pairsView.activePairs],
+    )
+    const repassageUntil = t?.repassageUntil ?? null
+
     /** May this pair still buy a life? Needs a server id, exactly one loss,
-     *  no life already bought, and the next round not yet drawn. */
+     *  no life already bought, the next round not yet drawn, and — the
+     *  tournament's "Repasaž do" (2026-12-06, same rule as the backend's
+     *  BracketStage) — a loss early enough: never the final, FIRST_ROUND
+     *  only round 1, SEMIFINALS not a round of four pairs or fewer. */
     const isLifeEligible = useCallback((p: PairShort) =>
         typeof p.id === "number"
         && p.id > 0
         && p.losses === 1
         && !p.extraLife
-        && !nextRoundAlreadyStarted(p.id), [nextRoundAlreadyStarted])
+        && !nextRoundAlreadyStarted(p.id)
+        && stageAllowsLife(repassageUntil, p.id, rounds, activeIds),
+    [nextRoundAlreadyStarted, repassageUntil, rounds, activeIds])
 
     /**
      * "Završi turnir" is only offered when:
      *   - the viewer is the creator (or an admin)
      *   - the tournament isn't already FINISHED
      *   - at least one round has been played to completion
-     *   - no round is currently in progress
+     *   - no round has an undecided match — except a third-place match
+     *     (2026-12-06): once the final is decided the tournament can close,
+     *     and the third-place result entered later fills 3rd on the podium
      *   - fewer than 2 pairs are still active (typical end-state: a single
      *     winner; edge case: zero, if every pair went out in the same round)
      */
@@ -394,9 +398,10 @@ export default function TournamentDetailsPage() {
         if (!canEditTournament) return false
         if (t?.status === "FINISHED") return false
         if (activeCount >= 2) return false
-        if (roundsCtl.hasOngoingRound) return false
-        return rounds.some((r) => r.status === "COMPLETED")
-    }, [canEditTournament, t?.status, activeCount, roundsCtl.hasOngoingRound, rounds])
+        if (rounds.some(roundBlocksTournamentFinish)) return false
+        return rounds.some((r) => r.status === "COMPLETED"
+            || r.matches.some((m) => m.kind === "FINAL" && m.status === "FINISHED"))
+    }, [canEditTournament, t?.status, activeCount, rounds])
 
     /** Show the manual-round button when few active pairs remain (≤ 4 —
      *  typical when the bracket is reaching its end and the random auto-draw
@@ -784,7 +789,7 @@ export default function TournamentDetailsPage() {
                             onOpenResetTournament={() => roundsCtl.setResetTournamentOpen(true)}
                             canCreateRound={canCreateRound}
                             creatingRound={roundsCtl.creatingRound}
-                            onCreateRound={roundsCtl.onCreateRound}
+                            onCreateRound={() => void roundsCtl.onCreateRound()}
                             showManualRoundButton={showManualRoundButton}
                             onClickManualRound={roundsCtl.onClickManualRound}
                             finishingRoundId={roundsCtl.finishingRoundId}
@@ -851,6 +856,17 @@ export default function TournamentDetailsPage() {
                 onConfirm={(mode) => void (roundsCtl.scoreEntryDialog === "start"
                     ? roundsCtl.onStartTournament(mode)
                     : roundsCtl.onChangeScoreEntry(mode))}
+            />
+            <ThreePairsDialog
+                open={roundsCtl.threePairsOpen}
+                busy={roundsCtl.creatingRound}
+                pairs={activePairsForManual}
+                onCancel={() => roundsCtl.setThreePairsOpen(false)}
+                onConfirm={(choice) => void roundsCtl.onCreateRound(choice)}
+            />
+            <DrawRevealDialog
+                round={roundsCtl.drawReveal}
+                onClose={() => roundsCtl.setDrawReveal(null)}
             />
             <ManualFinishDialog
                 open={roundsCtl.manualFinishOpen}

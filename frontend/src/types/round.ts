@@ -1,4 +1,7 @@
 // src/api/rounds.ts
+/** What a match is played for (2026-12-06); absent/null = an ordinary match. */
+export type MatchKind = "FINAL" | "THIRD_PLACE" | "PLAYOFF" | "ROUND_ROBIN"
+
 export type MatchDto = {
     id: number
     tableNo: number
@@ -14,6 +17,8 @@ export type MatchDto = {
     paidAt?: string | null
     /** True when the table has drinks on its bill (null/absent: unknown). */
     hasDrinks?: boolean | null
+    /** Final, third place, playoff for the final, or round-robin match; null = ordinary. */
+    kind?: MatchKind | null
 }
 
 export type RoundDto = {
