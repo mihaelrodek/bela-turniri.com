@@ -32,6 +32,10 @@ export const SECTION_SLUG = {
        lands a waiter on a section they have never been able to see, and the
        code gate underneath turns the code into the session that reveals it. */
     racuni: "racuni",
+    /* "Demo" (2026-12-07): the organiser's how-to. The nav item exists only
+       for whoever can manage the tournament; anyone else typing the URL gets
+       Detalji. */
+    demo: "demo",
 } as const
 
 export type SectionKey = keyof typeof SECTION_SLUG

@@ -4,6 +4,8 @@ export type PairShort = {
     name: string;
     isEliminated: boolean;
     extraLife: boolean;
+    /** Lives bought: 0, 1 or 2 (2026-12-07). Absent from older cached rows — read through `livesOf`. */
+    extraLives?: number | null;
     wins: number;
     losses: number;
     paid: boolean;

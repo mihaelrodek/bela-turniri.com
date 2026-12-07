@@ -39,7 +39,9 @@ import java.util.Locale;
  * </ul>
  *
  * <p>The card carries NO words of its own — places are numbered medals, not
- * "1. mjesto" — so one render serves all four UI languages. Everything else
+ * "1. mjesto" — so one render serves all four UI languages. When the
+ * tournament has a poster, the link preview draws it blurred behind the
+ * results (2026-12-07); the download keeps the plain brand background. Everything else
  * (headless AWT, the logical sans-serif font, the brand ramp, the cache on a
  * proxied bean method) follows {@link ShareImageRenderer}; read its javadoc
  * for the reasons.
@@ -59,6 +61,17 @@ public class ResultsImageRenderer {
     private static final Color ROW_FILL = new Color(255, 255, 255, 26);
     private static final Color ROW_FILL_FIRST = new Color(255, 255, 255, 46);
     private static final Color MEDAL_TEXT = new Color(0x1f, 0x1a, 0x0c);
+
+    /**
+     * Veil over the blurred poster: near-black so the poster keeps its own
+     * colours, heavier towards the rows. Blur and veil are tuned so the
+     * artwork stays recognisable while white text keeps its contrast.
+     */
+    private static final Color POSTER_VEIL_TOP = new Color(0x04, 0x10, 0x08, 120);
+    private static final Color POSTER_VEIL_BOTTOM = new Color(0x04, 0x10, 0x08, 175);
+    private static final int BLUR_SCALE = 4;
+    private static final int BLUR_RADIUS = 2;
+    private static final int BLUR_PASSES = 3;
 
     /** Gold, silver, bronze — the same three metals as the SPA's podium. */
     private static final Color[] MEDALS = {
@@ -80,11 +93,19 @@ public class ResultsImageRenderer {
         return notBlank(first) || notBlank(second) || notBlank(third);
     }
 
+    /**
+     * @param posterKey identifies the poster's bytes (resource id + etag), or
+     *                  "" without one — part of the cache key, because a
+     *                  replaced poster changes the picture
+     * @param poster    the tournament's poster (PNG/JPEG bytes) to blur into
+     *                  the background, or null for the plain brand gradient
+     */
     @CacheResult(cacheName = "results-image")
     public byte[] renderShareCached(@CacheKey Long tournamentId, @CacheKey String updatedAtStamp,
+                                    @CacheKey String posterKey,
                                     String name, OffsetDateTime startAt, String location,
-                                    String first, String second, String third) {
-        return toPng(renderShare(name, startAt, location, first, second, third));
+                                    String first, String second, String third, byte[] poster) {
+        return toPng(renderShare(name, startAt, location, first, second, third, decode(poster)));
     }
 
     /** {@code layout} only keeps this entry apart from the share card's in the shared cache. */
@@ -99,13 +120,17 @@ public class ResultsImageRenderer {
     /* ───────────────────────── 1200×630 link preview ───────────────────────── */
 
     BufferedImage renderShare(String name, OffsetDateTime startAt, String location,
-                              String first, String second, String third) {
+                              String first, String second, String third, BufferedImage poster) {
         int w = SHARE_WIDTH, h = SHARE_HEIGHT, pad = 56;
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = img.createGraphics();
         try {
             hints(g);
-            background(g, w, h);
+            if (poster != null) {
+                posterBackground(g, poster, w, h);
+            } else {
+                background(g, w, h);
+            }
             header(g, pad, 40, 64, 26);
 
             int titleBottom = title(g, title(name), pad, 40 + 64 + 28, w - 2 * pad,
@@ -170,6 +195,97 @@ public class ResultsImageRenderer {
         g.fillRect(0, 0, w, h);
         g.setColor(ACCENT_BAR);
         g.fillRect(0, h - 8, w, 8);
+    }
+
+    /**
+     * The tournament's own poster, blurred until it is only colour and mood,
+     * under a dark veil that keeps the white text readable on any artwork
+     * (2026-12-07, owner: a finished tournament unfurls as its poster with
+     * the winners on top). Scaled to cover the card, centre-cropped.
+     */
+    private static void posterBackground(Graphics2D g, BufferedImage poster, int w, int h) {
+        // Blur on a reduced copy: the downscale is most of the blur and makes the
+        // box passes cheap; bicubic upscaling smooths what is left.
+        int sw = w / BLUR_SCALE, sh = h / BLUR_SCALE;
+        BufferedImage small = new BufferedImage(sw, sh, BufferedImage.TYPE_INT_RGB);
+        Graphics2D sg = small.createGraphics();
+        try {
+            sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            sg.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            // A transparent PNG poster would otherwise blur into black.
+            sg.setColor(BG_BOTTOM);
+            sg.fillRect(0, 0, sw, sh);
+            double scale = Math.max(sw / (double) poster.getWidth(), sh / (double) poster.getHeight());
+            int dw = (int) Math.ceil(poster.getWidth() * scale);
+            int dh = (int) Math.ceil(poster.getHeight() * scale);
+            // Thumbnailator-style stepwise halving is not needed at this
+            // target size: every detail is about to be blurred away anyway.
+            sg.drawImage(poster, (sw - dw) / 2, (sh - dh) / 2, dw, dh, null);
+        } finally {
+            sg.dispose();
+        }
+        int[] px = small.getRGB(0, 0, sw, sh, null, 0, sw);
+        for (int pass = 0; pass < BLUR_PASSES; pass++) {
+            px = boxBlur(px, sw, sh, BLUR_RADIUS);
+        }
+        small.setRGB(0, 0, sw, sh, px, 0, sw);
+        g.drawImage(small, 0, 0, w, h, null);
+
+        g.setPaint(new GradientPaint(0, 0, POSTER_VEIL_TOP, 0, h, POSTER_VEIL_BOTTOM));
+        g.fillRect(0, 0, w, h);
+        g.setColor(ACCENT_BAR);
+        g.fillRect(0, h - 8, w, 8);
+    }
+
+    /** One separable box blur pass over packed RGB pixels; edges repeat the border pixel. */
+    static int[] boxBlur(int[] src, int w, int h, int radius) {
+        int[] tmp = new int[src.length];
+        int[] out = new int[src.length];
+        blurLines(src, tmp, w, h, radius, true);
+        blurLines(tmp, out, w, h, radius, false);
+        return out;
+    }
+
+    private static void blurLines(int[] src, int[] dst, int w, int h, int radius, boolean horizontal) {
+        int lines = horizontal ? h : w;
+        int len = horizontal ? w : h;
+        int window = 2 * radius + 1;
+        for (int line = 0; line < lines; line++) {
+            int r = 0, gr = 0, b = 0;
+            for (int k = -radius; k <= radius; k++) {
+                int c = src[index(line, clamp(k, len), w, horizontal)];
+                r += (c >> 16) & 0xff;
+                gr += (c >> 8) & 0xff;
+                b += c & 0xff;
+            }
+            for (int i = 0; i < len; i++) {
+                dst[index(line, i, w, horizontal)] =
+                        0xff000000 | ((r / window) << 16) | ((gr / window) << 8) | (b / window);
+                int leaving = src[index(line, clamp(i - radius, len), w, horizontal)];
+                int entering = src[index(line, clamp(i + radius + 1, len), w, horizontal)];
+                r += ((entering >> 16) & 0xff) - ((leaving >> 16) & 0xff);
+                gr += ((entering >> 8) & 0xff) - ((leaving >> 8) & 0xff);
+                b += (entering & 0xff) - (leaving & 0xff);
+            }
+        }
+    }
+
+    private static int index(int line, int i, int w, boolean horizontal) {
+        return horizontal ? line * w + i : i * w + line;
+    }
+
+    private static int clamp(int i, int len) {
+        return i < 0 ? 0 : Math.min(i, len - 1);
+    }
+
+    /** The poster as an image, or null when there is none or ImageIO cannot read it. */
+    private static BufferedImage decode(byte[] poster) {
+        if (poster == null || poster.length == 0) return null;
+        try {
+            return ImageIO.read(new ByteArrayInputStream(poster));
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
     }
 
     private static void header(Graphics2D g, int x, int y, int logoSize, int fontSize) {

@@ -143,45 +143,6 @@ class TournamentStartedAtTest {
         assertEquals(OLD.toInstant(), startedAt().toInstant(), "finish touched started_at");
     }
 
-    /* ---------- "Završi ručno" ---------- */
-
-    @Test
-    @TestSecurity(user = "organiser", roles = {})
-    void manualFinishFromDraftNeedsNoWinnerAndNeverStamps() {
-        given().contentType(ContentType.JSON)
-                .when().post("/tournaments/" + tournamentUuid + "/finish-manual")
-                .then().statusCode(200)
-                .body("status", org.hamcrest.Matchers.equalTo("FINISHED"))
-                .body("winnerName", nullValue());
-
-        assertEquals(TournamentStatus.FINISHED, status());
-        assertNull(startedAt(), "a tournament closed from DRAFT never started");
-    }
-
-    @Test
-    @TestSecurity(user = "organiser", roles = {})
-    void manualFinishCrownsTheChosenPairWithTwoPairsStillActive() {
-        set(TournamentStatus.STARTED, OLD);
-
-        given().contentType(ContentType.JSON).body("{\"winnerPairId\":" + loserPairId + "}")
-                .when().post("/tournaments/" + tournamentUuid + "/finish-manual")
-                .then().statusCode(200)
-                .body("winnerName", org.hamcrest.Matchers.equalTo("Pero & Mate"));
-
-        assertEquals(TournamentStatus.FINISHED, status());
-        assertEquals(OLD.toInstant(), startedAt().toInstant(), "manual finish touched started_at");
-    }
-
-    @Test
-    @TestSecurity(user = "organiser", roles = {})
-    void manualFinishRefusesAPairOfAnotherTournament() {
-        given().contentType(ContentType.JSON).body("{\"winnerPairId\":" + (loserPairId + 1_000_000) + "}")
-                .when().post("/tournaments/" + tournamentUuid + "/finish-manual")
-                .then().statusCode(400);
-
-        assertEquals(TournamentStatus.DRAFT, status(), "a refused manual finish changed the status");
-    }
-
     @Test
     @TestSecurity(user = "organiser", roles = {})
     void resetToDraftClearsStartedAt() {

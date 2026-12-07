@@ -179,47 +179,80 @@ export default function WaiterInviteDialog({
                                         <Text fontSize="sm" color="red.fg">{error}</Text>
                                     )}
 
-                                    <chakra.button
-                                        type="button"
-                                        onClick={() => setCanEditCjenik((v) => !v)}
-                                        disabled={busy}
-                                        aria-pressed={canEditCjenik}
-                                        display="flex"
-                                        alignItems="flex-start"
-                                        gap="2.5"
-                                        mt="1"
-                                        p="2.5"
-                                        borderWidth="1px"
-                                        borderColor={canEditCjenik ? "brand.solid" : "border.subtle"}
-                                        rounded="lg"
-                                        cursor="pointer"
-                                        textAlign="left"
-                                        bg={canEditCjenik ? "brand.subtle" : "transparent"}
-                                    >
-                                        <Box
-                                            boxSize="18px"
-                                            mt="0.5"
-                                            rounded="sm"
-                                            borderWidth="1.5px"
-                                            borderColor={canEditCjenik ? "brand.solid" : "border.emphasized"}
-                                            bg={canEditCjenik ? "brand.solid" : "transparent"}
-                                            color="brand.contrast"
-                                            display="flex"
-                                            alignItems="center"
-                                            justifyContent="center"
-                                            flexShrink={0}
+                                    {/* Two roles, one always chosen (2026-12-07, owner):
+                                        "Konobar" is the default, "Gazda konobara" adds
+                                        the price list. A real radio group, so the arrow
+                                        keys and screen readers get it for free. */}
+                                    <chakra.fieldset mt="1" border="0" p="0" m="0" minW="0" disabled={busy}>
+                                        <chakra.legend
+                                            fontSize="2xs"
+                                            fontWeight="semibold"
+                                            color="fg.muted"
+                                            letterSpacing="wider"
+                                            textTransform="uppercase"
+                                            mb="1.5"
+                                            p="0"
                                         >
-                                            {canEditCjenik && <FiCheck size={13} />}
-                                        </Box>
-                                        <Box minW="0">
-                                            <Text fontSize="sm" fontWeight="medium" color="fg.ink">
-                                                {t("tournament.waiter.invite.headWaiterLabel")}
-                                            </Text>
-                                            <Text fontSize="xs" color="fg.muted">
-                                                {t("tournament.waiter.invite.headWaiterHint")}
-                                            </Text>
-                                        </Box>
-                                    </chakra.button>
+                                            {t("tournament.waiter.invite.roleLabel")}
+                                        </chakra.legend>
+                                        <VStack align="stretch" gap="1.5">
+                                            {([
+                                                [false, "waiterLabel", "waiterHint"],
+                                                [true, "headWaiterLabel", "headWaiterHint"],
+                                            ] as const).map(([head, label, hint]) => {
+                                                const on = canEditCjenik === head
+                                                return (
+                                                    <chakra.label
+                                                        key={label}
+                                                        position="relative"
+                                                        display="flex"
+                                                        alignItems="flex-start"
+                                                        gap="2.5"
+                                                        p="2.5"
+                                                        borderWidth="1px"
+                                                        borderColor={on ? "brand.solid" : "border.subtle"}
+                                                        rounded="lg"
+                                                        cursor={busy ? "default" : "pointer"}
+                                                        bg={on ? "brand.subtle" : "transparent"}
+                                                        _focusWithin={{ outline: "2px solid", outlineColor: "brand.solid", outlineOffset: "1px" }}
+                                                    >
+                                                        <chakra.input
+                                                            type="radio"
+                                                            name="waiter-invite-role"
+                                                            checked={on}
+                                                            onChange={() => setCanEditCjenik(head)}
+                                                            position="absolute"
+                                                            opacity={0}
+                                                            w="1px"
+                                                            h="1px"
+                                                        />
+                                                        <Box
+                                                            aria-hidden="true"
+                                                            boxSize="18px"
+                                                            mt="0.5"
+                                                            rounded="full"
+                                                            borderWidth="1.5px"
+                                                            borderColor={on ? "brand.solid" : "border.emphasized"}
+                                                            display="flex"
+                                                            alignItems="center"
+                                                            justifyContent="center"
+                                                            flexShrink={0}
+                                                        >
+                                                            {on && <Box boxSize="9px" rounded="full" bg="brand.solid" />}
+                                                        </Box>
+                                                        <Box minW="0">
+                                                            <Text fontSize="sm" fontWeight="medium" color="fg.ink">
+                                                                {t(`tournament.waiter.invite.${label}`)}
+                                                            </Text>
+                                                            <Text fontSize="xs" color="fg.muted">
+                                                                {t(`tournament.waiter.invite.${hint}`)}
+                                                            </Text>
+                                                        </Box>
+                                                    </chakra.label>
+                                                )
+                                            })}
+                                        </VStack>
+                                    </chakra.fieldset>
                                 </VStack>
                             )}
                         </Dialog.Body>

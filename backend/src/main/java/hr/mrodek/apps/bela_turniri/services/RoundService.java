@@ -624,7 +624,9 @@ public class RoundService {
         //     reads extraLife for the elimination rule.
         List<String> livesRemoved = new ArrayList<>();
         for (var rp : repassageRepo.findByTournamentAndRoundNumber(t, r.getNumber())) {
-            rp.getPair().setExtraLife(false);
+            // One life per purchase row: a second life bought in this round
+            // goes, the first one (an earlier round's) stays.
+            rp.getPair().changeExtraLives(rp.getPair().getExtraLives() - 1);
             livesRemoved.add(rp.getPair().getName());
             repassageRepo.delete(rp);
         }
@@ -710,7 +712,8 @@ public class RoundService {
             // Update stats
             winner.setWins(winner.getWins() + 1);
             loser.setLosses(loser.getLosses() + 1);
-            loser.setEliminated(true); // extra life can later revive
+            // Out unless a bought life still covers this loss (Pairs#outWith).
+            loser.setEliminated(loser.outWith(loser.getLosses()));
             pairsRepo.save(winner);
             pairsRepo.save(loser);
 
@@ -1000,7 +1003,7 @@ public class RoundService {
         // zero losses, so a pair with a life stayed out after its second
         // loss was taken back.)
         int losses = prevLoser.getLosses();
-        prevLoser.setEliminated(losses >= 2 || (losses >= 1 && !prevLoser.isExtraLife()));
+        prevLoser.setEliminated(prevLoser.outWith(losses));
         pairsRepo.save(prevWinner);
         pairsRepo.save(prevLoser);
     }
@@ -1012,7 +1015,8 @@ public class RoundService {
 
         winner.setWins(winner.getWins() + 1);
         loser.setLosses(loser.getLosses() + 1);
-        loser.setEliminated(true); // eliminated immediately after 1st loss; extra life can revive later
+        // Out unless a bought life still covers this loss (Pairs#outWith).
+        loser.setEliminated(loser.outWith(loser.getLosses()));
 
         pairsRepo.save(winner);
         pairsRepo.save(loser);
@@ -1138,10 +1142,10 @@ public class RoundService {
             }
         }
 
-        // Elimination rule: 2 losses OR 1 loss without extraLife
+        // Elimination rule: more losses than lives bought (Pairs#outWith)
         for (var p : pairs) {
             int losses = p.getLosses();
-            p.setEliminated((losses >= 2) || (losses >= 1 && !p.isExtraLife()));
+            p.setEliminated(p.outWith(losses));
         }
         // A finished three-pair league eliminates on its table, not per match.
         List<Matches> league = finished.stream()
@@ -1162,7 +1166,7 @@ public class RoundService {
      * After any change to a round-robin round: re-derive the elimination of
      * its three pairs (2026-12-06). Complete league with a clear leader →
      * the leader stays in, the other two are out. Otherwise (still playing,
-     * or a tie at the top the organiser settles with "Završi ručno") each
+     * or a tie at the top, which another round settles) each
      * pair gets back the elimination its own losses give it — they were all
      * active when the league was drawn, so that is "in". No-op for any other
      * round.
@@ -1195,7 +1199,7 @@ public class RoundService {
                 p.setEliminated(!Objects.equals(id, o.first()));
             } else {
                 int losses = p.getLosses();
-                p.setEliminated((losses >= 2) || (losses >= 1 && !p.isExtraLife()));
+                p.setEliminated(p.outWith(losses));
             }
         }
     }

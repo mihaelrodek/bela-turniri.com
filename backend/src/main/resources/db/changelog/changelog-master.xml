@@ -244,4 +244,7 @@
     <!-- 2026-12-06: tournament_audit_log (who did what to which tournament). Append-only. -->
     <include file="db/changelog/tournament_audit_log.xml" relativeToChangelogFile="false"/>
 
+    <!-- 2026-12-07: pairs.extra_lives (second repassage). Append-only. -->
+    <include file="db/changelog/pairs_extra_lives.xml" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

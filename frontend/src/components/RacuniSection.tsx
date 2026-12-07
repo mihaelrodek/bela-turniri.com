@@ -365,6 +365,13 @@ export default function RacuniSection({
         }
     }
 
+    /* Desktop twin of the floating "Dodaj račun" (see the Portal below). */
+    const addBillInline = (
+        <Button colorPalette="blue" size="sm" display={{ base: "none", lg: "inline-flex" }} onClick={() => setAddOpen(true)}>
+            <FiPlus /> {t("tournament.waiter.extra.add")}
+        </Button>
+    )
+
     return (
         <VStack align="stretch" gap="4">
             {/* ===== Organiser: waiter management ===== */}
@@ -552,10 +559,12 @@ export default function RacuniSection({
                         icon={FiCreditCard}
                         title={t("tournament.waiter.list.emptyTitle")}
                         description={t("tournament.waiter.list.emptyDescription")}
+                        action={canLoadBills ? addBillInline : undefined}
                     />
                 </Box>
             ) : (
                 <VStack align="stretch" gap="4">
+                    {canLoadBills && <HStack justify="flex-end" display={{ base: "none", lg: "flex" }}>{addBillInline}</HStack>}
                     {groups.map((g) => {
                         const roundCollapsed = !!collapsedRounds[g.key]
                         const unpaidInRound = g.rows.filter((r) => !r.paid).length
@@ -775,12 +784,17 @@ export default function RacuniSection({
                     // (2026-10-03, reported). Sharing the FAB's bottom offset and
                     // row height keeps both controls vertically centred together.
                     position="fixed"
+                    // Phones and tablets only (2026-12-07, owner): on the
+                    // desktop layout the button is part of the page instead —
+                    // `addBillInline`, in the empty state or above the list —
+                    // where a pill floating mid-viewport, far from the
+                    // content column, read as a stray element.
+                    display={{ base: "flex", lg: "none" }}
                     left="0"
                     right="0"
                     bottom={WHATS_NEW_FAB.bottom}
                     h={`${WHATS_NEW_FAB.size}px`}
                     zIndex={8}
-                    display="flex"
                     alignItems="center"
                     justifyContent="center"
                     pointerEvents="none"
@@ -800,7 +814,7 @@ export default function RacuniSection({
                 </Portal>
             )}
             {/* Space under the list so the last bill can scroll clear of the button. */}
-            {canLoadBills && <Box h={{ base: "72px", md: "56px" }} aria-hidden="true" />}
+            {canLoadBills && <Box h={{ base: "72px", md: "56px" }} display={{ base: "block", lg: "none" }} aria-hidden="true" />}
 
             {addOpen && canLoadBills && (
                 <AddBillDialog

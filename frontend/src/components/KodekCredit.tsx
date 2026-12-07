@@ -44,7 +44,8 @@ export default function KodekCredit() {
             asChild
             display="inline-flex"
             alignItems="center"
-            minH="36px"
+            // Touch target on phones; the logo's own 24px plus a little air on md+.
+            minH={{ base: "36px", md: "28px" }}
             opacity={0.85}
             _hover={{ opacity: 1 }}
             _focusVisible={{ outline: "2px solid", outlineColor: "brand.solid", outlineOffset: "2px" }}

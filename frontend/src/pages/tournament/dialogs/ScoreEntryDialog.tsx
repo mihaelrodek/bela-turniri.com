@@ -27,7 +27,7 @@ const OPTIONS: { mode: ScoreEntryMode; icon: IconType; title: string; hint: stri
  * preselected on start. The same dialog serves the start button (`start`,
  * confirm = "Startaj turnir") and the toolbar menu (`change`, confirm =
  * "Spremi", preselects the mode currently in force and says that existing
- * results stay as they are). Mounted at the page root like ManualFinishDialog.
+ * results stay as they are). Mounted at the page root.
  */
 export default function ScoreEntryDialog({ kind, current, busy, onCancel, onConfirm }: {
     /** null = closed. */

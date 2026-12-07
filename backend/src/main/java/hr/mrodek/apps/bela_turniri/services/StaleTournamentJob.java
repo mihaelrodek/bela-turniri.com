@@ -41,7 +41,7 @@ import java.util.stream.Stream;
  * for them. Any of it inside the window postpones the close by a full window.
  *
  * <h2>What closing does</h2>
- * The same thing as the organiser's "Završi ručno": status and winner only.
+ * Status and winner only.
  * Rounds, matches, elimination flags and {@code started_at} are untouched,
  * so everything played stays readable and an admin can reopen it. The winner
  * is set only when the bracket itself has one — a STARTED tournament with

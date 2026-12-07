@@ -48,6 +48,7 @@ export const tournament: TournamentDict = {
     "tab.bracket": "Draw",
     "tab.cjenik": "Price list",
     "tab.rules": "Rules",
+    "tab.demo": "Demo",
 
     "nav.sectionsAria": "Tournament sections",
 
@@ -114,6 +115,20 @@ export const tournament: TournamentDict = {
     "place.first": "1st place",
     "place.second": "2nd place",
     "place.third": "3rd place",
+
+    /* Organiser cash box (components/TournamentCashCard.tsx). */
+    "cash.title": "Cash box",
+    "cash.open": "Show cash box",
+    "cash.private": "Only the organiser sees this",
+    "cash.hide": "Blur amounts",
+    "cash.show": "Show amounts",
+    "cash.unpaid": "Not paid yet",
+    "cash.total": "Total in the fund",
+    "cash.expected": "Once everyone pays: {amount}",
+    "cash.payouts": "Prize payouts",
+    "cash.remainder": "Left after payouts",
+    "cash.short": "Prizes exceed the fund by",
+    "cash.noRewards": "No prizes entered.",
 
     "reward.fixed": "Fixed",
     "reward.percentage": "Percentage of the pool",
@@ -269,6 +284,8 @@ export const tournament: TournamentDict = {
     "pairs.inPlayHeading": "Still in",
     "pairs.winnerHeading": "Winner",
     "pairs.noEliminated": "Eliminated pairs will appear here.",
+    "pairs.registeredHeading": "Registered pairs",
+    "pairs.noEliminatedBeforeStart": "Once the tournament starts, eliminated pairs will appear here.",
     "pairs.pendingHeading": "Awaiting approval",
     "pairs.emptyTitle": "No pairs yet",
     "pairs.emptyDescription": "Add the first pair with \"Add pair\" above.",
@@ -284,6 +301,7 @@ export const tournament: TournamentDict = {
     /* The extra-life ("Život") button: one label, four tooltips. */
     "pairs.life.label": "Life",
     "pairs.life.buy": "Buy a life",
+    "pairs.life.buySecond": "Buy a 2nd life",
     "pairs.life.alreadyBought": "Already bought",
     "pairs.life.saveFirst": "Save first",
     "pairs.life.unavailable": "Not available",
@@ -364,8 +382,10 @@ export const tournament: TournamentDict = {
        so it has to read at a glance and fit next to the table numbers above
        it. The long form ("Bye — no opponent") did neither. */
     "bracket.bye": "Bye",
-    "bracket.showPlaying": "Show playing",
-    "bracket.showDone": "Show finished",
+    "bracket.filterAll": "All",
+    "bracket.filterPlaying": "Playing",
+    "bracket.filterDone": "Finished",
+    "bracket.filterAria": "Tables shown",
     "bracket.kind.FINAL": "Final",
     "bracket.kind.THIRD_PLACE": "3rd place",
     "bracket.kind.PLAYOFF": "For the final",
@@ -374,7 +394,7 @@ export const tournament: TournamentDict = {
     "threePairs.title": "Three pairs left",
     "threePairs.body": "How do you want to continue the tournament?",
     "threePairs.roundRobin": "Round robin",
-    "threePairs.roundRobinHint": "Every pair plays the other two — three matches, one after another. The pair with the most wins takes it; on equal wins the points difference decides (if exact scores were entered). If that still doesn't decide it, you pick the winner with “Finish manually”.",
+    "threePairs.roundRobinHint": "Every pair plays the other two — three matches, one after another. The pair with the most wins takes it; on equal wins the points difference decides (if exact scores were entered). If that still doesn't decide it, generate one more round.",
     "threePairs.byeToFinal": "One straight to the final",
     "threePairs.byeToFinalHint": "One pair waits in the final, the other two play for the other place in it. The loser of that match is 3rd, the loser of the final 2nd.",
     "threePairs.byePairLabel": "Who goes straight to the final?",
@@ -392,7 +412,6 @@ export const tournament: TournamentDict = {
     /* Overflow menu in the draw toolbar. Holds the rare and the
        destructive — manual generation and tournament reset — so neither sits
        next to "Generate round". */
-    "bracket.moreActions": "More tournament actions",
 
     /* "Table 7" is a table NUMBER, not a count of tables — no plural family. */
     table: "Table {n}",
@@ -439,7 +458,6 @@ export const tournament: TournamentDict = {
        button sitting next to "Finish round" whose noun it could borrow. */
     "round.resetButton": "Reset round",
     "round.resetTitle": "Delete the round's matches and restore stats",
-    "round.moreActions": "More round actions",
     "round.finishButton": "Finish round",
     "round.finishTitle": "Finish round",
     "round.finishBlockedTitle": "Enter all results first",
@@ -466,6 +484,7 @@ export const tournament: TournamentDict = {
     /* The per-row save control is a floppy icon, so this is its only name —
        it is both the aria-label and the tooltip. */
     "match.saveAria": "Save result",
+    "match.saving": "Saving",
     "match.scoreAria": "Result — {pair}",
     /* Row state. Color carries it visually; these carry it to a screen
        reader and to anyone hovering the row. */
@@ -475,7 +494,7 @@ export const tournament: TournamentDict = {
     "match.stateEditing": "Editing result",
     "match.stateFinished": "Match finished",
     "match.invalidScoreTitle": "Invalid result",
-    "match.invalidScoreDescription": "Enter different scores for both pairs, or leave both empty for an unplayed match.",
+    "match.invalidScoreDescription": "A match cannot end level. An empty box counts as 0; leave both empty for a match that was not played.",
 
     // --- Fullscreen round dialog -------------------------------------------
     fullscreenRoundTitle: "Round {n} — Fullscreen",
@@ -509,13 +528,6 @@ export const tournament: TournamentDict = {
     "finish.cannotFinishTitle": "Tournament can't be finished",
     "finish.alreadyFinished": "The tournament is already finished.",
     "finish.roundInProgress": "The last round isn't finished yet.",
-    "finish.manualButton": "Finish manually",
-    "finish.manualHint": "Close the tournament without playing it out",
-    "finish.manualTitle": "Finish the tournament manually?",
-    "finish.manualBody": "The tournament will be marked as finished, whatever the rounds and results say. What was played stays visible.\nNew rounds and results can no longer be entered.",
-    "finish.manualWinnerLabel": "Winner (optional)",
-    "finish.manualNoWinner": "No winner",
-    "finish.manualConfirm": "Yes, finish",
 
     "reset.button": "Reset tournament",
     "reset.title": "Delete all rounds and return the tournament to draft",
@@ -641,6 +653,9 @@ export const tournament: TournamentDict = {
     "waiter.invite.nameLabel": "Name",
     "waiter.invite.namePlaceholder": "e.g. Ivan",
     "waiter.invite.submit": "Invite",
+    "waiter.invite.roleLabel": "Role",
+    "waiter.invite.waiterLabel": "Waiter",
+    "waiter.invite.waiterHint": "Adds drinks to bills and settles them.",
     "waiter.invite.headWaiterLabel": "Head waiter",
     "waiter.invite.headWaiterHint": "Besides bills, this person can also edit the price list.",
     "waiter.invite.doneTitle": "Code for {name} is ready",
@@ -771,6 +786,5 @@ export const tournament: TournamentDict = {
        the pair panel. The dialog itself (reasons, message, error copy) is in
        the `profile` dictionary — the same component opens from a player
        profile too, so its text must not be split across two places. */
-    "report.tournamentItem": "Report tournament",
     "report.pairItem": "Report",
 }

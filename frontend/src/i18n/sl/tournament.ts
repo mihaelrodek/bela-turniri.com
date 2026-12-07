@@ -37,6 +37,7 @@ export const tournament: TournamentDict = {
     "tab.bracket": "Žreb",
     "tab.cjenik": "Cenik",
     "tab.rules": "Pravila",
+    "tab.demo": "Demo",
 
     "nav.sectionsAria": "Razdelki turnirja",
 
@@ -103,6 +104,20 @@ export const tournament: TournamentDict = {
     "place.first": "1. mesto",
     "place.second": "2. mesto",
     "place.third": "3. mesto",
+
+    /* Organiser cash box (components/TournamentCashCard.tsx). */
+    "cash.title": "Blagajna",
+    "cash.open": "Pokaži blagajno",
+    "cash.private": "Vidi samo organizator",
+    "cash.hide": "Zamegli zneske",
+    "cash.show": "Prikaži zneske",
+    "cash.unpaid": "Še ni plačano",
+    "cash.total": "Skupaj v skladu",
+    "cash.expected": "Ko vsi plačajo: {amount}",
+    "cash.payouts": "Izplačilo nagrad",
+    "cash.remainder": "Ostane po izplačilu",
+    "cash.short": "Nagrade presegajo sklad za",
+    "cash.noRewards": "Nagrade niso vpisane.",
 
     "reward.fixed": "Fiksne",
     "reward.percentage": "Odstotek sklada",
@@ -254,6 +269,8 @@ export const tournament: TournamentDict = {
     "pairs.inPlayHeading": "V igri",
     "pairs.winnerHeading": "Zmagovalec",
     "pairs.noEliminated": "Tukaj se bodo pojavili izločeni pari.",
+    "pairs.registeredHeading": "Prijavljeni pari",
+    "pairs.noEliminatedBeforeStart": "Ko se turnir začne, se bodo tukaj pojavili izločeni pari.",
     "pairs.pendingHeading": "Čakajo odobritev",
     "pairs.emptyTitle": "Še ni parov",
     "pairs.emptyDescription": "Dodaj prvi par s klikom na \"Dodaj par\" zgoraj.",
@@ -267,6 +284,7 @@ export const tournament: TournamentDict = {
 
     "pairs.life.label": "Življenje",
     "pairs.life.buy": "Kupi življenje",
+    "pairs.life.buySecond": "Kupi 2. življenje",
     "pairs.life.alreadyBought": "Že kupljeno",
     "pairs.life.saveFirst": "Najprej shrani",
     "pairs.life.unavailable": "Ni na voljo",
@@ -335,8 +353,10 @@ export const tournament: TournamentDict = {
     // ═══════════════════════ Žreb ═══════════════════════
     /* Kratka oblika — pill v stolpcu z mizami, glej hr. */
     "bracket.bye": "Prosti",
-    "bracket.showPlaying": "Pokaži v igri",
-    "bracket.showDone": "Pokaži končane",
+    "bracket.filterAll": "Vsi",
+    "bracket.filterPlaying": "V igri",
+    "bracket.filterDone": "Končani",
+    "bracket.filterAria": "Prikaz miz",
     "bracket.kind.FINAL": "Finale",
     "bracket.kind.THIRD_PLACE": "Za 3. mesto",
     "bracket.kind.PLAYOFF": "Za finale",
@@ -345,7 +365,7 @@ export const tournament: TournamentDict = {
     "threePairs.title": "Ostali so trije pari",
     "threePairs.body": "Kako želiš nadaljevati turnir?",
     "threePairs.roundRobin": "Vsak z vsakim",
-    "threePairs.roundRobinHint": "Vsak par igra proti drugima dvema — tri tekme, ena za drugo. Zmaga par z največ zmagami; pri enakem številu zmag odloča razlika v točkah (če so vpisani točni rezultati). Če tudi to ne odloči, zmagovalca izbereš sam prek »Zaključi ročno«.",
+    "threePairs.roundRobinHint": "Vsak par igra proti drugima dvema — tri tekme, ena za drugo. Zmaga par z največ zmagami; pri enakem številu zmag odloča razlika v točkah (če so vpisani točni rezultati). Če tudi to ne odloči, generiraj še eno rundo.",
     "threePairs.byeToFinal": "Eden neposredno v finale",
     "threePairs.byeToFinalHint": "En par čaka v finalu, druga dva igrata za drugo mesto v finalu. Poraženi na tej tekmi je tretji, poraženi v finalu drugi.",
     "threePairs.byePairLabel": "Kdo gre neposredno v finale?",
@@ -360,7 +380,6 @@ export const tournament: TournamentDict = {
     "bracket.noRoundsOwnerStarted": "Klikni \"Generiraj prvo rundo\" za začetek žreba.",
     "bracket.noRoundsOwnerDraft": "Najprej zaženi turnir, ko so vsi pari pripravljeni.",
     "bracket.noRoundsViewer": "Organizator še ni generiral parov. Preveri kasneje.",
-    "bracket.moreActions": "Več dejanj za turnir",
 
     table: "Miza {n}",
     tableLabel: "Miza",
@@ -402,7 +421,6 @@ export const tournament: TournamentDict = {
     "round.manualButton": "Ročno generiraj",
     "round.resetButton": "Ponastavi rundo",
     "round.resetTitle": "Izbriši tekme v rundi in povrni statistiko",
-    "round.moreActions": "Več dejanj za rundo",
     "round.finishButton": "Končaj rundo",
     "round.finishTitle": "Končaj rundo",
     "round.finishBlockedTitle": "Najprej vnesi vse rezultate",
@@ -424,6 +442,7 @@ export const tournament: TournamentDict = {
     pendingSave: "Čaka shranjevanje",
     "match.editTitle": "Uredi rezultat tekme",
     "match.saveAria": "Shrani rezultat",
+    "match.saving": "Shranjevanje",
     "match.scoreAria": "Rezultat — {pair}",
     "match.stateOpen": "Brez rezultata",
     "match.stateLive": "Rezultat v teku",
@@ -431,7 +450,7 @@ export const tournament: TournamentDict = {
     "match.stateEditing": "Urejanje rezultata",
     "match.stateFinished": "Tekma končana",
     "match.invalidScoreTitle": "Neveljaven rezultat",
-    "match.invalidScoreDescription": "Vnesi različna rezultata za oba para ali pusti obe polji prazni za neodigrano tekmo.",
+    "match.invalidScoreDescription": "Rezultat ne more biti izenačen. Prazno polje šteje kot 0; pusti obe prazni za neodigrano tekmo.",
 
     // --- Fullscreen round dialog -------------------------------------------
     fullscreenRoundTitle: "Runda {n} — Celozaslonsko",
@@ -456,13 +475,6 @@ export const tournament: TournamentDict = {
     "finish.cannotFinishTitle": "Turnirja ni mogoče končati",
     "finish.alreadyFinished": "Turnir je že končan.",
     "finish.roundInProgress": "Zadnja runda še ni končana.",
-    "finish.manualButton": "Zaključi ročno",
-    "finish.manualHint": "Zapri turnir brez igranja do konca",
-    "finish.manualTitle": "Ročno zaključiti turnir?",
-    "finish.manualBody": "Turnir bo označen kot končan, ne glede na kroge in rezultate. Odigrano ostane vidno.\nNovih krogov in rezultatov ne bo več mogoče vnašati.",
-    "finish.manualWinnerLabel": "Zmagovalec (neobvezno)",
-    "finish.manualNoWinner": "Brez zmagovalca",
-    "finish.manualConfirm": "Da, zaključi",
 
     "reset.button": "Ponastavi turnir",
     "reset.title": "Izbriši vse runde in vrni turnir v osnutek",
@@ -574,6 +586,9 @@ export const tournament: TournamentDict = {
     "waiter.invite.nameLabel": "Ime",
     "waiter.invite.namePlaceholder": "npr. Ivan",
     "waiter.invite.submit": "Povabi",
+    "waiter.invite.roleLabel": "Vloga",
+    "waiter.invite.waiterLabel": "Natakar",
+    "waiter.invite.waiterHint": "Vpisuje pijače na račune in jih zaračuna.",
     "waiter.invite.headWaiterLabel": "Vodja natakarjev",
     "waiter.invite.headWaiterHint": "Poleg računov lahko ta oseba ureja tudi cenik.",
     "waiter.invite.doneTitle": "Koda za {name} je pripravljena",
@@ -685,6 +700,5 @@ export const tournament: TournamentDict = {
 
     /* PRIJAVA VSEBINE — vstopni točki s strani turnirja. Samo napisa; sam
        pogovor je v rječniku `profile`, ker ga odpira tudi profil igralca. */
-    "report.tournamentItem": "Prijavi turnir",
     "report.pairItem": "Prijavi",
 }

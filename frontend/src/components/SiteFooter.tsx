@@ -135,7 +135,8 @@ export default function SiteFooter(props: BoxProps) {
                 maxW="6xl"
                 mx="auto"
                 px={{ base: "4", md: "6" }}
-                py={{ base: "4", md: "3" }}
+                // md+ is a mouse layout: a slim strip (2026-12-07, owner), ~36px.
+                py={{ base: "4", md: "1" }}
                 align="center"
                 justify="space-between"
                 gap={{ base: "3", md: "6" }}
@@ -151,16 +152,16 @@ export default function SiteFooter(props: BoxProps) {
                 <KodekCredit />
                 <Flex align="center" gap="6" wrap="wrap" justify="center">
                     <Flex gap={{ base: "3", md: "5" }} wrap="wrap" justify="center">
-                        <Box asChild py="2" _hover={{ color: "fg" }}>
+                        <Box asChild py={{ base: "2", md: "1" }} _hover={{ color: "fg" }}>
                             <RouterLink to="/pravila">{t("common.footer.rulesLink")}</RouterLink>
                         </Box>
-                        <Box asChild py="2" _hover={{ color: "fg" }}>
+                        <Box asChild py={{ base: "2", md: "1" }} _hover={{ color: "fg" }}>
                             <RouterLink to="/kontakt">{t("common.footer.contactLink")}</RouterLink>
                         </Box>
-                        <Box asChild py="2" _hover={{ color: "fg" }}>
+                        <Box asChild py={{ base: "2", md: "1" }} _hover={{ color: "fg" }}>
                             <RouterLink to="/privatnost">{t("common.footer.privacyLink")}</RouterLink>
                         </Box>
-                        <Box asChild py="2" _hover={{ color: "fg" }}>
+                        <Box asChild py={{ base: "2", md: "1" }} _hover={{ color: "fg" }}>
                             <RouterLink to="/uvjeti">{t("common.footer.termsLink")}</RouterLink>
                         </Box>
                     </Flex>

@@ -10,6 +10,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 import hr.mrodek.apps.bela_turniri.enums.MatchKind;
+import hr.mrodek.apps.bela_turniri.enums.RepassageKind;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -61,10 +62,16 @@ public class RepassageService {
                 .filter(x -> Objects.equals(x.getTournament().getId(), t.getId()))
                 .orElseThrow(() -> new NoSuchElementException(messages.t("pair.notFound")));
 
-        if (Boolean.TRUE.equals(p.isExtraLife())) {
+        // One life always; a second only when the organiser priced one
+        // ("Drugi repasaž" filled in on the tournament form).
+        int lives = p.getExtraLives();
+        int maxLives = t.getRepassageSecondPrice() != null ? 2 : 1;
+        if (lives >= maxLives) {
             throw new IllegalStateException(messages.t("repassage.alreadyPurchased"));
         }
-        if (p.getLosses() != 1) {
+        // A life answers the loss that knocked the pair out: the first after
+        // one loss, the second after two.
+        if (p.getLosses() != lives + 1) {
             throw new IllegalStateException(messages.t("repassage.onlyAfterFirstLoss"));
         }
 
@@ -96,11 +103,12 @@ public class RepassageService {
         rp.setTournament(t);
         rp.setPair(p);
         rp.setRoundNumber(lossRound);
+        rp.setKind(lives == 0 ? RepassageKind.FIRST : RepassageKind.SECOND);
         rp.setPaidAt(OffsetDateTime.now());
         repassageRepo.save(rp);
 
         // Flip flags on the pair
-        p.setExtraLife(true);
+        p.changeExtraLives(lives + 1);
         p.setEliminated(false);
         pairsRepo.save(p);
 
@@ -108,6 +116,7 @@ public class RepassageService {
             TournamentAuditService.putPair(d, "pair", p);
             d.put("lossRoundNumber", lossRound);
             d.put("purchaseId", rp.getId());
+            d.put("lifeNumber", lives + 1);
         });
 
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_PAIRS);

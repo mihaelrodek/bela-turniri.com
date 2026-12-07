@@ -29,6 +29,9 @@ import { type FsSize, fsMetrics, fsScoreText } from "./fullscreenSize"
      • The grid is `repeat(auto-fill, minmax(minCol, 1fr))`, so column count
        follows the actual screen: ~6 columns on a 1999px TV in "Manje",
        ~4 in "Veće", 1 on a phone — with no match-count arithmetic involved.
+     • Each pair is a box, like a row on the ždrijeb: filled while open, green
+       on the winner, outlined on the loser; a finished card has a green edge
+       and a "Završeno" tick opposite its table number.
      • Scores render as soon as they exist (typed, queued or saved), because
        a round in progress is what the wall is showing most of the time.
      • A bye is the same card with a quiet blue badge in place of the table
@@ -60,8 +63,23 @@ export default function FullscreenRoundBoard({
     const badgePadX = `${Math.round(z.padX * 0.6)}px`
     const badgePadY = `${Math.max(2, Math.round(z.padY * 0.3))}px`
 
+    /* One pair = one box, the same picture as a row on the ždrijeb
+       (2026-12-07, owner): filled while the match is open, green on the
+       winner, outline only on the loser. The score sits at the box's end. */
+    const linePadX = `${Math.round(z.padX * 0.9)}px`
+    const linePadY = `${Math.round(z.padY * 0.75)}px`
     const pairLine = (name: string, score: string, isWinner: boolean, decided: boolean) => (
-        <HStack gap={`${z.rowGap}px`} minW="0" align="center">
+        <HStack
+            gap={`${z.rowGap}px`}
+            minW="0"
+            align="center"
+            px={linePadX}
+            py={linePadY}
+            rounded="l2"
+            borderWidth="1px"
+            borderColor={isWinner ? "green.solid" : decided ? "border" : "transparent"}
+            bg={isWinner ? "green.subtle" : decided ? "transparent" : "bg.muted"}
+        >
             {isWinner && (
                 /* react-icons default to 1em, so the medal scales with the
                    name it belongs to without a second size formula. */
@@ -135,7 +153,8 @@ export default function FullscreenRoundBoard({
                         minW="0"
                         rounded="l3"
                         borderWidth="1px"
-                        borderColor={isBye ? "blue.muted" : "border.emphasized"}
+                        // A finished table is told apart at a glance by its edge.
+                        borderColor={isBye ? "blue.muted" : winner != null ? "green.muted" : "border.emphasized"}
                         bg="bg.panel"
                         shadow="card"
                         px={`${z.padX}px`}
@@ -144,8 +163,8 @@ export default function FullscreenRoundBoard({
                         {/* The thing a player scans for, in one compact chip:
                             loud enough to find from across the hall, small
                             enough that it never costs the names their room. */}
+                        <HStack justify="space-between" align="center" gap={`${z.rowGap}px`}>
                         <HStack
-                            alignSelf="flex-start"
                             align="baseline"
                             gap={`${Math.round(z.rowGap * 0.75)}px`}
                             rounded="l2"
@@ -198,6 +217,16 @@ export default function FullscreenRoundBoard({
                                 </>
                             )}
                         </HStack>
+                        {/* Finished: a quiet tick opposite the table number. */}
+                        {!isBye && winner != null && (
+                            <HStack gap="1" color="green.fg" fontSize={labelSize} fontWeight="semibold" flexShrink={0}>
+                                <FiCheckCircle aria-hidden="true" />
+                                <Text letterSpacing="wide" textTransform="uppercase" lineHeight="1.2">
+                                    {tr("tournament.round.completed")}
+                                </Text>
+                            </HStack>
+                        )}
+                        </HStack>
 
                         {/* "Finale" / "Za 3. mjesto" / … (2026-12-06). */}
                         {m.kind && (
@@ -227,7 +256,6 @@ export default function FullscreenRoundBoard({
                         ) : (
                             <>
                                 {pairLine(a, scoreA, aWon, winner != null)}
-                                <Box h="1px" bg="border.subtle" flexShrink={0} />
                                 {pairLine(b, scoreB, bWon, winner != null)}
                             </>
                         )}

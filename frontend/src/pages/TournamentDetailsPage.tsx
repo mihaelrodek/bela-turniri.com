@@ -9,7 +9,7 @@ import {
     VStack,
 } from "@chakra-ui/react"
 import { Link as RouterLink, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { FiAward, FiCreditCard, FiDollarSign, FiInfo, FiShuffle, FiUsers } from "react-icons/fi"
+import { FiAward, FiCreditCard, FiDollarSign, FiInfo, FiPlayCircle, FiShuffle, FiUsers } from "react-icons/fi"
 
 import { deleteTournament } from "../api/tournaments"
 import { useAuth } from "../auth/authContextValue"
@@ -17,6 +17,7 @@ import CjenikTab from "../components/CjenikTab"
 import ConfirmDialog from "../components/ConfirmDialog"
 import RacuniSection from "../components/RacuniSection"
 import TournamentDetailsSkeleton from "../components/TournamentDetailsSkeleton"
+import OrganiserDemo from "../components/OrganiserDemo"
 import TournamentResultsCard from "../components/TournamentResultsCard"
 import WaiterCodeGate from "../components/WaiterCodeGate"
 import type { TournamentSectionDef } from "../components/TournamentSidebar"
@@ -36,13 +37,13 @@ import { useTournamentRounds } from "../hooks/useTournamentRounds"
 import { useWaiterSession } from "../hooks/useWaiterSession"
 import { useTranslation } from "../i18n"
 import lazyWithReload from "../utils/lazyWithReload"
+import { livesOf, maxLivesOf } from "../utils/pairLives"
 import { norm, scoreEntryOf } from "../utils/tournamentMatch"
 import { type SectionKey, sectionFromSlug, sectionPath } from "../utils/tournamentSection"
 import { invalidateTournamentLists } from "./tournament/cache"
 import { TournamentSideNav, TournamentTopBar } from "./tournament/TournamentChrome"
 import PairInfoDialog from "./tournament/dialogs/PairInfoDialog"
 import TournamentPageDialogs from "./tournament/dialogs/TournamentPageDialogs"
-import ManualFinishDialog from "./tournament/dialogs/ManualFinishDialog"
 import ScoreEntryDialog from "./tournament/dialogs/ScoreEntryDialog"
 import ThreePairsDialog from "./tournament/dialogs/ThreePairsDialog"
 import DrawRevealDialog from "./tournament/dialogs/DrawRevealDialog"
@@ -368,20 +369,23 @@ export default function TournamentDetailsPage() {
         [pairsView.activePairs],
     )
     const repassageUntil = t?.repassageUntil ?? null
+    const maxLives = maxLivesOf(t)
 
-    /** May this pair still buy a life? Needs a server id, exactly one loss,
-     *  no life already bought, the next round not yet drawn, and — the
+    /** May this pair still buy a life? Needs a server id, a loss not yet
+     *  answered by a life, a life still on sale, the next round not yet drawn, and — the
      *  tournament's "Repasaž do" (2026-12-06, same rule as the backend's
      *  BracketStage) — a loss early enough: never the final, FIRST_ROUND
      *  only round 1, SEMIFINALS not a round of four pairs or fewer. */
     const isLifeEligible = useCallback((p: PairShort) =>
         typeof p.id === "number"
         && p.id > 0
-        && p.losses === 1
-        && !p.extraLife
+        // A life answers the loss that knocked the pair out: the first
+        // after one loss, the second (if the tournament sells one) after two.
+        && livesOf(p) < maxLives
+        && p.losses === livesOf(p) + 1
         && !nextRoundAlreadyStarted(p.id)
         && stageAllowsLife(repassageUntil, p.id, rounds, activeIds),
-    [nextRoundAlreadyStarted, repassageUntil, rounds, activeIds])
+    [nextRoundAlreadyStarted, repassageUntil, rounds, activeIds, maxLives])
 
     /**
      * "Završi turnir" is only offered when:
@@ -497,6 +501,15 @@ export default function TournamentDetailsPage() {
             icon: <FiCreditCard size={15} />,
         })
     }
+    /* Demo (2026-12-07, owner): the how-to for whoever runs the tournament,
+       last in the list. Organiser/admin only. */
+    if (canEditTournament) {
+        sections.push({
+            key: "demo",
+            label: tr("tournament.tab.demo"),
+            icon: <FiPlayCircle size={15} />,
+        })
+    }
     /* Both chromes hand back a plain string key (see TournamentSectionDef);
        the cast is safe because `sections` above is the only source of keys. */
     const selectSection = (key: string) => setTab(key as SectionKey)
@@ -610,7 +623,9 @@ export default function TournamentDetailsPage() {
                                 <RouterLink to="/">{tr("tournament.backToList")}</RouterLink>
                             </Button>
                         </VStack>
-                    ) : tab === "details" ? (
+                    ) : tab === "demo" && canEditTournament ? (
+                        <OrganiserDemo onOpenTab={setTab} />
+                    ) : tab === "details" || tab === "demo" ? (
                         !editor.editingDetails || !editor.editForm ? (
                             <DetailsSection t={t} pairCount={canEditTournament ? pairs.length : (t.registeredPairs ?? pairs.length)} />
                         ) : (
@@ -784,7 +799,6 @@ export default function TournamentDetailsPage() {
                             canFinishTournament={canFinishTournament}
                             finishingTournament={roundsCtl.finishingTournament}
                             onFinishTournament={roundsCtl.onFinishTournament}
-                            onOpenManualFinish={() => roundsCtl.setManualFinishOpen(true)}
                             showResetTournament={roundsCtl.showResetTournament}
                             resettingTournament={roundsCtl.resettingTournament}
                             onOpenResetTournament={() => roundsCtl.setResetTournamentOpen(true)}
@@ -868,13 +882,6 @@ export default function TournamentDetailsPage() {
             <DrawRevealDialog
                 round={roundsCtl.drawReveal}
                 onClose={() => roundsCtl.setDrawReveal(null)}
-            />
-            <ManualFinishDialog
-                open={roundsCtl.manualFinishOpen}
-                busy={roundsCtl.finishingManually}
-                pairs={pairs}
-                onCancel={() => roundsCtl.setManualFinishOpen(false)}
-                onConfirm={(winnerPairId) => void roundsCtl.onFinishTournamentManually(winnerPairId)}
             />
             <TournamentPageDialogs
                 tournamentName={t?.name}

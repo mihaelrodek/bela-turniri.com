@@ -186,7 +186,7 @@ public class TournamentLifecycleService {
      * filled, never a name the organiser already set, and never a name that
      * is already on the podium. A third-place match finished later fills 3rd
      * then (RoundService#fillThirdPlaceAfterFinish). The organiser can change
-     * both in the podium editor as before. Not used by {@link #finishManually}.
+     * both in the podium editor as before.
      */
     private void autoFillPodium(Tournaments t, Long championId, java.util.List<hr.mrodek.apps.bela_turniri.model.Pairs> allPairs) {
         var rows = matchesRepo.findByTournament_Id(t.getId()).stream()
@@ -220,54 +220,6 @@ public class TournamentLifecycleService {
 
     private static boolean sameName(String a, String b) {
         return a != null && b != null && a.trim().equalsIgnoreCase(b.trim());
-    }
-
-    /**
-     * The organiser closes the tournament by hand ("Završi ručno"), from
-     * DRAFT or STARTED, whatever the bracket looks like — the tournament was
-     * played on paper, was called off, or simply never got its last round
-     * entered. Unlike {@link #finish} nothing is derived from the pairs:
-     *
-     * <ul>
-     *   <li>{@code winnerPairId} null → finished without a winner;</li>
-     *   <li>otherwise it must be a live, approved pair of THIS tournament
-     *       (400 {@code WINNER_PAIR_NOT_FOUND}) and its name is stored.</li>
-     * </ul>
-     *
-     * Rounds, matches and elimination flags are left exactly as they are, so
-     * what was played stays readable and "Resetiraj turnir" / the admin
-     * status override can still undo the decision. {@code started_at} is not
-     * touched: a tournament closed straight from DRAFT never started.
-     * Idempotent like {@link #finish}: an already-finished tournament is
-     * returned unchanged.
-     */
-    public Tournaments finishManually(Tournaments t, Long winnerPairId) {
-        if (t.getStatus() == TournamentStatus.FINISHED) {
-            return t;
-        }
-
-        String winnerName = null;
-        if (winnerPairId != null) {
-            // `findByTournament_Id` already leaves soft-deleted pairs out.
-            winnerName = pairRepo.findByTournament_Id(t.getId()).stream()
-                    .filter(p -> Objects.equals(p.getId(), winnerPairId) && !p.isPendingApproval())
-                    .map(p -> p.getName())
-                    .findFirst()
-                    .orElseThrow(() -> ApiCodes.badRequest("WINNER_PAIR_NOT_FOUND"));
-        }
-
-        TournamentStatus previousStatus = t.getStatus();
-        t.setStatus(TournamentStatus.FINISHED);
-        t.setWinnerName(winnerName);
-        t.setUpdatedAt(OffsetDateTime.now());
-        broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_TOURNAMENT);
-        String loggedWinner = winnerName;
-        audit.log(t, TournamentAuditActions.TOURNAMENT_FINISHED_MANUALLY, d -> {
-            TournamentAuditService.putValue(d, "previousStatus", previousStatus);
-            d.put("winnerPairId", winnerPairId);
-            d.put("winnerName", TournamentAuditService.text(loggedWinner));
-        });
-        return t;
     }
 
     /**
@@ -356,7 +308,7 @@ public class TournamentLifecycleService {
             p.setWins(0);
             p.setLosses(0);
             p.setEliminated(false);
-            p.setExtraLife(false);
+            p.changeExtraLives(0);
         }
 
         t.setStatus(TournamentStatus.DRAFT);

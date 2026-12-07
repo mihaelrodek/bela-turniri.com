@@ -22,6 +22,7 @@ import {
 } from "./listingShared"
 import { SHORT_LANDSCAPE } from "../utils/shortLandscape"
 import { SITE_DESIGN } from "../designFlagsSite"
+import ListingWinnerOverlay, { FINISHED_POSTER_FILTER, FINISHED_POSTER_TRANSFORM } from "./ListingWinnerOverlay"
 import SuitMark from "./SuitMark"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -80,7 +81,12 @@ const STATUS_DOT: Record<StatusKind, string> = {
 }
 
 /** Poster, or a branded name placeholder when the tournament has none. */
-function Poster({ item, priority }: { item: ListingTournament; priority: boolean }) {
+function Poster({ item, priority, hideName = false }: {
+    item: ListingTournament
+    priority: boolean
+    /** The placeholder's name is left out when the winner is written there instead. */
+    hideName?: boolean
+}) {
     const { t } = useTranslation()
     const [loaded, setLoaded] = useState(false)
 
@@ -139,7 +145,7 @@ function Poster({ item, priority }: { item: ListingTournament; priority: boolean
                     bottom="3"
                     opacity={0.35}
                 />
-                <Text
+                {!hideName && <Text
                     px={{ base: "72px", md: "88px" }}
                     textAlign="center"
                     fontFamily="heading"
@@ -151,7 +157,7 @@ function Poster({ item, priority }: { item: ListingTournament; priority: boolean
                     userSelect="none"
                 >
                     {item.name}
-                </Text>
+                </Text>}
             </Flex>
         )
     }
@@ -187,7 +193,7 @@ function Poster({ item, priority }: { item: ListingTournament; priority: boolean
                 transform="rotate(-12deg)"
                 pointerEvents="none"
             />
-            <Text
+            {!hideName && <Text
                 position="relative"
                 // The side padding only has to clear the date chip (and its
                 // mirror, to stay centred). At 120 px a 400 px card left the
@@ -206,7 +212,7 @@ function Poster({ item, priority }: { item: ListingTournament; priority: boolean
                 userSelect="none"
             >
                 {item.name}
-            </Text>
+            </Text>}
         </Flex>
     )
 }
@@ -366,13 +372,24 @@ export default function ListingCard({
                     {/* Lean card: a finished tournament greys only its
                         poster (critique C5) — the winner's name below stays
                         at full ink. Hover restores the colour as before. */}
-                    {finished && SITE_DESIGN.leanCards ? (
-                        <Box h="100%" filter="grayscale(0.55)" transition="filter .15s ease" _groupHover={{ filter: "none" }}>
-                            <Poster item={item} priority={priority} />
+                    {/* 2026-12-07, owner: the finished poster is also slightly
+                        blurred, and the winner is written across its middle
+                        instead of under the card. The poster-less placeholder
+                        carries the name as text, so it is only greyed. */}
+                    {finished ? (
+                        <Box
+                            h="100%"
+                            filter={item.bannerUrl ? FINISHED_POSTER_FILTER : SITE_DESIGN.leanCards ? "grayscale(0.55)" : undefined}
+                            transform={item.bannerUrl ? FINISHED_POSTER_TRANSFORM : undefined}
+                            transition="filter .15s ease"
+                            _groupHover={winner ? undefined : { filter: "none" }}
+                        >
+                            <Poster item={item} priority={priority} hideName={!!winner} />
                         </Box>
                     ) : (
                         <Poster item={item} priority={priority} />
                     )}
+                    {finished && winner && <ListingWinnerOverlay winner={winner} size="card" />}
 
                     {mine && (
                         <Text
@@ -614,33 +631,8 @@ export default function ListingCard({
                         many pairs are already in. The two never coexist, so they
                         share one slot and the footer stays at the same height. */}
                     {finished ? (
-                        winner ? (
-                            <HStack gap="2" align="center" minW="0">
-                                <Text
-                                    fontSize={SITE_DESIGN.typeScale ? "11px" : "2xs"}
-                                    fontWeight="bold"
-                                    letterSpacing="0.1em"
-                                    textTransform="uppercase"
-                                    color="fg.muted"
-                                    flexShrink="0"
-                                >
-                                    {t("pages.tournaments.winnersLabel")}
-                                </Text>
-                                <Box
-                                    px="2"
-                                    py="0.5"
-                                    rounded="full"
-                                    bg="yellow.subtle"
-                                    color="yellow.fg"
-                                    fontSize="xs"
-                                    fontWeight="bold"
-                                    minW="0"
-                                    truncate
-                                >
-                                    {winner}
-                                </Box>
-                            </HStack>
-                        ) : (
+                        // The winner is written on the poster (2026-12-07).
+                        winner ? null : (
                             <Text fontSize="xs" color="fg.subtle">
                                 {t("pages.tournaments.card.noWinner")}
                             </Text>

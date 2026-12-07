@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      2026-12-07: SECOND REPASSAGE ("drugi život").
+
+      pairs.extra_lives counts the lives a pair has bought (0, 1 or 2) and is
+      what the elimination rule reads: a pair is out once its losses exceed
+      it. The old boolean extra_life stays and is kept equal to
+      `extra_lives > 0`, because profiles, snapshots and older clients read
+      it. Backfill: every pair already flagged has exactly one life.
+
+      Existing repassage_purchase rows were all first lives; their kind was
+      never written, so it is filled in here.
+    -->
+    <changeSet id="2026-12-07-pairs-extra-lives" author="mrodek">
+        <addColumn tableName="pairs">
+            <column name="extra_lives" type="int" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql>update pairs set extra_lives = 1 where extra_life = true</sql>
+        <sql>update repassage_purchase set kind = 'FIRST' where kind is null</sql>
+        <rollback>
+            <dropColumn tableName="pairs" columnName="extra_lives"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

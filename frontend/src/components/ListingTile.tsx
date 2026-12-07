@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react"
 import { Box, Flex, HStack, Image, Text, VStack } from "@chakra-ui/react"
 import { Link as RouterLink } from "react-router-dom"
 import { FaBookmark } from "react-icons/fa"
-import { FiAward, FiClock, FiMapPin, FiUsers } from "react-icons/fi"
+import { FiClock, FiMapPin, FiUsers } from "react-icons/fi"
 import { useTranslation } from "../i18n"
 import { posterSrcSet } from "../utils/imageUrl"
 import {
@@ -15,6 +15,7 @@ import {
     type ListingTournament,
     type ListingVariant,
 } from "./listingShared"
+import ListingWinnerOverlay, { FINISHED_POSTER_FILTER, FINISHED_POSTER_TRANSFORM } from "./ListingWinnerOverlay"
 import SuitMark from "./SuitMark"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -141,9 +142,18 @@ export default function ListingTile({
                 transition="border-color .15s ease, box-shadow .15s ease"
                 _hover={{ borderColor: mine ? "gold" : "brand.emphasized", shadow: "card" }}
             >
-                <Box position="relative" aspectRatio="1 / 1" bg="bg.subtle" overflow="hidden"
-                    filter={finished ? "grayscale(0.6)" : undefined}>
-                    <TilePoster item={item} priority={priority} />
+                <Box position="relative" aspectRatio="1 / 1" bg="bg.subtle" overflow="hidden">
+                    {/* Finished: the poster alone is muted and slightly out
+                        of focus (2026-12-07, owner) — the date chip and the
+                        winner's name on top of it stay sharp. */}
+                    <Box
+                        h="100%"
+                        filter={finished ? (item.bannerUrl ? FINISHED_POSTER_FILTER : "grayscale(0.6)") : undefined}
+                        transform={finished && item.bannerUrl ? FINISHED_POSTER_TRANSFORM : undefined}
+                    >
+                        <TilePoster item={item} priority={priority} />
+                    </Box>
+                    {finished && winner && <ListingWinnerOverlay winner={winner} size="tile" />}
                     {parts && (
                         <VStack
                             position="absolute"
@@ -271,14 +281,8 @@ export default function ListingTile({
                             )}
                         </HStack>
                     )}
-                    {finished ? (
-                        winner && (
-                            <HStack gap="1" color="yellow.fg" fontSize="2xs" fontWeight="semibold" minW="0" mt="auto" pt="1">
-                                <FiAward size={11} />
-                                <Text truncate>{winner}</Text>
-                            </HStack>
-                        )
-                    ) : (
+                    {/* The winner is written on the poster, not here (2026-12-07). */}
+                    {finished ? null : (
                         <HStack gap="1.5" align="baseline" minW="0" mt="auto" pt="1">
                             <Text
                                 fontSize="sm"

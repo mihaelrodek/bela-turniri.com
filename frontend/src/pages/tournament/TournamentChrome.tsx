@@ -1,18 +1,14 @@
-import { useState } from "react"
 import { Button, IconButton, Menu } from "@chakra-ui/react"
 import {
     FiCalendar,
     FiCreditCard,
     FiEdit2,
-    FiFlag,
     FiMoreHorizontal,
     FiTrash2,
 } from "react-icons/fi"
 import { FaQrcode } from "react-icons/fa"
 
-import { useAuth } from "../../auth/authContextValue"
 import FollowButton from "../../components/FollowButton"
-import ReportDialog from "../../components/ReportDialog"
 import SyncIndicator from "../../components/SyncIndicator"
 import TournamentResultsCard from "../../components/TournamentResultsCard"
 import {
@@ -50,37 +46,6 @@ export type TournamentChromeProps = {
     onOpenQr: () => void
 }
 
-/**
- * "Prijavi turnir" wiring, shared by both shells so the phone header and the
- * desktop sidebar can never end up offering different things.
- *
- * ANONYMOUS READERS GET NOTHING — `canReport` is false without a session.
- * A report is attributed to its reporter, so a disabled item with a "Prijavi
- * se" tooltip would be an affordance that cannot work where it is shown; the
- * profile and pair entry points hide themselves on the same rule.
- *
- * The dialog lives here rather than on the page, because the page (which is
- * not part of this shell) would otherwise have to grow a prop and a piece of
- * state for something that never touches tournament data.
- */
-function useReportTournament(tournament: TournamentDetails) {
-    const { user } = useAuth()
-    const [open, setOpen] = useState(false)
-    return {
-        canReport: !!user,
-        openReport: () => setOpen(true),
-        dialog: (
-            <ReportDialog
-                targetType="TOURNAMENT"
-                targetId={tournament.uuid}
-                targetLabel={tournament.name}
-                open={open}
-                onClose={() => setOpen(false)}
-            />
-        ),
-    }
-}
-
 /** Phone / tablet: title, status, the section pills and a compact action row. */
 export function TournamentTopBar({
     t,
@@ -98,7 +63,6 @@ export function TournamentTopBar({
     onOpenQr,
 }: TournamentChromeProps) {
     const { t: tr } = useTranslation()
-    const { canReport, openReport, dialog: reportDialog } = useReportTournament(t)
     return (
         <TournamentMobileBar
             name={t.name}
@@ -160,11 +124,6 @@ export function TournamentTopBar({
                                 <Menu.Item value="qr" onSelect={onOpenQr}>
                                     <FaQrcode /> {tr("common.qr.dialogTitle")}
                                 </Menu.Item>
-                                {canReport && (
-                                    <Menu.Item value="report" onSelect={openReport}>
-                                        <FiFlag /> {tr("tournament.report.tournamentItem")}
-                                    </Menu.Item>
-                                )}
                                 {showDeleteAction && (
                                     <Menu.Item
                                         value="delete"
@@ -177,7 +136,6 @@ export function TournamentTopBar({
                             </Menu.Content>
                         </Menu.Positioner>
                     </Menu.Root>
-                    {reportDialog}
                 </>
             }
         />
@@ -197,9 +155,10 @@ export function TournamentSideNav({
     onEdit,
     onDelete,
     onOpenQr,
+    uuid,
+    canEditTournament,
 }: TournamentChromeProps) {
     const { t: tr } = useTranslation()
-    const { canReport, openReport, dialog: reportDialog } = useReportTournament(t)
     return (
         <TournamentSidebar
             name={t.name}
@@ -208,6 +167,12 @@ export function TournamentSideNav({
             active={active}
             onSelect={onSelect}
             tourAnchors={tourAnchors}
+            // The organiser's sync pill, with its "try again" when the queue
+            // is stuck (2026-12-07): the desktop shell had none outside
+            // Parovi, so a stuck save could not be retried from Ždrijeb.
+            topSlot={canEditTournament && active !== "pairs"
+                ? <SyncIndicator tournamentUuid={uuid} hideWhenIdle />
+                : undefined}
             primaryActions={
                 showEditAction || showDeleteAction ? (
                     <>
@@ -271,21 +236,6 @@ export function TournamentSideNav({
                             <FiCreditCard />
                         </IconButton>
                     )}
-                    {/* Same item as the phone header's overflow menu — the
-                        sidebar has no menu, so it becomes an icon. */}
-                    {canReport && (
-                        <IconButton
-                            aria-label={tr("tournament.report.tournamentItem")}
-                            title={tr("tournament.report.tournamentItem")}
-                            size="sm"
-                            variant="outline"
-                            rounded="full"
-                            onClick={openReport}
-                        >
-                            <FiFlag />
-                        </IconButton>
-                    )}
-                    {reportDialog}
                 </>
             }
         >

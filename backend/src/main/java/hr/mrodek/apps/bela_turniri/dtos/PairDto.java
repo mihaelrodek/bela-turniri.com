@@ -58,8 +58,28 @@ public record PairDto(
 
         // Soft-delete stamp. Null for every live pair; set only in the
         // organiser's "Obrisani parovi" list (GET /tournaments/{id}/pairs/deleted).
-        java.time.OffsetDateTime deletedAt
+        java.time.OffsetDateTime deletedAt,
+
+        // Lives bought: 0, 1 or 2 (2026-12-07). Read-only for clients — the
+        // update mapping ignores it; `extraLife` stays as `extraLives > 0`.
+        Integer extraLives
 ) {
+    /** The 18-arg shape that predates extraLives. */
+    public PairDto(
+            Integer id, String name, Boolean isEliminated, Boolean extraLife,
+            Integer wins, Integer losses, Boolean paid,
+            String submittedByUid, Boolean pendingApproval,
+            String submittedBySlug, String submittedByName,
+            String coSubmittedByUid, String coSubmittedBySlug, String coSubmittedByName,
+            String claimToken, String contactPhone, String claimUrl,
+            java.time.OffsetDateTime deletedAt
+    ) {
+        this(id, name, isEliminated, extraLife, wins, losses, paid,
+                submittedByUid, pendingApproval, submittedBySlug, submittedByName,
+                coSubmittedByUid, coSubmittedBySlug, coSubmittedByName, claimToken,
+                contactPhone, claimUrl, deletedAt, null);
+    }
+
     /** The 17-arg shape that predates deletedAt. */
     public PairDto(
             Integer id, String name, Boolean isEliminated, Boolean extraLife,
@@ -118,6 +138,6 @@ public record PairDto(
         return new PairDto(id, name, isEliminated, extraLife, wins, losses, paid,
                 submittedByUid, pendingApproval, submittedBySlug, submittedByName,
                 coSubmittedByUid, coSubmittedBySlug, coSubmittedByName, claimToken,
-                contactPhone, claimUrl, deletedAt);
+                contactPhone, claimUrl, deletedAt, extraLives);
     }
 }

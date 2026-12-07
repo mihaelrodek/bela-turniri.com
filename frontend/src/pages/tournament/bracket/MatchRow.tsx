@@ -7,7 +7,6 @@ import { useTranslation } from "../../../i18n"
 import Plocica from "../../../components/Plocica"
 import { SITE_DESIGN } from "../../../designFlagsSite"
 import {
-    MATCH_ACTION_COL_W_OWNER,
     MATCH_ACTION_COL_W_OWNER_PHONE,
     MATCH_ACTION_COL_W_VIEWER,
     MATCH_SCORE_COL_W,
@@ -124,8 +123,22 @@ function MatchRow({
        the winner on screen; otherwise it is whatever the row holds (scores,
        or the stored winner of a "samo pobjednik" result). In winner mode the
        mark does not wait for `status`: a tap shows at once. */
-    const winnerSide =
-        winnerMode && editing ? (m._winnerPick ?? null) : winnerOf(m) // null | pair1Id | pair2Id
+    /* A finished match being corrected with scores shows what the boxes say
+       right now (2026-12-07, owner): both emptied = nobody won, one empty =
+       0, level = nobody. Without this the stored winner stayed green while
+       its result was being deleted. Same reading as saveEditedMatch. */
+    const typedWinner = (): number | null => {
+        const num = (v?: string | null) => (v && v.trim() !== "" ? Number(v) : null)
+        const s1 = num(m._score1)
+        const s2 = num(m._score2)
+        if (s1 == null && s2 == null) return null
+        const x = s1 ?? 0
+        const y = s2 ?? 0
+        if (!Number.isFinite(x) || !Number.isFinite(y) || x === y) return null
+        return (x > y ? m.pair1Id : m.pair2Id) ?? null
+    }
+    const winnerSide = // null | pair1Id | pair2Id
+        editing ? (winnerMode ? (m._winnerPick ?? null) : typedWinner()) : winnerOf(m)
     const showWinner = winnerMode || isFinished
     const aIsWinner = showWinner && winnerSide != null && winnerSide === m.pair1Id
     const bIsWinner = showWinner && winnerSide != null && winnerSide === m.pair2Id
@@ -151,7 +164,6 @@ function MatchRow({
         bg: "bg.panel",
     } as const
 
-    const actionColW = canEdit ? MATCH_ACTION_COL_W_OWNER : MATCH_ACTION_COL_W_VIEWER
     /* The phone layout gives the same slot more room: its controls are 44px
        tap targets, not the desktop grid's xs icons. */
     const actionColWPhone = canEdit ? MATCH_ACTION_COL_W_OWNER_PHONE : MATCH_ACTION_COL_W_VIEWER
@@ -221,6 +233,15 @@ function MatchRow({
         ? { minW: "44px", minH: "44px" }
         : { minW: { base: "44px", md: "auto" }, minH: { base: "44px", md: "auto" } }
 
+    /* The word next to the save / edit icon: desktop grid only. */
+    const labelDisplay = tablet ? "none" : { base: "none", md: "inline" }
+    const labelPx = tablet ? "0" : { base: "0", md: "2" }
+    /* One width for "Spremi", "Uredi" and "Sprema se" on the desktop grid, so
+       the column reads as one control changing state. */
+    const ACTION_W = "104px"
+    const labelW = tablet ? undefined : { md: ACTION_W }
+    const showSavingLabel = !winnerMode && !tablet
+
     const actionEl = (
         canEdit && editing ? (
             <HStack gap="1">
@@ -260,18 +281,29 @@ function MatchRow({
                 aria-label={tr("tournament.pendingSave")}
                 title={tr("tournament.pendingSave")}
                 color="orange.fg"
-                px="1.5"
                 display="flex"
                 alignItems="center"
+                justifyContent="center"
+                gap="1.5"
+                // With its word, the same pill as "Spremi" / "Uredi"
+                // (2026-12-07, owner); icon only where those are icons.
+                {...(showSavingLabel
+                    ? { w: { md: ACTION_W }, h: { md: "8" }, px: { base: "1.5", md: "2" }, rounded: { md: "l2" }, bg: { md: "orange.subtle" }, fontSize: "xs", fontWeight: "medium" }
+                    : { px: "1.5" })}
             >
                 <FiClock size={15} />
+                {showSavingLabel && <Box as="span" display={labelDisplay}>{tr("tournament.match.saving")}</Box>}
             </Box>
         ) : canEdit && !winnerMode && !isFinished && !roundCompleted ? (
-            <IconButton
+            // Labelled on the desktop grid (2026-12-07, owner); phones and
+            // tablets keep the icon, there is no room for the word there.
+            <Button
                 aria-label={tr("tournament.match.saveAria")}
                 title={tr("tournament.match.saveAria")}
                 size={tapSize}
                 {...tapBox}
+                px={labelPx}
+                w={labelW}
                 variant="solid"
                 colorPalette="orange"
                 onClick={() => onSaveMatch(roundId, m)}
@@ -279,18 +311,22 @@ function MatchRow({
                 disabled={!m._dirty || savingMatchId != null}
             >
                 <FiSave />
-            </IconButton>
+                <Box as="span" display={labelDisplay}>{tr("common.save")}</Box>
+            </Button>
         ) : canEdit && isFinished && canEditNow && (!winnerMode || roundCompleted) ? (
-            <IconButton
+            <Button
                 aria-label={tr("tournament.match.editTitle")}
                 title={tr("tournament.match.editTitle")}
                 size={tapSize}
                 {...tapBox}
-                variant="ghost"
+                px={labelPx}
+                w={labelW}
+                variant="outline"
                 onClick={() => onEnterEdit(roundId, m.id)}
             >
                 <FiEdit2 />
-            </IconButton>
+                <Box as="span" display={labelDisplay}>{tr("tournament.actions.edit")}</Box>
+            </Button>
         ) : null
     )
 
@@ -323,17 +359,19 @@ function MatchRow({
        Right-aligned, so the control itself sits on the same x on every row of
        the round whatever state each row is in. */
     /* Winner mode on the desktop grid (2026-12-06, owner): there is no save
-       button to reserve room for, so the slot shrinks to what it holds and
-       disappears when it holds nothing — table | pair 1 | VS | pair 2 then
-       span the row instead of leaving a blank strip on the right. Score
-       mode, tablets and phones keep the fixed reservation. */
+       button to reserve room for, so the slot shrinks to what it holds, down
+       to a 24px minimum (see `minW` below) instead of the wide blank strip.
+       Score mode, tablets and phones keep the fixed reservation. */
     const actionSlot = (
         <Box
-            w={tablet ? actionColWPhone : { base: actionColWPhone, md: winnerMode ? "auto" : actionColW }}
-            // Empty when there is neither a bill nor a control to show. On the
-            // phone header an empty slot drew nothing either, so hiding it
-            // there too changes nothing on screen.
-            _empty={winnerMode ? { display: "none" } : undefined}
+            w={tablet ? actionColWPhone : { base: actionColWPhone, md: "auto" }}
+            // Winner mode keeps a narrow slot on EVERY row (2026-12-07, owner):
+            // hidden when empty, the "waiting to save" clock made its row's
+            // pair boxes narrower than the rows around it.
+            // Score mode on the desktop grid (2026-12-07, owner): the slot is
+            // as wide as the "Spremi" button, not the old 150px reservation
+            // that left a blank strip between the pair box and the control.
+            minW={winnerMode ? "24px" : tablet ? undefined : { md: canEdit ? "104px" : "24px" }}
             flexShrink={0}
             display="flex"
             alignItems="center"
@@ -381,36 +419,45 @@ function MatchRow({
        exactly when it matters most: finding your own pair in a round of
        fifteen tables. `lineHeight` is tightened so a wrapped second line
        costs ~17px rather than a full leading step. */
-    const pairCell = (name: string, isWinner: boolean, align: "start" | "end") => (
+    /* Score mode: the same box as the winner-mode button, without the click
+       (2026-12-07, owner) — name centred, filled while undecided, green on
+       the winner, outline only on the loser. Both sides look the same. */
+    // Score mode decides on the SHOWN winner: scores being typed already
+    // imply one (`winnerSide`), but nothing is decided until it is saved.
+    const scoreDecided = aIsWinner || bIsWinner
+    const pairCell = (name: string, isWinner: boolean) => (
         <HStack
             gap="1.5"
+            w="full"
             minW="0"
-            justifyContent={align === "end" ? "flex-end" : "flex-start"}
+            minH={tablet ? "44px" : { base: "44px", md: "40px" }}
+            px="3"
+            py="1.5"
+            justifyContent="center"
+            rounded="l2"
+            borderWidth="1px"
+            borderColor={isWinner ? "green.solid" : scoreDecided ? "border" : "transparent"}
+            bg={isWinner ? "green.subtle" : scoreDecided ? "transparent" : "bg.muted"}
         >
-            {align === "start" && isWinner && (
+            {isWinner && (
                 <Box color="green.fg" flexShrink={0} aria-hidden="true">
                     <FiAward size={13} />
                 </Box>
             )}
             <Text
-                fontWeight={isWinner ? "semibold" : "normal"}
-                color={isWinner ? "fg.ink" : "fg.soft"}
+                fontWeight={isWinner ? "bold" : scoreDecided ? "normal" : "medium"}
+                color={isWinner ? "green.fg" : scoreDecided ? "fg.muted" : "fg.ink"}
                 fontSize="sm"
                 lineHeight={tablet ? "1.25" : { base: "1.25", md: "normal" }}
                 overflow={tablet ? "visible" : { base: "visible", md: "hidden" }}
                 textOverflow="ellipsis"
                 whiteSpace={tablet ? "normal" : { base: "normal", md: "nowrap" }}
                 wordBreak="break-word"
-                textAlign={align === "end" ? "right" : "left"}
+                textAlign="center"
                 minW="0"
             >
                 {name}
             </Text>
-            {align === "end" && isWinner && (
-                <Box color="green.fg" flexShrink={0} aria-hidden="true">
-                    <FiAward size={13} />
-                </Box>
-            )}
         </HStack>
     )
 
@@ -421,19 +468,18 @@ function MatchRow({
        both sides, like pairCell. Without `pickable` (viewers, a completed
        round) it is the same picture on a plain box. */
     const decided = winnerSide != null
-    const winnerCell = (name: string, pairId: number | undefined, isWinner: boolean, align: "start" | "end") => {
+    const winnerCell = (name: string, pairId: number | undefined, isWinner: boolean) => {
         const inner = (
             <>
-                <Box
-                    color={isWinner ? "green.fg" : "fg.subtle"}
-                    flexShrink={0}
-                    display="flex"
-                    aria-hidden="true"
-                >
-                    {isWinner ? <FiCheckCircle size={18} /> : pickable ? <FiCircle size={18} /> : null}
-                </Box>
+                {/* The mark sits right before the centred name (2026-12-07,
+                    owner): an empty circle while the pair can be picked, a
+                    check on the winner. */}
+                {(isWinner || pickable) && (
+                    <Box color={isWinner ? "green.fg" : "fg.subtle"} flexShrink={0} display="flex" aria-hidden="true">
+                        {isWinner ? <FiCheckCircle size={18} /> : <FiCircle size={18} />}
+                    </Box>
+                )}
                 <Text
-                    flex="1"
                     minW="0"
                     fontSize="sm"
                     fontWeight={isWinner ? "bold" : decided ? "normal" : "medium"}
@@ -443,7 +489,7 @@ function MatchRow({
                     textOverflow="ellipsis"
                     whiteSpace={tablet ? "normal" : { base: "normal", md: "nowrap" }}
                     wordBreak="break-word"
-                    textAlign={align === "end" ? "right" : "left"}
+                    textAlign="center"
                 >
                     {name}
                 </Text>
@@ -457,12 +503,17 @@ function MatchRow({
             w: "full",
             minW: "0",
             minH: tablet ? "44px" : { base: "44px", md: "40px" },
-            px: "2.5",
-            py: "1",
+            // A filled, centred block (2026-12-07, owner): both sides look
+            // the same, the name sits in the middle, and an undecided pair
+            // reads as a button because it is filled.
+            justifyContent: "center",
+            px: "3",
+            py: "1.5",
             rounded: "l2",
             borderWidth: "1px",
-            borderColor: isWinner ? "green.muted" : "border.subtle",
-            bg: isWinner ? "green.subtle" : "transparent",
+            // The loser keeps the outline only, no fill.
+            borderColor: isWinner ? "green.solid" : decided ? "border" : "transparent",
+            bg: isWinner ? "green.subtle" : decided ? "transparent" : "bg.muted",
         } as const
         if (!pickable || pairId == null) return <Box {...box}>{inner}</Box>
         return (
@@ -470,7 +521,6 @@ function MatchRow({
                 type="button"
                 {...box}
                 cursor="pointer"
-                textAlign={align === "end" ? "right" : "left"}
                 aria-pressed={isWinner}
                 aria-label={tr(
                     isWinner ? "tournament.match.clearWinnerAria" : "tournament.match.pickWinnerAria",
@@ -481,7 +531,7 @@ function MatchRow({
                     { pair: name },
                 )}
                 onClick={() => onPickWinner?.(roundId, m, pairId)}
-                _hover={{ bg: isWinner ? "green.subtle" : "bg.muted" }}
+                _hover={{ bg: isWinner ? "green.subtle" : "bg.emphasized" }}
                 _active={{ bg: isWinner ? "green.muted" : "bg.emphasized" }}
             >
                 {inner}
@@ -538,6 +588,21 @@ function MatchRow({
                 e.preventDefault()
                 focusNextScoreInput(e.currentTarget)
             }}
+            // Save by itself once a score is in and focus leaves the pair of
+            // boxes (2026-12-07, owner); a box left empty is saved as 0. Moving between the two boxes
+            // of this match is not leaving. A finished match being corrected
+            // keeps its explicit save / cancel.
+            onBlur={(e) => {
+                if (editing || !m._dirty) return
+                const next = e.relatedTarget as HTMLElement | null
+                if (next?.hasAttribute("data-score-input") && next.closest(`#match-${m.id}`)) return
+                // Switching window, tab or app is not "done typing".
+                if (!next && !document.hasFocus()) return
+                // Only a real result: a lone 0 (or 0–0) would save as "not
+                // played" and wipe what was typed.
+                const points = (v?: string | null) => (v && v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : 0)
+                if (points(m._score1) > 0 || points(m._score2) > 0) onSaveMatch(roundId, m)
+            }}
             disabled={!inputsEnabled}
         />
     )
@@ -591,24 +656,24 @@ function MatchRow({
                 {winnerMode ? (
                     <>
                         <HStack gap="2">
-                            <Box flex="1" minW="0">{winnerCell(a, m.pair1Id, !!aIsWinner, "start")}</Box>
+                            <Box flex="1" minW="0">{winnerCell(a, m.pair1Id, !!aIsWinner)}</Box>
                             {hasScores && roScore(m.score1)}
                         </HStack>
                         <HStack gap="2">
-                            <Box flex="1" minW="0">{winnerCell(b, m.pair2Id, !!bIsWinner, "start")}</Box>
+                            <Box flex="1" minW="0">{winnerCell(b, m.pair2Id, !!bIsWinner)}</Box>
                             {hasScores && roScore(m.score2)}
                         </HStack>
                     </>
                 ) : (
                     <>
                         <HStack gap="2">
-                            <Box flex="1" minW="0">{pairCell(a, !!aIsWinner, "start")}</Box>
+                            <Box flex="1" minW="0">{pairCell(a, !!aIsWinner)}</Box>
                             <Box {...(SITE_DESIGN.motifs ? SCORE_RULE_PHONE : undefined)}>
                                 {scoreBox("A", m._score1 ?? "", "sm", "56px", "36px")}
                             </Box>
                         </HStack>
                         <HStack gap="2">
-                            <Box flex="1" minW="0">{pairCell(b, !!bIsWinner, "start")}</Box>
+                            <Box flex="1" minW="0">{pairCell(b, !!bIsWinner)}</Box>
                             <Box {...(SITE_DESIGN.motifs ? SCORE_RULE_PHONE : undefined)}>
                                 {scoreBox("B", m._score2 ?? "", "sm", "56px", "36px")}
                             </Box>
@@ -623,9 +688,7 @@ function MatchRow({
                 still waiting for one are the same shape. */}
             <Box
                 display={tablet ? "none" : { base: "none", md: "grid" }}
-                gridTemplateColumns={winnerMode
-                    ? `${MATCH_TABLE_COL_W} minmax(0, 1fr) ${MATCH_SCORE_COL_W} minmax(0, 1fr) auto`
-                    : `${MATCH_TABLE_COL_W} minmax(0, 1fr) ${MATCH_SCORE_COL_W} minmax(0, 1fr) ${actionColW}`}
+                gridTemplateColumns={`${MATCH_TABLE_COL_W} minmax(0, 1fr) ${MATCH_SCORE_COL_W} minmax(0, 1fr) auto`}
                 alignItems="center"
                 gap="2"
             >
@@ -637,7 +700,7 @@ function MatchRow({
                     </Badge>
                 )}
 
-                {winnerMode ? winnerCell(a, m.pair1Id, !!aIsWinner, "start") : pairCell(a, !!aIsWinner, "start")}
+                {winnerMode ? winnerCell(a, m.pair1Id, !!aIsWinner) : pairCell(a, !!aIsWinner)}
 
                 {winnerMode ? (
                     <HStack justify="center" flexShrink={0}>
@@ -667,7 +730,7 @@ function MatchRow({
                 </HStack>
                 )}
 
-                {winnerMode ? winnerCell(b, m.pair2Id, !!bIsWinner, "end") : pairCell(b, !!bIsWinner, "end")}
+                {winnerMode ? winnerCell(b, m.pair2Id, !!bIsWinner) : pairCell(b, !!bIsWinner)}
 
                 {actionSlot}
             </Box>

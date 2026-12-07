@@ -15,10 +15,12 @@ import type { PairShort } from "../../../types/pairs"
 import type { TournamentDetails } from "../../../types/tournaments"
 import { setTournamentPairsVisibility } from "../../../api/tournaments"
 import EmptyState from "../../../components/EmptyState"
-import { FiEdit2, FiEye, FiEyeOff, FiUserPlus } from "react-icons/fi"
+import TournamentCashCard from "../../../components/TournamentCashCard"
+import { FiAward, FiDollarSign, FiEye, FiEyeOff, FiUserPlus } from "react-icons/fi"
 import { showError } from "../../../toaster"
 import { errorMessage } from "../../../utils/apiError"
 import { useNetworkStatus } from "../../../platform/useNetworkStatus"
+import { maxLivesOf } from "../../../utils/pairLives"
 import { TABLET } from "../../../utils/tablet"
 import { TABLET_DIALOG, TABLET_DIALOG_PART } from "../tabletCss"
 
@@ -180,6 +182,8 @@ export default function PairsSectionContainer({
     const [claimLinkCopied, setClaimLinkCopied] = useState(false)
     const [savingVisibility, setSavingVisibility] = useState(false)
     const [podiumOpen, setPodiumOpen] = useState(false)
+    const [cashOpen, setCashOpen] = useState(false)
+    const podiumComplete = !!t.secondPlaceName && !!t.thirdPlaceName
     const online = useNetworkStatus()
     const pairsHidden = t.pairsPublic === false && !canEditTournament
 
@@ -242,19 +246,6 @@ export default function PairsSectionContainer({
 
     return (
         <>
-            {canEditTournament && (
-                // Compact strip (2026-12-05, owner). `data-pairs-pre`: PairsSection
-                // measures it, because it pushes the pinned panes down the page.
-                <HStack data-pairs-pre position="relative" zIndex={7} /* above the quick-add card's canvas strip, which reaches 24px up */ mb="3" pl="3" pr="1.5" py="1.5" rounded="l2" bg="bg.panel" borderWidth="1px" borderColor="border.subtle" justify="space-between" flexWrap="wrap" gap="2" rowGap="1">
-                    <HStack gap="2" color="fg.muted" minW="0">
-                        {t.pairsPublic === false ? <FiEyeOff size={14} /> : <FiEye size={14} />}
-                        <Text fontSize="xs">{tr(t.pairsPublic === false ? "tournament.pairs.visibilityHidden" : "tournament.pairs.visibilityPublic")}</Text>
-                    </HStack>
-                    <Button size="xs" variant="ghost" loading={savingVisibility} disabled={!online || savingVisibility || savingPairs} onClick={() => void toggleVisibility()}>
-                        {tr(t.pairsPublic === false ? "tournament.pairs.showPublic" : "tournament.pairs.hidePublic")}
-                    </Button>
-                </HStack>
-            )}
             {pairsHidden ? (
                 <Box bg="bg.panel" borderWidth="1px" borderColor="border.subtle" rounded="l3" /* was xl */>
                     <EmptyState
@@ -306,6 +297,68 @@ export default function PairsSectionContainer({
                 isLifeEligible={isLifeEligible}
                 onOpenPairInfo={onOpenPairInfo}
                 onSelfRegisterClick={onSelfRegisterClick}
+                maxLives={maxLivesOf(t)}
+                leadingSlot={canEditTournament ? (
+                    /* Organiser's buttons at the start of the search row
+                       (2026-12-07, owner). Icon only on phones, where the row
+                       has no room for labels. */
+                    <>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            flexShrink={0}
+                            aria-label={tr("tournament.cash.open")}
+                            title={tr("tournament.cash.open")}
+                            onClick={() => setCashOpen(true)}
+                        >
+                            <FiDollarSign />
+                            <Box as="span" display={{ base: "none", md: "inline" }}>{tr("tournament.cash.open")}</Box>
+                        </Button>
+                        {/* Reopens the podium editor once the podium is complete. */}
+                        {tournamentLocked && pairs.length > 0 && podiumComplete && !podiumOpen && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                flexShrink={0}
+                                aria-label={tr("common.podium.edit")}
+                                title={tr("common.podium.edit")}
+                                onClick={() => setPodiumOpen(true)}
+                            >
+                                <FiAward />
+                                <Box as="span" display={{ base: "none", md: "inline" }}>{tr("common.podium.edit")}</Box>
+                            </Button>
+                        )}
+                    </>
+                ) : undefined}
+                visibilitySlot={canEditTournament ? (
+                    /* Public/hidden roster switch. Lives in the search row
+                       (2026-12-07, owner) instead of a strip of its own; the
+                       sentence describing the current state is the tooltip.
+                       Both labels are stacked in one grid cell and only the
+                       current one is visible, so the button is always as wide
+                       as the longer label and toggling never moves the row. */
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        flexShrink={0}
+                        title={tr(t.pairsPublic === false ? "tournament.pairs.visibilityHidden" : "tournament.pairs.visibilityPublic")}
+                        loading={savingVisibility}
+                        disabled={!online || savingVisibility || savingPairs}
+                        onClick={() => void toggleVisibility()}
+                    >
+                        {t.pairsPublic === false ? <FiEyeOff /> : <FiEye />}
+                        <Box as="span" display="inline-grid">
+                            {(["showPublic", "hidePublic"] as const).map((key) => {
+                                const shown = (key === "showPublic") === (t.pairsPublic === false)
+                                return (
+                                    <Box as="span" key={key} gridArea="1 / 1" visibility={shown ? undefined : "hidden"} aria-hidden={shown ? undefined : true}>
+                                        {tr(`tournament.pairs.${key}`)}
+                                    </Box>
+                                )
+                            })}
+                        </Box>
+                    </Button>
+                ) : undefined}
                 podiumSlot={
                     /* Podium selectors — visible only to the organiser, only
                        after the tournament finishes. Lets them record who came
@@ -320,13 +373,9 @@ export default function PairsSectionContainer({
                            owner). Still open by default whenever a place is
                            missing: a manual finish, or a bracket that ended
                            without a third-place match. */
-                        t.secondPlaceName && t.thirdPlaceName && !podiumOpen ? (
-                            <HStack justify="flex-end">
-                                <Button size="xs" variant="ghost" color="fg.muted" onClick={() => setPodiumOpen(true)}>
-                                    <FiEdit2 /> {tr("common.podium.edit")}
-                                </Button>
-                            </HStack>
-                        ) :
+                        /* That way back is the "Uredi postolje" button in the
+                           search row (2026-12-07, owner), not a line of its own. */
+                        podiumComplete && !podiumOpen ? null :
                         <Suspense fallback={null}>
                             <PodiumEditor
                                 tournamentUuid={uuid ?? ""}
@@ -342,6 +391,23 @@ export default function PairsSectionContainer({
             /></Box>}
 
             {/* ===== Self-register pair dialog ===== */}
+            {canEditTournament && (
+                <Dialog.Root open={cashOpen} onOpenChange={(e) => setCashOpen(e.open)} placement="center">
+                    <Portal>
+                        <Dialog.Backdrop />
+                        <Dialog.Positioner>
+                            <Dialog.Content maxW={{ base: "92%", md: "lg" }} aria-label={tr("tournament.cash.title")} css={TABLET_DIALOG}>
+                                <Dialog.Body py="5" px="5" css={TABLET_DIALOG_PART}>
+                                    <TournamentCashCard t={t} pairs={pairs} bare />
+                                </Dialog.Body>
+                                <Dialog.Footer pt="0" css={TABLET_DIALOG_PART}>
+                                    <Button size="sm" variant="outline" onClick={() => setCashOpen(false)}>{tr("common.close")}</Button>
+                                </Dialog.Footer>
+                            </Dialog.Content>
+                        </Dialog.Positioner>
+                    </Portal>
+                </Dialog.Root>
+            )}
             <Dialog.Root
                 open={selfRegOpen}
                 onOpenChange={(e) => {

@@ -56,6 +56,7 @@ export const tournament = {
     "tab.bracket": "Ždrijeb",
     "tab.cjenik": "Cjenik",
     "tab.rules": "Pravila",
+    "tab.demo": "Demo",
 
     /* Accessible name of the horizontally scrollable section switcher that
        replaces the sidebar nav on phones. */
@@ -151,6 +152,20 @@ export const tournament = {
     "place.first": "1. mjesto",
     "place.second": "2. mjesto",
     "place.third": "3. mjesto",
+
+    /* Organiser cash box (components/TournamentCashCard.tsx). */
+    "cash.title": "Blagajna",
+    "cash.open": "Pokaži blagajnu",
+    "cash.private": "Vidi samo organizator",
+    "cash.hide": "Zamuti iznose",
+    "cash.show": "Prikaži iznose",
+    "cash.unpaid": "Još nije plaćeno",
+    "cash.total": "Ukupno u fondu",
+    "cash.expected": "Kad svi plate: {amount}",
+    "cash.payouts": "Isplata nagrada",
+    "cash.remainder": "Ostaje nakon isplate",
+    "cash.short": "Nagrade premašuju fond za",
+    "cash.noRewards": "Nagrade nisu upisane.",
 
     /* Same idea for RewardType (FIXED / PERCENTAGE). */
     "reward.fixed": "Fiksne",
@@ -315,6 +330,8 @@ export const tournament = {
     "pairs.inPlayHeading": "U igri",
     "pairs.winnerHeading": "Pobjednik",
     "pairs.noEliminated": "Ovdje će se pojaviti eliminirani parovi.",
+    "pairs.registeredHeading": "Prijavljeni parovi",
+    "pairs.noEliminatedBeforeStart": "Kad turnir počne, ovdje će se pojaviti eliminirani parovi.",
     "pairs.pendingHeading": "Čekaju odobrenje",
     "pairs.emptyTitle": "Još nema parova",
     "pairs.emptyDescription": "Dodaj prvi par klikom na \"Dodaj par\" iznad.",
@@ -330,6 +347,7 @@ export const tournament = {
     /* The extra-life ("Život") button: one label, four tooltips. */
     "pairs.life.label": "Život",
     "pairs.life.buy": "Kupi život",
+    "pairs.life.buySecond": "Kupi 2. život",
     "pairs.life.alreadyBought": "Već kupljeno",
     "pairs.life.saveFirst": "Spremi prvo",
     "pairs.life.unavailable": "Nije dostupno",
@@ -409,8 +427,10 @@ export const tournament = {
        so it has to read at a glance and fit next to the table numbers above
        it. The long form ("Slobodan prolaz") did neither. */
     "bracket.bye": "Slobodni",
-    "bracket.showPlaying": "Pokaži u igri",
-    "bracket.showDone": "Pokaži završene",
+    "bracket.filterAll": "Svi",
+    "bracket.filterPlaying": "U igri",
+    "bracket.filterDone": "Završeni",
+    "bracket.filterAria": "Prikaz stolova",
     "bracket.kind.FINAL": "Finale",
     "bracket.kind.THIRD_PLACE": "Za 3. mjesto",
     "bracket.kind.PLAYOFF": "Za finale",
@@ -419,7 +439,7 @@ export const tournament = {
     "threePairs.title": "Ostala su tri para",
     "threePairs.body": "Kako želiš nastaviti turnir?",
     "threePairs.roundRobin": "Svaki sa svakim",
-    "threePairs.roundRobinHint": "Svaki par igra protiv druga dva — tri meča, jedan za drugim. Pobjednik je par s najviše pobjeda; kod istog broja pobjeda odlučuje razlika u bodovima (ako su upisani točni rezultati). Ako ni to ne odluči, pobjednika biraš sam preko „Završi ručno”.",
+    "threePairs.roundRobinHint": "Svaki par igra protiv druga dva — tri meča, jedan za drugim. Pobjednik je par s najviše pobjeda; kod istog broja pobjeda odlučuje razlika u bodovima (ako su upisani točni rezultati). Ako ni to ne odluči, generiraj još jednu rundu.",
     "threePairs.byeToFinal": "Jedan direktno u finale",
     "threePairs.byeToFinalHint": "Jedan par čeka u finalu, druga dva igraju za drugo mjesto u finalu. Poraženi u tom meču je treći, poraženi u finalu drugi.",
     "threePairs.byePairLabel": "Tko ide direktno u finale?",
@@ -437,7 +457,6 @@ export const tournament = {
     /* Overflow menu in the ždrijeb toolbar. Holds the rare and the
        destructive — ručno generiranje i reset turnira — so neither sits next
        to "Generiraj rundu". */
-    "bracket.moreActions": "Više radnji za turnir",
 
     /* "Stol 7" is a table NUMBER, not a count of tables — no plural family. */
     table: "Stol {n}",
@@ -484,7 +503,6 @@ export const tournament = {
        button sitting next to "Završi rundu" whose noun it could borrow. */
     "round.resetButton": "Resetiraj rundu",
     "round.resetTitle": "Obriši mečeve u rundi i vrati statistiku",
-    "round.moreActions": "Više radnji za rundu",
     "round.finishButton": "Završi rundu",
     "round.finishTitle": "Završi rundu",
     "round.finishBlockedTitle": "Unesi sve rezultate prvo",
@@ -511,6 +529,7 @@ export const tournament = {
     /* The per-row save control is a floppy icon, so this is its only name —
        it is both the aria-label and the tooltip. */
     "match.saveAria": "Spremi rezultat",
+    "match.saving": "Spremanje",
     "match.scoreAria": "Rezultat — {pair}",
     /* Row state. Colour carries it visually; these carry it to a screen
        reader and to anyone hovering the row. */
@@ -520,7 +539,7 @@ export const tournament = {
     "match.stateEditing": "Uređivanje rezultata",
     "match.stateFinished": "Meč završen",
     "match.invalidScoreTitle": "Neispravan rezultat",
-    "match.invalidScoreDescription": "Unesi različite rezultate za oba para ili ostavi oba prazna za neodigran meč.",
+    "match.invalidScoreDescription": "Rezultat ne može biti izjednačen. Prazno polje računa se kao 0; ostavi oba prazna za neodigran meč.",
 
     // --- Fullscreen round dialog -------------------------------------------
     fullscreenRoundTitle: "Runda {n} — Puni zaslon",
@@ -554,13 +573,6 @@ export const tournament = {
     "finish.cannotFinishTitle": "Turnir se ne može završiti",
     "finish.alreadyFinished": "Turnir je već završen.",
     "finish.roundInProgress": "Zadnja runda još nije završena.",
-    "finish.manualButton": "Završi ručno",
-    "finish.manualHint": "Zatvori turnir bez igranja do kraja",
-    "finish.manualTitle": "Ručno završiti turnir?",
-    "finish.manualBody": "Turnir će biti označen kao završen, bez obzira na runde i rezultate. Odigrano ostaje vidljivo.\nNove runde i rezultati više se neće moći unositi.",
-    "finish.manualWinnerLabel": "Pobjednik (neobavezno)",
-    "finish.manualNoWinner": "Bez pobjednika",
-    "finish.manualConfirm": "Da, završi",
 
     "reset.button": "Resetiraj turnir",
     "reset.title": "Obriši sve runde i vrati turnir u nacrt",
@@ -686,6 +698,9 @@ export const tournament = {
     "waiter.invite.nameLabel": "Ime",
     "waiter.invite.namePlaceholder": "npr. Ivan",
     "waiter.invite.submit": "Pozovi",
+    "waiter.invite.roleLabel": "Uloga",
+    "waiter.invite.waiterLabel": "Konobar",
+    "waiter.invite.waiterHint": "Upisuje pića na račune i naplaćuje ih.",
     "waiter.invite.headWaiterLabel": "Gazda konobara",
     "waiter.invite.headWaiterHint": "Uz račune, ova osoba može uređivati i cjenik.",
     "waiter.invite.doneTitle": "Kod za {name} je spreman",
@@ -816,7 +831,6 @@ export const tournament = {
        para. Sam dijalog (razlozi, poruka, poruke o greškama) je u `profile`
        rječniku — ista se komponenta otvara i s profila igrača, pa njezin
        tekst ne smije biti razdvojen na dva mjesta. */
-    "report.tournamentItem": "Prijavi turnir",
     "report.pairItem": "Prijavi",
 }
 

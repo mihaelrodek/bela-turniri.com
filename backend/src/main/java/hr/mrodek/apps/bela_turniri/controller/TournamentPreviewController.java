@@ -123,7 +123,8 @@ public class TournamentPreviewController {
         /* og:image must be an absolute URL — bots fetch it directly from
            wherever they are.
 
-           THE UPLOADED POSTER WINS when the tournament has one (2026-09-10,
+           THE UPLOADED POSTER WINS when the tournament has one and no
+           podium yet (2026-09-10,
            owner's call): the poster is the thing the organiser designed and
            the thing players recognise, and a WhatsApp preview showing it
            carries more than a uniform brand card. The rendered share card
@@ -149,11 +150,15 @@ public class TournamentPreviewController {
         // chat apps cache the preview image by address.
         boolean hasPodium = ResultsImageRenderer.hasPodium(
                 t.getWinnerName(), t.getSecondPlaceName(), t.getThirdPlaceName());
-        String image = hasPoster
+        // Once there is a podium the results card wins over the bare poster
+        // too (2026-12-07, owner): the card draws that poster blurred behind
+        // the top three, so the tournament is still recognisable.
+        boolean imageIsPoster = hasPoster && !hasPodium;
+        String image = imageIsPoster
                 ? posterUrl
                 : base + "/api/tournaments/" + idOrSlug + (hasPodium ? "/results-card.png" : "/share-image-v2.png");
 
-        return PreviewPage.ok(renderHtml(t, name, description, image, spaUrl, hasPoster));
+        return PreviewPage.ok(renderHtml(t, name, description, image, spaUrl, imageIsPoster));
     }
 
     /* ───────────────────── helpers ───────────────────── */

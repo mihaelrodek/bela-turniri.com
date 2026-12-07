@@ -255,16 +255,6 @@ export async function buyExtraLife(tournamentUuid: string, pairId: number): Prom
     return data
 }
 
-/** "Završi ručno": close the tournament by hand, with or without a winner. */
-export async function finishTournamentManually(uuid: string, winnerPairId: number | null): Promise<TournamentDetails> {
-    const { data } = await http.post<TournamentDetails>(
-        `/tournaments/${uuid}/finish-manual`,
-        { winnerPairId },
-        { successMessage: t("common.toast.tournamentFinished") },
-    )
-    return data
-}
-
 export async function finishTournament(uuid: string): Promise<TournamentDetails> {
     // 409 means the backend refused on a business rule (a round still open,
     // more than one pair still active, the tournament already finished). The

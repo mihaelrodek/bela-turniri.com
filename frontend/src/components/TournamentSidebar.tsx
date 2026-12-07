@@ -209,7 +209,8 @@ export function TournamentSidebar({
                     shadow="card"
                     p="3"
                 >
-                    {topSlot && <Box mb="2">{topSlot}</Box>}
+                    {/* `_empty`: a slot whose content renders nothing (an idle sync pill) takes no room. */}
+                    {topSlot && <Box mb="2" _empty={{ display: "none" }}>{topSlot}</Box>}
                     {/* 2026-10-14, art-director pass (critique T2): the
                         tournament name was `size="sm"` = 14 px, body size for
                         the most important word on the page. `title` style at

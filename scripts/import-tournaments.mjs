@@ -37,6 +37,8 @@
  *   --commit       actually create / update; without it nothing is sent
  *   --update       also push CHANGES to tournaments that were already imported
  *   --mark-synced  record the file as it stands as "what is on the server", send nothing
+ *   --only <text>  limit the run (and --mark-synced) to entries whose name contains
+ *                  <text>, case-insensitive; the others stay as they are for a later run
  *
  * Re-running is safe: every created tournament is recorded in
  * `<dir>/imported.json` (per API base) and its uuid is written back into
@@ -69,11 +71,19 @@ const api = (flag("--api") ?? "http://localhost:8085/api").replace(/\/+$/, "")
 const commit = args.includes("--commit")
 const update = args.includes("--update")
 const markSynced = args.includes("--mark-synced")
-
 function fail(msg) {
     console.error(msg)
     process.exit(1)
 }
+
+// A bare `--only` (or one followed by another flag) must not silently mean
+// "everything" or filter on the next flag's name.
+const onlyRaw = flag("--only")
+if (args.includes("--only") && (!onlyRaw || onlyRaw.startsWith("--"))) {
+    fail("--only treba tekst iz naziva turnira, npr. --only arteria")
+}
+const only = onlyRaw?.toLowerCase()
+const wanted = (p) => !only || p.body.name.toLowerCase().includes(only)
 
 if (!email && !markSynced) {
     fail("Usage: node import-tournaments.mjs --as <email> [--dir <path>] [--api <url>] [--update] [--commit]")
@@ -197,24 +207,24 @@ if (problems.length) fail("Popravi tournaments.json:\n  " + problems.join("\n  "
 
 if (markSynced) {
     for (const p of prepared) {
-        if (!p.record) continue
+        if (!p.record || !wanted(p)) continue
         p.record.bodyHash = p.bodyHash
         p.record.posterHash = p.posterHash
     }
     saveLog()
     saveManifest()
-    console.log(`Označeno kao usklađeno: ${prepared.filter((p) => p.record).length} turnira (${api}).`)
+    console.log(`Označeno kao usklađeno: ${prepared.filter((p) => p.record && wanted(p)).length} turnira (${api}).`)
     process.exit(0)
 }
 
-const todo = prepared.filter((p) => !p.record)
-const changed = !update ? [] : prepared.filter((p) => p.record).map((p) => ({
+const todo = prepared.filter((p) => !p.record && wanted(p))
+const changed = !update ? [] : prepared.filter((p) => p.record && wanted(p)).map((p) => ({
     ...p,
     bodyChanged: p.record.bodyHash !== p.bodyHash,
     posterChanged: p.posterHash !== null && p.record.posterHash !== p.posterHash,
 })).filter((p) => p.bodyChanged || p.posterChanged)
 
-console.log(`API: ${api}\nKao: ${email}\nU datoteci: ${prepared.length}, već uneseno: ${prepared.length - todo.length}, novih: ${todo.length}${update ? `, za izmjenu: ${changed.length}` : ""}\n`)
+console.log(`API: ${api}\nKao: ${email}\nU datoteci: ${prepared.length}, već uneseno: ${prepared.filter((p) => p.record).length}, novih: ${todo.length}${update ? `, za izmjenu: ${changed.length}` : ""}\n`)
 for (const p of todo) {
     console.log(`  + ${p.body.name} — ${p.body.startAt} — ${p.body.location ?? "(bez lokacije)"} — ${p.posterPath ? basename(p.posterPath) : "bez plakata"}`)
 }

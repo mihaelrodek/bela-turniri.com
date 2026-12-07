@@ -40,6 +40,7 @@ import SyncIndicator from "./SyncIndicator"
 import { CONTENT_STICKY_TOP, NAVBAR_TOP } from "./navChrome"
 import { usePlural, useTranslation } from "../i18n"
 import { formatDateTime } from "../utils/format"
+import { livesOf } from "../utils/pairLives"
 import { matchesQuery } from "../utils/search"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -260,8 +261,9 @@ function fold(v: string | null | undefined): string {
         .trim()
 }
 
-/** Searching only earns its row once the roster is long enough to scroll. */
-const SEARCH_MIN_PAIRS = 8
+/** The search is shown from the first pair on (2026-12-07, owner); it used
+ *  to wait for a roster long enough to scroll (8). */
+const SEARCH_MIN_PAIRS = 1
 const PAIR_NAME_MAX = 200
 /** How long a freshly added row stays highlighted. */
 const FLASH_MS = 1500
@@ -536,6 +538,12 @@ export type PairsSectionProps = {
     onSelfRegisterClick: () => void
     /** PodiumEditor, rendered by the page only when it applies. */
     podiumSlot?: ReactNode
+    /** Organiser's public/hidden roster switch, shown at the end of the search row. */
+    visibilitySlot?: ReactNode
+    /** Organiser's action at the START of the search row (the cash-box button). */
+    leadingSlot?: ReactNode
+    /** Lives one pair may buy in this tournament: 1, or 2 with a second repassage. */
+    maxLives?: number
 }
 
 export default function PairsSection(props: PairsSectionProps) {
@@ -578,6 +586,9 @@ export default function PairsSection(props: PairsSectionProps) {
         onOpenPairInfo,
         onSelfRegisterClick,
         podiumSlot,
+        visibilitySlot,
+        leadingSlot,
+        maxLives = 1,
     } = props
 
     const finished = status === "FINISHED"
@@ -730,13 +741,8 @@ export default function PairsSection(props: PairsSectionProps) {
         const el = qaRef.current
         const root = rootRef.current
         const band = document.querySelector<HTMLElement>("[data-tournament-band]")
-        const pre = document.querySelector<HTMLElement>("[data-pairs-pre]")
         if (!root) return
         const apply = () => {
-            const preH = pre
-                ? Math.ceil(pre.getBoundingClientRect().height + (parseFloat(getComputedStyle(pre).marginBottom) || 0))
-                : 0
-            root.style.setProperty("--pairs-pre-h", `${preH}px`)
             root.style.setProperty("--pairs-qa-h", el ? `${Math.ceil(el.getBoundingClientRect().height)}px` : "0px")
             root.style.setProperty("--pairs-band-h", band ? `${Math.ceil(band.getBoundingClientRect().height)}px` : "0px")
         }
@@ -744,7 +750,6 @@ export default function PairsSection(props: PairsSectionProps) {
         const ro = new ResizeObserver(apply)
         if (el) ro.observe(el)
         if (band) ro.observe(band)
-        if (pre) ro.observe(pre)
         window.addEventListener("resize", apply)
         return () => {
             ro.disconnect()
@@ -783,6 +788,19 @@ export default function PairsSection(props: PairsSectionProps) {
                 bg="bg.panel"
             />
         </InputGroup>
+    ) : null
+
+    /** Playing on the last life the tournament sells — nothing more to buy. */
+    const lastLifeInUse = (p: PairShort) => livesOf(p) > 0 && livesOf(p) >= maxLives
+
+    /* Search and the visibility switch share one row; with too few pairs for a
+       search the switch sits alone at the row's end. */
+    const toolbar = searchBox || visibilitySlot || leadingSlot ? (
+        <HStack gap="2" align="center">
+            {leadingSlot}
+            <Box flex="1" minW="0">{searchBox}</Box>
+            {visibilitySlot}
+        </HStack>
     ) : null
 
     /* Removing a pair — the one destructive action, shared by the panel's
@@ -840,7 +858,7 @@ export default function PairsSection(props: PairsSectionProps) {
         // Same gate as the panel's "Život" button, but only offered when it
         // can actually be pressed — a row has no room for a disabled one.
         const lifeBuyable = board && canEdit && !tournamentLocked && !isPending
-            && hasServerId && !p.extraLife && isLifeEligible(p)
+            && hasServerId && isLifeEligible(p)
 
         // One status line under the name. Whatever the organiser is scanning
         // for at that moment: the approval queue first, then the running
@@ -852,7 +870,7 @@ export default function PairsSection(props: PairsSectionProps) {
                 ? {
                     text: eliminated
                         ? `${tr("tournament.pairs.winLoss", { wins: p.wins ?? 0, losses: p.losses ?? 0 })} · ${tr("tournament.pairs.eliminated")}`
-                        : p.extraLife && !finished
+                        : lastLifeInUse(p) && !finished
                             ? `${tr("tournament.pairs.winLoss", { wins: p.wins ?? 0, losses: p.losses ?? 0 })} · ${tr("tournament.pairs.noLife")}`
                             : tr("tournament.pairs.winLoss", { wins: p.wins ?? 0, losses: p.losses ?? 0 }),
                     color: "fg.muted",
@@ -1003,7 +1021,7 @@ export default function PairsSection(props: PairsSectionProps) {
                                 )}
                                 {/* Over once the tournament is: nobody buys a life then
                                     (2026-12-06, owner). */}
-                                {!finished && !eliminated && p.extraLife && (
+                                {!finished && !eliminated && lastLifeInUse(p) && (
                                     <Badge size="sm" variant="subtle" colorPalette="red">
                                         <FiHeart size={10} /> {tr("tournament.pairs.noLife")}
                                     </Badge>
@@ -1032,7 +1050,7 @@ export default function PairsSection(props: PairsSectionProps) {
                                             onBuyExtraLife(p)
                                         }}
                                     >
-                                        <FiHeart /> {tr("tournament.pairs.life.buy")}
+                                        <FiHeart /> {tr(livesOf(p) > 0 ? "tournament.pairs.life.buySecond" : "tournament.pairs.life.buy")}
                                     </Button>
                                 )}
                             </HStack>
@@ -1325,7 +1343,7 @@ export default function PairsSection(props: PairsSectionProps) {
         <VStack align="stretch" gap="4" pb="4">
             {/* The search stays pinned while the pairs scroll: at the top of the
                 scrolling pane on lg+, under the pinned quick-add card on phones. */}
-            {searchBox && (
+            {toolbar && (
                 <Box
                     position="sticky"
                     top={inline ? PANE_TOP_BELOW_QA : "0"}
@@ -1334,7 +1352,7 @@ export default function PairsSection(props: PairsSectionProps) {
                     pb="2"
                     pt={inline ? "0" : "1"}
                 >
-                    {searchBox}
+                    {toolbar}
                 </Box>
             )}
             {renderList()}
@@ -1510,6 +1528,7 @@ export default function PairsSection(props: PairsSectionProps) {
                 pairing it with a second, redundant "Odaberi par" box. */}
             {pairs.length === 0 && (
                 <VStack align="stretch" gap="4">
+                    {toolbar}
                     {renderList()}
                     {deletedBlock}
                 </VStack>
@@ -1518,7 +1537,7 @@ export default function PairsSection(props: PairsSectionProps) {
             {/* lg+: the search centred over both columns, the counters under it. */}
             {pairs.length > 0 && (
                 <VStack align="stretch" gap="3" display={{ base: "none", lg: "flex" }}>
-                    {searchBox && <Box w="full" maxW="md" mx="auto">{searchBox}</Box>}
+                    {toolbar && <Box w="full" maxW="2xl" mx="auto">{toolbar}</Box>}
                     {chipsWrapRow}
                 </VStack>
             )}
@@ -1552,7 +1571,9 @@ export default function PairsSection(props: PairsSectionProps) {
                                     )}
                                     <Box>
                                         <GroupHeading label={tr(
-                                                !finished ? "tournament.pairs.inPlayHeading"
+                                                // Before the start nobody is "in play" yet (2026-12-07, owner).
+                                                !tournamentAlready ? "tournament.pairs.registeredHeading"
+                                                    : !finished ? "tournament.pairs.inPlayHeading"
                                                     : activeRows.length === 1 ? "tournament.pairs.winnerHeading"
                                                     // Closed by hand with no winner: nobody "won".
                                                     : "tournament.tab.pairs",
@@ -1563,7 +1584,11 @@ export default function PairsSection(props: PairsSectionProps) {
                                     </Box>
                                 </VStack>
                                 <Box minW="0">
-                                    <GroupHeading label={tr("tournament.pairs.eliminatedHeading")} count={visibleEliminated.length} big />
+                                    {/* Before the start the heading is only a spacer, so
+                                        the note lines up with the first pair row. */}
+                                    <Box visibility={tournamentAlready ? undefined : "hidden"} aria-hidden={tournamentAlready ? undefined : true}>
+                                        <GroupHeading label={tr("tournament.pairs.eliminatedHeading")} count={visibleEliminated.length} big />
+                                    </Box>
                                     {visibleEliminated.length > 0 ? (
                                         <VStack align="stretch" gap="2">
                                             {visibleEliminated.map((p) => renderPairRow(p, true, p.id === tourAnchorId))}
@@ -1579,7 +1604,7 @@ export default function PairsSection(props: PairsSectionProps) {
                                             borderColor="border.subtle"
                                             rounded="l3"
                                         >
-                                            {tr("tournament.pairs.noEliminated")}
+                                            {tr(tournamentAlready ? "tournament.pairs.noEliminated" : "tournament.pairs.noEliminatedBeforeStart")}
                                         </Text>
                                     )}
                                 </Box>

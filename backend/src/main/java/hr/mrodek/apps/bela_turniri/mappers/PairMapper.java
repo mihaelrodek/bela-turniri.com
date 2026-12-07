@@ -65,7 +65,10 @@ public abstract class PairMapper {
             @Mapping(target = "tournament",          ignore = true),
             @Mapping(target = "name",                source = "name"),
             @Mapping(target = "eliminated",          source = "isEliminated"),
-            @Mapping(target = "extraLife",           source = "extraLife"),
+            // Lives are bought through RepassageService only: a client's
+            // (possibly stale) flag must never drift from the count.
+            @Mapping(target = "extraLife",           ignore = true),
+            @Mapping(target = "extraLives",          ignore = true),
             @Mapping(target = "wins",                source = "wins"),
             @Mapping(target = "losses",              source = "losses"),
             @Mapping(target = "paid",                source = "paid"),
@@ -142,7 +145,8 @@ public abstract class PairMapper {
                 includeClaimToken ? e.getClaimToken() : null,
                 includeContactPhone ? e.getContactPhone() : null,
                 null,
-                e.getDeletedAt()
+                e.getDeletedAt(),
+                e.getExtraLives()
         );
     }
 

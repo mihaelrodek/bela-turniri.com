@@ -76,6 +76,7 @@ public class TournamentSnapshotService {
             pn.put("losses", p.getLosses());
             pn.put("eliminated", p.isEliminated());
             pn.put("extraLife", p.isExtraLife());
+            pn.put("extraLives", p.getExtraLives());
             pn.put("paid", p.isPaid());
         }
 

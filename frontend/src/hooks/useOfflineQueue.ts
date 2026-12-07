@@ -653,6 +653,8 @@ function onOnline() {
     consecutiveFailures = 0
     stuck = false
     clearRetry()
+    // The connection is back: whatever gave up gets a full set of tries.
+    ops = ops.map((x) => (x.attempts > 0 ? { ...x, attempts: 0 } : x))
     emit()
     void flush()
 }
@@ -697,7 +699,10 @@ function ensureWired() {
     wired = true
     if (typeof window === "undefined") return
     online = typeof navigator === "undefined" ? true : navigator.onLine
-    ops = orderOps(readStored() ?? [])
+    // A fresh page load starts the count again (2026-12-07): `attempts` is
+    // persisted, so a queue that gave up during a backend outage used to
+    // stay stuck across every reload, long after the server was back.
+    ops = orderOps(readStored() ?? []).map((x) => (x.attempts > 0 ? { ...x, attempts: 0 } : x))
     loaded = true
     window.addEventListener("online", onOnline)
     window.addEventListener("offline", onOffline)

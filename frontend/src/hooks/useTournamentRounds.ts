@@ -5,7 +5,6 @@ import {
     fetchTournamentDetails,
     fetchTournamentPairs,
     finishTournament,
-    finishTournamentManually,
     resetTournament as apiResetTournament,
     setAllowRepeats as apiSetAllowRepeats,
     setScoreEntry as apiSetScoreEntry,
@@ -116,12 +115,10 @@ export function useTournamentRounds({
 
     // Two-phase confirmations that replaced window.confirm().
     const [resetTournamentOpen, setResetTournamentOpen] = useState(false)
-    const [manualFinishOpen, setManualFinishOpen] = useState(false)
     // "Kako želiš upisivati rezultate?" — asked on start, reopened from the
     // toolbar menu to change the mode mid-tournament.
     const [scoreEntryDialog, setScoreEntryDialog] = useState<null | "start" | "change">(null)
     const [savingScoreEntry, setSavingScoreEntry] = useState(false)
-    const [finishingManually, setFinishingManually] = useState(false)
     const [pendingHardResetRound, setPendingHardResetRound] = useState<number | null>(null)
     const [unpaidOpen, setUnpaidOpen] = useState(false)
     // Manual round generation — for the late-bracket stage.
@@ -247,8 +244,23 @@ export function useTournamentRounds({
         if (n1 !== undefined && !Number.isFinite(n1)) return
         if (n2 !== undefined && !Number.isFinite(n2)) return
 
-        const score1 = n1 ?? null
-        const score2 = n2 ?? null
+        // One box left empty counts as 0 (2026-12-07, owner); both empty, or
+        // 0–0, still means "not played" and clears the result.
+        const oneFilled = (n1 === undefined) !== (n2 === undefined)
+        const v1 = oneFilled ? (n1 ?? 0) : n1
+        const v2 = oneFilled ? (n2 ?? 0) : n2
+        const notPlayed = (v1 === undefined && v2 === undefined) || (v1 === 0 && v2 === 0)
+        // A match cannot end level: refuse it and leave the row as typed.
+        if (!notPlayed && m.pair1Id && m.pair2Id && v1 === v2) {
+            showError(
+                tStatic("tournament.match.invalidScoreTitle"),
+                tStatic("tournament.match.invalidScoreDescription"),
+            )
+            return
+        }
+
+        const score1 = notPlayed ? null : (v1 ?? null)
+        const score2 = notPlayed ? null : (v2 ?? null)
         enqueueOp("matchScore", { roundId, matchId: m.id, score1, score2 })
 
         setRounds((rs): RoundLocal[] =>
@@ -387,8 +399,12 @@ export function useTournamentRounds({
             return
         }
 
-        const n1 = m._score1 && m._score1.trim() !== "" ? Number(m._score1) : null
-        const n2 = m._score2 && m._score2.trim() !== "" ? Number(m._score2) : null
+        const raw1 = m._score1 && m._score1.trim() !== "" ? Number(m._score1) : null
+        const raw2 = m._score2 && m._score2.trim() !== "" ? Number(m._score2) : null
+        // One box left empty counts as 0 (2026-12-07, owner).
+        const oneFilled = (raw1 == null) !== (raw2 == null)
+        const n1 = oneFilled ? (raw1 ?? 0) : raw1
+        const n2 = oneFilled ? (raw2 ?? 0) : raw2
         /* Clearing both fields, or explicitly entering 0–0, means the match
            was not played. Normalise both forms to null so the server removes
            the winner and rebuilds standings from the remaining results. */
@@ -737,28 +753,6 @@ export function useTournamentRounds({
     }
 
     /**
-     * "Završi ručno": the organiser closes the tournament by hand, with or
-     * without a winner. Structural, so it refuses offline like the others.
-     */
-    async function onFinishTournamentManually(winnerPairId: number | null) {
-        if (!uuid) return
-        if (finishingManually) return
-        if (!requireOnlineFor(tr("tournament.finish.notFinishedTitle"))) return
-        setFinishingManually(true)
-        try {
-            const updated = await finishTournamentManually(uuid, winnerPairId)
-            setT(updated)
-            setManualFinishOpen(false)
-            invalidateTournamentLists()
-        } catch (e) {
-            // Status untouched locally = still in sync; the interceptor toasted.
-            console.warn("Ručno završavanje turnira nije uspjelo", e)
-        } finally {
-            setFinishingManually(false)
-        }
-    }
-
-    /**
      * Reset the tournament: delete every round, back to DRAFT. Confirmation
      * is the ConfirmDialog mounted at the page root; this only runs once the
      * organiser has clicked "Potvrdi".
@@ -856,7 +850,6 @@ export function useTournamentRounds({
         startingTournament, finishingTournament, resettingTournament, hardResettingRound,
         // dialogs
         resetTournamentOpen, setResetTournamentOpen,
-        manualFinishOpen, setManualFinishOpen, finishingManually,
         scoreEntryDialog, setScoreEntryDialog, savingScoreEntry,
         pendingHardResetRound, setPendingHardResetRound,
         unpaidOpen, setUnpaidOpen,
@@ -870,7 +863,7 @@ export function useTournamentRounds({
         onCreateRound, onClickManualRound, onConfirmManualRound, onManualRoundCreated,
         hardReset, finishWholeRound, toggleRoundCollapsed,
         // tournament
-        onAskStartTournament, onStartTournament, onChangeScoreEntry, onFinishTournament, onFinishTournamentManually, onResetTournament, onToggleAllowRepeats,
+        onAskStartTournament, onStartTournament, onChangeScoreEntry, onFinishTournament, onResetTournament, onToggleAllowRepeats,
         // derived
         sortedMatchesByRound, hasOngoingRound, tournamentStarted, showResetTournament,
     }

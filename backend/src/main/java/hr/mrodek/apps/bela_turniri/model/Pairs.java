@@ -32,6 +32,26 @@ public class Pairs {
     @Column(name = "extra_life", nullable = false)
     private boolean extraLife = false;
 
+    /**
+     * Lives bought (2026-12-07): 0, 1, or 2 when the tournament sells a second
+     * repassage. The elimination rule reads this; {@link #extraLife} is kept
+     * equal to {@code extraLives > 0} for everything that still reads the flag.
+     * Change both through {@link #changeExtraLives}.
+     */
+    @Column(name = "extra_lives", nullable = false)
+    private int extraLives = 0;
+
+    /** Set the bought-lives count and the legacy flag together. */
+    public void changeExtraLives(int lives) {
+        this.extraLives = Math.max(0, lives);
+        this.extraLife = this.extraLives > 0;
+    }
+
+    /** The elimination rule: out once the losses exceed the lives bought. */
+    public boolean outWith(int lossCount) {
+        return lossCount > extraLives;
+    }
+
     @Column(name = "wins", nullable = false)
     private int wins = 0;
 

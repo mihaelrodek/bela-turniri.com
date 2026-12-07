@@ -1,8 +1,10 @@
 package hr.mrodek.apps.bela_turniri.controller;
 
+import hr.mrodek.apps.bela_turniri.model.Resources;
 import hr.mrodek.apps.bela_turniri.model.Tournaments;
 import hr.mrodek.apps.bela_turniri.services.ResultsImageRenderer;
 import hr.mrodek.apps.bela_turniri.services.ShareImageRenderer;
+import hr.mrodek.apps.bela_turniri.services.StorageService;
 import jakarta.ws.rs.NotFoundException;
 import hr.mrodek.apps.bela_turniri.services.TournamentAccess;
 import jakarta.inject.Inject;
@@ -46,6 +48,13 @@ public class ShareImageController {
     @Inject TournamentAccess access;
     @Inject ShareImageRenderer renderer;
     @Inject ResultsImageRenderer resultsRenderer;
+    @Inject StorageService storage;
+
+    /** The configured bucket, never the name stored on the row — see {@code ResourceController}. */
+    @ConfigProperty(name = "minio.bucket")
+    String bucket;
+
+    private static final int POSTER_VARIANT_WIDTH = 960;
 
     @ConfigProperty(name = "app.public-base-url", defaultValue = "https://bela-turniri.com")
     String publicBaseUrl;
@@ -115,6 +124,7 @@ public class ShareImageController {
      * {@code share-image.png}: chat apps cache a preview image by URL, so the
      * results must not hide behind the address they already fetched before
      * the tournament was played. Without a podium it is the ordinary card.
+     * With a poster, the poster is the blurred background.
      */
     @GET
     @Path("/{idOrSlug}/results-card.png")
@@ -128,7 +138,11 @@ public class ShareImageController {
             return shareImage(idOrSlug, ifNoneMatch);
         }
         String stamp = t.getUpdatedAt() != null ? t.getUpdatedAt().toString() : "none";
-        String etag = "\"" + shareImageEtag(t.getId(), "results-card|" + stamp) + "\"";
+        // The poster is drawn blurred behind the results (2026-12-07), so
+        // its identity is part of what decides the bytes.
+        Resources poster = drawablePoster(t);
+        String posterKey = poster == null ? "" : poster.getId() + ":" + poster.getEtag();
+        String etag = "\"" + shareImageEtag(t.getId(), "results-card|" + stamp + "|" + posterKey) + "\"";
         if (ifNoneMatch != null && etagMatches(ifNoneMatch, etag)) {
             return Response.status(Response.Status.NOT_MODIFIED)
                     .header("Cache-Control", CACHE_CONTROL)
@@ -136,8 +150,19 @@ public class ShareImageController {
                     .build();
         }
         try {
-            byte[] png = resultsRenderer.renderShareCached(t.getId(), stamp, t.getName(), t.getStartAt(),
-                    t.getLocation(), t.getWinnerName(), t.getSecondPlaceName(), t.getThirdPlaceName());
+            byte[] posterPng = posterBytes(poster);
+            if (poster != null && posterPng == null) {
+                // Storage did not answer. Serve the plain card for this one
+                // request only: under the poster's cache key and ETag it would
+                // be remembered as the poster version for hours.
+                byte[] plain = resultsRenderer.renderShareCached(t.getId(), stamp, "", t.getName(),
+                        t.getStartAt(), t.getLocation(), t.getWinnerName(), t.getSecondPlaceName(),
+                        t.getThirdPlaceName(), null);
+                return Response.ok(plain).header("Cache-Control", "no-store").build();
+            }
+            byte[] png = resultsRenderer.renderShareCached(t.getId(), stamp, posterKey, t.getName(),
+                    t.getStartAt(), t.getLocation(), t.getWinnerName(), t.getSecondPlaceName(),
+                    t.getThirdPlaceName(), posterPng);
             return Response.ok(png)
                     .header("Cache-Control", CACHE_CONTROL)
                     .header("ETag", etag)
@@ -145,6 +170,34 @@ public class ShareImageController {
         } catch (RuntimeException e) {
             LOG.errorf(e, "Failed to render results card for tournament id=%s", t.getId());
             return shareImage(idOrSlug, ifNoneMatch);
+        }
+    }
+
+    /** The tournament's poster when it is a format ImageIO decodes here (no WebP, no GIF), else null. */
+    private static Resources drawablePoster(Tournaments t) {
+        Resources r = t.getResource();
+        if (r == null || r.getId() == null || r.getObjectKey() == null) return null;
+        String type = r.getContentType();
+        if (type == null || !(type.equalsIgnoreCase("image/png") || type.equalsIgnoreCase("image/jpeg"))) {
+            return null;
+        }
+        return r;
+    }
+
+    /**
+     * The poster's 960 px variant — the copy already stored for the SPA, far
+     * more than a blurred background needs. A storage failure only costs the
+     * background: null renders the plain card.
+     */
+    private byte[] posterBytes(Resources poster) {
+        if (poster == null) return null;
+        try {
+            return storage.resizedVariant(poster.getId(), POSTER_VARIANT_WIDTH,
+                    poster.getEtag() == null ? "" : poster.getEtag(),
+                    bucket, poster.getObjectKey(), poster.getContentType());
+        } catch (RuntimeException e) {
+            LOG.warnf("Poster of resource %d unavailable for the results card (%s)", poster.getId(), e.toString());
+            return null;
         }
     }
 

@@ -221,7 +221,6 @@ export const MATCH_SCORE_COL_W = "132px"
    + cancel) side by side, which overflowed the column and painted over the
    pair name next to it. Widened to fit the worst case: bill chip + two xs
    icon buttons + the gaps between them. */
-export const MATCH_ACTION_COL_W_OWNER = "150px"
 export const MATCH_ACTION_COL_W_VIEWER = "76px"
 /**
  * The phone reservation for the organiser's action slot.

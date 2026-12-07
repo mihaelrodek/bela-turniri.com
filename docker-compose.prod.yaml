@@ -176,6 +176,9 @@ services:
       HMS_CLIENT_SECRET: ${HMS_CLIENT_SECRET:-}
       HMS_GAMES_CLIENT_ID: ${HMS_GAMES_CLIENT_ID:-}
       HMS_GAMES_CLIENT_SECRET: ${HMS_GAMES_CLIENT_SECRET:-}
+      # Firebase UIDs (comma-separated) pushed on every new tournament.
+      # Optional: unset = nobody is notified.
+      SUPER_ADMIN_UIDS: ${SUPER_ADMIN_UIDS:-}
 
       # Outgoing e-mail (Resend). If RESEND_API_KEY is unset the backend
       # boots and the contact form still stores every message - it just

@@ -12,7 +12,6 @@ import {
     IconButton,
     Input,
     InputGroup,
-    Menu,
     Spinner,
     Switch,
     Text,
@@ -30,7 +29,6 @@ import {
     FiLayers,
     FiMaximize2,
     FiMinimize2,
-    FiMoreHorizontal,
     FiPlay,
     FiRefreshCw,
     FiRotateCcw,
@@ -44,6 +42,7 @@ import { useQuery } from "@tanstack/react-query"
 import ConfirmDialog from "../../../components/ConfirmDialog"
 import { fetchTournamentCjenik } from "../../../api/cjenik"
 import { qk } from "../../../queryClient"
+import SegmentedControl from "../../../components/SegmentedControl"
 import MatchRow from "../bracket/MatchRow"
 import FullscreenRoundBoard from "../bracket/FullscreenRoundBoard"
 import { FS_SIZE_STORAGE_KEY, type FsSize, readStoredFsSize } from "../bracket/fullscreenSize"
@@ -88,8 +87,6 @@ export type BracketSectionProps = {
     canFinishTournament: boolean
     finishingTournament: boolean
     onFinishTournament: () => void
-    /** Opens "Završi ručno" — close the tournament by hand (page-root dialog). */
-    onOpenManualFinish: () => void
     showResetTournament: boolean
     resettingTournament: boolean
     onOpenResetTournament: () => void
@@ -167,7 +164,6 @@ export default function BracketSection(props: BracketSectionProps) {
         canFinishTournament,
         finishingTournament,
         onFinishTournament,
-        onOpenManualFinish,
         showResetTournament,
         resettingTournament,
         onOpenResetTournament,
@@ -214,6 +210,7 @@ export default function BracketSection(props: BracketSectionProps) {
     const [roundQuery, setRoundQuery] = useState<Record<number, string>>({})
     /** Per-round "Pokaži u igri" / "Pokaži završene"; absent = all tables. */
     const [roundShow, setRoundShow] = useState<Record<number, "playing" | "done" | undefined>>({})
+    const [fsShow, setFsShow] = useState<"playing" | "done" | undefined>(undefined)
     /* Card size on the fullscreen board. Persisted so the organiser sets it
        once for the room they are in and it survives closing and reopening the
        overlay — same sessionStorage lifetime as the tournaments list's
@@ -258,6 +255,9 @@ export default function BracketSection(props: BracketSectionProps) {
     const closeFullscreenRound = useCallback(() => {
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
         setFullscreenRound(null)
+        // The filter belongs to one viewing: reopened on a finished round,
+        // "U igri" would show an empty board.
+        setFsShow(undefined)
     }, [])
 
     const allCollapsed = rounds.length > 0 && rounds.every((r) => collapsedRounds[r.id])
@@ -282,7 +282,6 @@ export default function BracketSection(props: BracketSectionProps) {
     // before its first draw gets a final read-only state instead: FINISHED
     // must never offer a lifecycle action that would reopen play.
     if (!tournamentStarted) {
-        const startPassed = t.startAt != null && new Date(t.startAt).getTime() <= Date.now()
         const organiserStart = canEditTournament && !tournamentFinished
         return (
             // One card (2026-12-05, owner): the organiser's start action sits
@@ -363,21 +362,6 @@ export default function BracketSection(props: BracketSectionProps) {
                             >
                                 <FiPlay /> {tr("tournament.start.button")}
                             </Button>
-                            {/* Only once the announced start has passed
-                                (2026-12-02, owner): before it there is
-                                nothing to close — the organiser deletes or
-                                edits an upcoming tournament instead. */}
-                            {startPassed && (
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    color="fg.muted"
-                                    onClick={onOpenManualFinish}
-                                    title={tr("tournament.finish.manualHint")}
-                                >
-                                    <FiFlag /> {tr("tournament.finish.manualButton")}
-                                </Button>
-                            )}
                         </VStack>
                     )}
                 </VStack>
@@ -399,7 +383,6 @@ export default function BracketSection(props: BracketSectionProps) {
     /* The demoted half of the toolbar. `ownerToolbar` carries the canEdit +
        not-finished gates; `tournamentStarted` is guaranteed by the early
        return above. */
-    // "Završi ručno" is always there for the organiser, so the menu is too.
     const showOverflowMenu = ownerToolbar
 
     /* The toolbar's contents, built once. It used to be rendered through a
@@ -465,10 +448,11 @@ export default function BracketSection(props: BracketSectionProps) {
             )}
 
             {/* Actions */}
-            <HStack gap="2" wrap="wrap" justify={{ base: "flex-start", lg: "flex-end" }}>
+            {/* One row on lg+ (2026-12-07, owner): `xs` buttons, no wrapping there. */}
+            <HStack gap="1.5" flexWrap={{ base: "wrap", lg: "nowrap" }} justify={{ base: "flex-start", lg: "flex-end" }}>
                 {rounds.length > 0 && (
                     <Button
-                        size="sm"
+                        size="xs"
                         variant="ghost"
                         onClick={() =>
                             setCollapsedRounds((prev) => {
@@ -486,7 +470,7 @@ export default function BracketSection(props: BracketSectionProps) {
                 )}
                 {!tournamentStarted && canEditTournament && (
                     <Button
-                        size="sm"
+                        size="xs"
                         variant="solid"
                         colorPalette="orange"
                         onClick={onStartTournament}
@@ -499,7 +483,7 @@ export default function BracketSection(props: BracketSectionProps) {
                 )}
                 {tournamentStarted && !tournamentFinished && canEditTournament && (
                     <Button
-                        size="sm"
+                        size="xs"
                         variant="solid"
                         colorPalette="blue"
                         onClick={() => onCreateRound()}
@@ -515,7 +499,7 @@ export default function BracketSection(props: BracketSectionProps) {
                 )}
                 {canFinishTournament && (
                     <Button
-                        size="sm"
+                        size="xs"
                         variant="solid"
                         colorPalette="green"
                         onClick={onFinishTournament}
@@ -525,67 +509,39 @@ export default function BracketSection(props: BracketSectionProps) {
                         <FiFlag /> {tr("tournament.finish.button")}
                     </Button>
                 )}
-                {/* Everything that is NOT the next thing you press.
-                    "Resetiraj turnir" wipes every round in the tournament and
-                    used to sit one slip away from "Generiraj rundu", the single
-                    most-pressed button on the screen, on a phone, in a hall, in
-                    a hurry. It is behind this menu now: two deliberate taps,
-                    then the ConfirmDialog it always routed through. Manual
-                    generation rides along — rare, and it was crowding the
-                    primary row for no benefit. */}
+                {/* The rest of the organiser's actions, as plain buttons
+                    (2026-12-07, owner: behind the "…" menu organisers did not
+                    find them). "Resetiraj turnir" wipes every round, so it is
+                    outlined red, last in the row, and still goes through its
+                    ConfirmDialog. */}
                 {showOverflowMenu && (
-                    <Menu.Root>
-                        <Menu.Trigger asChild>
-                            <IconButton
-                                aria-label={tr("tournament.bracket.moreActions")}
-                                title={tr("tournament.bracket.moreActions")}
-                                size="sm"
-                                variant="ghost"
-                                ml="1"
+                    <>
+                        {showManualRoundButton && (
+                            <Button size="xs" variant="outline" onClick={onClickManualRound}>
+                                <FiShuffle /> {tr("tournament.round.manualButton")}
+                            </Button>
+                        )}
+                        <Button
+                            size="xs"
+                            variant="outline"
+                            onClick={onOpenScoreEntry}
+                            title={tr(winnerMode ? "tournament.scoreEntry.winner.title" : "tournament.scoreEntry.score.title")}
+                        >
+                            <FiCheckSquare /> {tr("tournament.scoreEntry.menuItem")}
+                        </Button>
+                        {showResetTournament && (
+                            <Button
+                                size="xs"
+                                variant="outline"
+                                colorPalette="red"
+                                title={tr("tournament.reset.title")}
+                                disabled={resettingTournament}
+                                onClick={onOpenResetTournament}
                             >
-                                <FiMoreHorizontal />
-                            </IconButton>
-                        </Menu.Trigger>
-                        <Menu.Positioner>
-                            <Menu.Content minW="230px">
-                                {showManualRoundButton && (
-                                    <Menu.Item
-                                        value="manual-round"
-                                        onSelect={onClickManualRound}
-                                    >
-                                        <FiShuffle /> {tr("tournament.round.manualButton")}
-                                    </Menu.Item>
-                                )}
-                                <Menu.Item
-                                    value="score-entry"
-                                    onSelect={onOpenScoreEntry}
-                                >
-                                    <FiCheckSquare /> {tr("tournament.scoreEntry.menuItem")}
-                                    <Text ml="auto" pl="3" fontSize="xs" color="fg.muted">
-                                        {tr(winnerMode ? "tournament.scoreEntry.winner.title" : "tournament.scoreEntry.score.title")}
-                                    </Text>
-                                </Menu.Item>
-                                <Menu.Item
-                                    value="manual-finish"
-                                    title={tr("tournament.finish.manualHint")}
-                                    onSelect={onOpenManualFinish}
-                                >
-                                    <FiFlag /> {tr("tournament.finish.manualButton")}
-                                </Menu.Item>
-                                {showResetTournament && (
-                                    <Menu.Item
-                                        value="reset-tournament"
-                                        color="red.fg"
-                                        title={tr("tournament.reset.title")}
-                                        disabled={resettingTournament}
-                                        onSelect={onOpenResetTournament}
-                                    >
-                                        <FiRefreshCw /> {tr("tournament.reset.button")}
-                                    </Menu.Item>
-                                )}
-                            </Menu.Content>
-                        </Menu.Positioner>
-                    </Menu.Root>
+                                <FiRefreshCw /> {tr("tournament.reset.button")}
+                            </Button>
+                        )}
+                    </>
                 )}
             </HStack>
         </Box>
@@ -597,6 +553,11 @@ export default function BracketSection(props: BracketSectionProps) {
     const fsMatches = fullscreenRound != null
         ? sortedMatchesByRound.get(fullscreenRound) ?? []
         : []
+    /* The wall board's own all / playing / done filter (2026-12-07, owner). */
+    const fsDoneCount = fsMatches.filter((m) => m.status === "FINISHED").length
+    const fsVisible = fsShow === undefined
+        ? fsMatches
+        : fsMatches.filter((m) => (m.status === "FINISHED") === (fsShow === "done"))
     /* False inside an iframe without `allowfullscreen`, and on iOS Safari —
        hide the control rather than offer one that does nothing. */
     const canGoNative = typeof document !== "undefined" && document.fullscreenEnabled
@@ -795,16 +756,9 @@ export default function BracketSection(props: BracketSectionProps) {
                                                 >
                                                     {collapsed ? <FiChevronRight size={18} /> : <FiChevronDown size={18} />}
                                                 </IconButton>
-                                                {/* The round holding the final reads "Finale", its number kept
-                                                    small next to it (2026-12-06). */}
-                                                {isFinalRound(r) ? (
-                                                    <HStack gap="1.5" align="baseline">
-                                                        <Heading textStyle="heading" fontSize="lg">{tr("tournament.bracket.finalRoundTitle")}</Heading>
-                                                        <Text fontSize="xs" color="fg.muted">{tr("tournament.round.heading", { n: r.number })}</Text>
-                                                    </HStack>
-                                                ) : (
-                                                    <Heading textStyle="heading" fontSize="lg" /* was size="sm" — 2026-10-14, art-director pass */>{tr("tournament.round.heading", { n: r.number })}</Heading>
-                                                )}
+                                                {/* Every round reads "Runda N"; the one holding the final
+                                                    carries a "Finale" tag after its status (2026-12-07, owner). */}
+                                                <Heading textStyle="heading" fontSize="lg" /* was size="sm" — 2026-10-14, art-director pass */>{tr("tournament.round.heading", { n: r.number })}</Heading>
                                                 <Badge
                                                     variant="subtle"
                                                     colorPalette={completed ? "green" : "yellow"}
@@ -816,6 +770,11 @@ export default function BracketSection(props: BracketSectionProps) {
                                                         tr("tournament.round.inProgress")
                                                     )}
                                                 </Badge>
+                                                {isFinalRound(r) && (
+                                                    <Badge variant="solid" colorPalette="yellow" size="sm">
+                                                        {tr("tournament.bracket.finalRoundTitle")}
+                                                    </Badge>
+                                                )}
                                             </HStack>
                                             <HStack gap="1.5" wrap="wrap" justify="flex-end">
                                                 <IconButton
@@ -832,6 +791,27 @@ export default function BracketSection(props: BracketSectionProps) {
                                                     buttons for everyone else so the
                                                     round card is a clean read-only
                                                     view. */}
+                                                {/* "Resetiraj rundu" is a visible button again (2026-12-07,
+                                                    owner): behind the "…" menu organisers did not find it.
+                                                    Outlined and left of "Završi rundu" so the two do not look
+                                                    alike; it still goes through the ConfirmDialog. */}
+                                                {/* A completed round too (2026-12-05,
+                                                    owner), but only the last one — later
+                                                    rounds were drawn from its results
+                                                    (the backend refuses the rest with
+                                                    `round.reset.notLast`). */}
+                                                {(!completed || r.id === lastRoundId) && canEditTournament && !tournamentFinished && (
+                                                    <Button
+                                                        size="xs"
+                                                        variant="outline"
+                                                        colorPalette="red"
+                                                        title={tr("tournament.round.resetTitle")}
+                                                        disabled={hardResettingRound}
+                                                        onClick={() => onRequestHardResetRound(r.id)}
+                                                    >
+                                                        <FiRotateCcw /> {tr("tournament.round.resetButton")}
+                                                    </Button>
+                                                )}
                                                 {!completed && canEditTournament && (
                                                     <Button
                                                         size="xs"
@@ -844,50 +824,6 @@ export default function BracketSection(props: BracketSectionProps) {
                                                     >
                                                         <FiFlag /> {tr("tournament.round.finishButton")}
                                                     </Button>
-                                                )}
-                                                {/* "Resetiraj rundu" deletes every
-                                                    match in the round and rolls the
-                                                    pair statistics back. It used to
-                                                    be the button immediately left of
-                                                    "Završi rundu" — the two most
-                                                    consequential controls in the
-                                                    header, adjacent, same size, one
-                                                    of them undoable and one of them
-                                                    not. It is behind the overflow
-                                                    now, and still goes through the
-                                                    ConfirmDialog. */}
-                                                {/* A completed round too (2026-12-05,
-                                                    owner), but only the last one — later
-                                                    rounds were drawn from its results
-                                                    (the backend refuses the rest with
-                                                    `round.reset.notLast`). */}
-                                                {(!completed || r.id === lastRoundId) && canEditTournament && !tournamentFinished && (
-                                                    <Menu.Root>
-                                                        <Menu.Trigger asChild>
-                                                            <IconButton
-                                                                aria-label={tr("tournament.round.moreActions")}
-                                                                title={tr("tournament.round.moreActions")}
-                                                                size="xs"
-                                                                variant="ghost"
-                                                                ml="1"
-                                                            >
-                                                                <FiMoreHorizontal />
-                                                            </IconButton>
-                                                        </Menu.Trigger>
-                                                        <Menu.Positioner>
-                                                            <Menu.Content minW="230px">
-                                                                <Menu.Item
-                                                                    value="reset-round"
-                                                                    color="red.fg"
-                                                                    title={tr("tournament.round.resetTitle")}
-                                                                    disabled={hardResettingRound}
-                                                                    onSelect={() => onRequestHardResetRound(r.id)}
-                                                                >
-                                                                    <FiRotateCcw /> {tr("tournament.round.resetButton")}
-                                                                </Menu.Item>
-                                                            </Menu.Content>
-                                                        </Menu.Positioner>
-                                                    </Menu.Root>
                                                 )}
                                             </HStack>
                                         </HStack>
@@ -911,7 +847,7 @@ export default function BracketSection(props: BracketSectionProps) {
                                                     handful of tables up — below that the eye
                                                     is faster. */}
                                                 {r.matches.length >= ROUND_SEARCH_MIN_MATCHES && (
-                                                    <HStack gap="2" mb="2.5" wrap="wrap">
+                                                    <HStack gap="2" mb="2.5" wrap="wrap" align="center">
                                                     <InputGroup
                                                         flex="1"
                                                         minW="200px"
@@ -939,31 +875,24 @@ export default function BracketSection(props: BracketSectionProps) {
                                                             aria-label={tr("tournament.pairs.searchPlaceholder")}
                                                         />
                                                     </InputGroup>
-                                                    {/* Which tables are still playing / done (2026-12-06,
-                                                        owner). A second press on the active one shows all
-                                                        again. Not offered on a completed round — every
-                                                        table is done there. */}
-                                                    {!completed && ([
-                                                        ["playing", "tournament.bracket.showPlaying", allRoundMatches.length - doneCount],
-                                                        ["done", "tournament.bracket.showDone", doneCount],
-                                                    ] as const).map(([key, label, n]) => {
-                                                        const on = roundShow[r.id] === key
-                                                        return (
-                                                            <Button
-                                                                key={key}
-                                                                size="sm"
-                                                                variant={on ? "solid" : "outline"}
-                                                                colorPalette={on ? "brand" : "gray"}
-                                                                aria-pressed={on}
-                                                                onClick={() => setRoundShow((v) => ({ ...v, [r.id]: on ? undefined : key }))}
-                                                            >
-                                                                {tr(label)}
-                                                                <Text as="span" fontFamily="mono" fontVariantNumeric="tabular-nums" opacity={0.8}>
-                                                                    {n}
-                                                                </Text>
-                                                            </Button>
-                                                        )
-                                                    })}
+                                                    {/* Which tables to show: one segmented control, all /
+                                                        still playing / done, each with its count (2026-12-07,
+                                                        owner; it was two separate toggle buttons). Not offered
+                                                        on a completed round — every table is done there. */}
+                                                    {!completed && (
+                                                        <Box ml={{ md: "auto" }}>
+                                                            <SegmentedControl
+                                                                ariaLabel={tr("tournament.bracket.filterAria")}
+                                                                value={roundShow[r.id]}
+                                                                onChange={(key) => setRoundShow((v) => ({ ...v, [r.id]: key }))}
+                                                                segments={[
+                                                                    { key: undefined, label: tr("tournament.bracket.filterAll"), count: allRoundMatches.length },
+                                                                    { key: "playing", label: tr("tournament.bracket.filterPlaying"), count: allRoundMatches.length - doneCount },
+                                                                    { key: "done", label: tr("tournament.bracket.filterDone"), count: doneCount },
+                                                                ]}
+                                                            />
+                                                        </Box>
+                                                    )}
                                                     </HStack>
                                                 )}
                                                 {roundMatches.length === 0 && (
@@ -1107,6 +1036,8 @@ export default function BracketSection(props: BracketSectionProps) {
                             justify="space-between"
                             align="center"
                             gap="2"
+                            rowGap="1.5"
+                            wrap="wrap"
                             flexShrink={0}
                             px={{ base: "2", md: "4" }}
                             py="2"
@@ -1136,32 +1067,31 @@ export default function BracketSection(props: BracketSectionProps) {
                                     : tr("tournament.fullscreen")}
                             </Dialog.Title>
 
-                            <HStack gap={{ base: "1", md: "2" }} flexShrink={0}>
+                            <HStack gap={{ base: "1", md: "2" }} flexShrink={0} wrap="wrap" justify="flex-end">
+                                {fsMatches.length > 0 && (
+                                    <SegmentedControl
+                                        ariaLabel={tr("tournament.bracket.filterAria")}
+                                        value={fsShow}
+                                        onChange={setFsShow}
+                                        segments={[
+                                            { key: undefined, label: tr("tournament.bracket.filterAll"), count: fsMatches.length },
+                                            { key: "playing", label: tr("tournament.bracket.filterPlaying"), count: fsMatches.length - fsDoneCount },
+                                            { key: "done", label: tr("tournament.bracket.filterDone"), count: fsDoneCount },
+                                        ]}
+                                    />
+                                )}
                                 {/* Exactly two sizes. Both are always visible,
                                     so the current one is readable as a state
                                     and not just as a toggle. */}
-                                <HStack
-                                    gap="1"
-                                    role="group"
-                                    aria-label={tr("tournament.fullscreen.sizeLabel")}
-                                >
-                                    <Button
-                                        size="xs"
-                                        variant={fsSize === "smaller" ? "solid" : "outline"}
-                                        aria-pressed={fsSize === "smaller"}
-                                        onClick={() => setFsSize("smaller")}
-                                    >
-                                        {tr("tournament.fullscreen.smaller")}
-                                    </Button>
-                                    <Button
-                                        size="xs"
-                                        variant={fsSize === "larger" ? "solid" : "outline"}
-                                        aria-pressed={fsSize === "larger"}
-                                        onClick={() => setFsSize("larger")}
-                                    >
-                                        {tr("tournament.fullscreen.larger")}
-                                    </Button>
-                                </HStack>
+                                <SegmentedControl
+                                    ariaLabel={tr("tournament.fullscreen.sizeLabel")}
+                                    value={fsSize}
+                                    onChange={setFsSize}
+                                    segments={[
+                                        { key: "smaller", label: tr("tournament.fullscreen.smaller") },
+                                        { key: "larger", label: tr("tournament.fullscreen.larger") },
+                                    ]}
+                                />
 
                                 {canGoNative && (
                                     <IconButton
@@ -1197,9 +1127,13 @@ export default function BracketSection(props: BracketSectionProps) {
                             overflow="auto"
                             p={{ base: "2", md: "4" }}
                         >
-                            {fsMatches.length ? (
+                            {fsMatches.length > 0 && fsVisible.length === 0 ? (
+                                <Text color="fg.muted" textAlign="center" py="10">
+                                    {tr("tournament.pairs.searchNoResults")}
+                                </Text>
+                            ) : fsMatches.length ? (
                                 <FullscreenRoundBoard
-                                    matches={fsMatches}
+                                    matches={fsVisible}
                                     pairById={pairById}
                                     size={fsSize}
                                 />
