@@ -16,7 +16,8 @@ import java.util.List;
  *       a fake person, so it counts as a human here) — feed {@code vsHumans},
  *       the streaks, {@code recentForm}, {@code biggestWin},
  *       {@code dealsPlayed} and {@code activity};</li>
- *   <li>games against real bots feed {@code vsBots} and nothing else.</li>
+ *   <li>games against real bots feed {@code vsBots} and
+ *       {@code recentFormBots} (2026-12-10) and nothing else.</li>
  * </ul>
  * Karma is not computed here and keeps game/README.md §8.1's eligible rule.
  *
@@ -32,6 +33,7 @@ public record GameStatsDetailsDto(
         int currentStreak,
         int bestStreak,
         List<FormEntry> recentForm,
+        List<FormEntry> recentFormBots,
         BiggestWin biggestWin,
         long dealsPlayed,
         List<ActivityDay> activity

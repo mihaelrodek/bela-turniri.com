@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link as RouterLink } from "react-router-dom"
 import {
@@ -7,6 +7,7 @@ import {
     Button,
     Card,
     Dialog,
+    Flex,
     HStack,
     Input,
     Portal,
@@ -405,6 +406,105 @@ export default function AdminDashboardTab() {
                 </Card.Body>
             </Card.Root>
 
+            {/* One card for everything that acts on the picked tournament:
+                owner, status and reset as rows — fact on the left, its
+                action on the right — instead of three stacked cards. */}
+            {selectedTournament != null && (
+                <Card.Root variant="outline" rounded="l3" borderColor="border.emphasized" shadow="sm">
+                    <Card.Body p={{ base: "4", md: "6" }}>
+                        <HStack justify="space-between" gap="3" mb="1">
+                            <Text fontSize="lg" fontWeight="semibold" minW="0" truncate>
+                                {selectedTournament.name}
+                            </Text>
+                            {selectedTournament.status ? (
+                                <Badge
+                                    size="sm"
+                                    variant="subtle"
+                                    flexShrink={0}
+                                    colorPalette={statusPalette(selectedTournament.status)}
+                                >
+                                    {selectedTournament.status}
+                                </Badge>
+                            ) : (
+                                <Text fontSize="sm" color="fg.muted" flexShrink={0}>
+                                    {t("admin.dashboard.status.unknown")}
+                                </Text>
+                            )}
+                        </HStack>
+
+                        <AdminActionRow
+                            title={t("admin.dashboard.ownership.heading")}
+                            description={t("admin.dashboard.ownership.description")}
+                            action={
+                                <Button size="sm" variant="solid" onClick={openTransferDialog}>
+                                    <FiRepeat /> {t("admin.dashboard.ownership.transferButton")}
+                                </Button>
+                            }
+                        >
+                            <Text fontSize="sm" fontWeight="medium">
+                                {selectedTournament.createdByName
+                                    || (selectedTournament.createdByUid
+                                        ? t("admin.dashboard.ownership.currentFallback")
+                                        : t("admin.dashboard.ownership.currentLegacy"))}
+                            </Text>
+                            {selectedTournament.createdByUid && (
+                                <Text fontSize="xs" color="fg.muted" fontFamily="mono" wordBreak="break-all">
+                                    {t("admin.dashboard.ownership.uid", { uid: selectedTournament.createdByUid })}
+                                </Text>
+                            )}
+                        </AdminActionRow>
+
+                        <AdminActionRow
+                            title={t("admin.dashboard.status.heading")}
+                            description={t("admin.dashboard.status.description")}
+                            action={
+                                <HStack gap="2" wrap="wrap">
+                                    {(["DRAFT", "STARTED", "FINISHED"] as const).map((s) => {
+                                        const isCurrent = selectedTournament.status === s
+                                        return (
+                                            <Button
+                                                key={s}
+                                                size="sm"
+                                                variant={isCurrent ? "subtle" : "outline"}
+                                                colorPalette={statusPalette(s)}
+                                                disabled={isCurrent}
+                                                onClick={() => setPendingStatus(s)}
+                                                title={isCurrent ? t("admin.dashboard.status.buttonTitle.current") : t("admin.dashboard.status.buttonTitle", { status: s })}
+                                            >
+                                                {s}
+                                            </Button>
+                                        )
+                                    })}
+                                </HStack>
+                            }
+                        />
+
+                        {/* Reset only past DRAFT: resetting a draft changes
+                            nothing the organiser cannot already edit. */}
+                        {selectedTournament.status != null && selectedTournament.status !== "DRAFT" && (
+                            <AdminActionRow
+                                title={t("admin.dashboard.reset.heading")}
+                                description={t("admin.dashboard.reset.description")}
+                                action={
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        colorPalette="red"
+                                        onClick={() => setResetDialogOpen(true)}
+                                        disabled={!selectedTournament.uuid}
+                                        title={!selectedTournament.uuid
+                                            ? t("admin.dashboard.reset.button.disabled")
+                                            : t("admin.dashboard.reset.button.title")}
+                                    >
+                                        <FiRefreshCw /> {t("admin.dashboard.reset.button")}
+                                    </Button>
+                                }
+                            />
+                        )}
+                    </Card.Body>
+                </Card.Root>
+            )}
+
             {selectedTournament != null && (
                 <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
                     <Card.Body p={{ base: "4", md: "6" }}>
@@ -455,153 +555,6 @@ export default function AdminDashboardTab() {
                                     ))}
                                 </Stack>
                             )}
-                        </Stack>
-                    </Card.Body>
-                </Card.Root>
-            )}
-
-            {selectedTournament != null && (
-                <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
-                    <Card.Body p={{ base: "4", md: "6" }}>
-                        <Stack gap="3">
-                            <Box>
-                                <Text fontSize="md" fontWeight="semibold">
-                                    {t("admin.dashboard.ownership.heading")}
-                                </Text>
-                                <Text fontSize="sm" color="fg.muted">
-                                    {t("admin.dashboard.ownership.description")}
-                                </Text>
-                            </Box>
-
-                            <Box
-                                p="3"
-                                bg="bg.muted"
-                                rounded="l2" /* was md */
-                                borderWidth="1px"
-                                borderColor="border.subtle"
-                            >
-                                <Text fontSize="xs" color="fg.muted">{t("admin.dashboard.ownership.currentLabel")}</Text>
-                                <Text fontSize="sm" fontWeight="medium">
-                                    {selectedTournament.createdByName
-                                        || (selectedTournament.createdByUid
-                                            ? t("admin.dashboard.ownership.currentFallback")
-                                            : t("admin.dashboard.ownership.currentLegacy"))}
-                                </Text>
-                                {selectedTournament.createdByUid && (
-                                    <Text fontSize="xs" color="fg.muted" mt="1">
-                                        {t("admin.dashboard.ownership.uid", { uid: selectedTournament.createdByUid })}
-                                    </Text>
-                                )}
-                            </Box>
-
-                            <HStack justify="flex-end">
-                                <Button
-                                    size="sm"
-                                    variant="solid"
-                                    colorPalette="blue"
-                                    onClick={openTransferDialog}
-                                >
-                                    <FiRepeat /> {t("admin.dashboard.ownership.transferButton")}
-                                </Button>
-                            </HStack>
-                        </Stack>
-                    </Card.Body>
-                </Card.Root>
-            )}
-
-            {selectedTournament != null && (
-                <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
-                    <Card.Body p={{ base: "4", md: "6" }}>
-                        <Stack gap="3">
-                            <Box>
-                                <Text fontSize="md" fontWeight="semibold">
-                                    {t("admin.dashboard.status.heading")}
-                                </Text>
-                                <Text fontSize="sm" color="fg.muted">
-                                    {t("admin.dashboard.status.description")}
-                                </Text>
-                            </Box>
-
-                            <Box
-                                p="3"
-                                bg="bg.muted"
-                                rounded="l2" /* was md */
-                                borderWidth="1px"
-                                borderColor="border.subtle"
-                            >
-                                <Text fontSize="xs" color="fg.muted">{t("admin.dashboard.status.currentLabel")}</Text>
-                                <HStack mt="1" gap="2" align="center">
-                                    {selectedTournament.status ? (
-                                        <Badge
-                                            size="sm"
-                                            variant="subtle"
-                                            colorPalette={statusPalette(selectedTournament.status)}
-                                        >
-                                            {selectedTournament.status}
-                                        </Badge>
-                                    ) : (
-                                        <Text fontSize="sm" color="fg.muted">{t("admin.dashboard.status.unknown")}</Text>
-                                    )}
-                                </HStack>
-                            </Box>
-
-                            <HStack gap="2" wrap="wrap">
-                                {(["DRAFT", "STARTED", "FINISHED"] as const).map((s) => {
-                                    const isCurrent = selectedTournament.status === s
-                                    return (
-                                        <Button
-                                            key={s}
-                                            size="sm"
-                                            variant={isCurrent ? "subtle" : "outline"}
-                                            colorPalette={statusPalette(s)}
-                                            disabled={isCurrent}
-                                            onClick={() => setPendingStatus(s)}
-                                            title={isCurrent ? t("admin.dashboard.status.buttonTitle.current") : t("admin.dashboard.status.buttonTitle", { status: s })}
-                                        >
-                                            {s}
-                                        </Button>
-                                    )
-                                })}
-                            </HStack>
-                        </Stack>
-                    </Card.Body>
-                </Card.Root>
-            )}
-
-            {/* Reset tournament card — visible only when the tournament
-                is past DRAFT. Resetting a DRAFT is a no-op for the
-                organiser since they can already edit pairs, so we hide
-                the button there to keep the dashboard tidy. */}
-            {selectedTournament != null
-                && selectedTournament.status != null
-                && selectedTournament.status !== "DRAFT"
-                && (
-                <Card.Root variant="outline" rounded="l3" /* was xl */ borderColor="border.emphasized" shadow="sm">
-                    <Card.Body p={{ base: "4", md: "6" }}>
-                        <Stack gap="3">
-                            <Box>
-                                <Text fontSize="md" fontWeight="semibold">
-                                    {t("admin.dashboard.reset.heading")}
-                                </Text>
-                                <Text fontSize="sm" color="fg.muted">
-                                    {t("admin.dashboard.reset.description")}
-                                </Text>
-                            </Box>
-
-                            <HStack justify="flex-end">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    colorPalette="red"
-                                    onClick={() => setResetDialogOpen(true)}
-                                    disabled={!selectedTournament.uuid}
-                                    title={!selectedTournament.uuid
-                                        ? t("admin.dashboard.reset.button.disabled")
-                                        : t("admin.dashboard.reset.button.title")}
-                                >
-                                    <FiRefreshCw /> {t("admin.dashboard.reset.button")}
-                                </Button>
-                            </HStack>
                         </Stack>
                     </Card.Body>
                 </Card.Root>
@@ -1032,6 +985,40 @@ export default function AdminDashboardTab() {
                 </Portal>
             </Dialog.Root>
         </VStack>
+    )
+}
+
+/** One row of the picked tournament's card: what it is on the left, the
+ *  action on the right; the action drops under the text on a phone. */
+function AdminActionRow({
+    title,
+    description,
+    action,
+    children,
+}: {
+    title: string
+    description: string
+    action: ReactNode
+    children?: ReactNode
+}) {
+    return (
+        <Flex
+            direction={{ base: "column", md: "row" }}
+            align={{ base: "stretch", md: "center" }}
+            justify="space-between"
+            gap={{ base: "3", md: "6" }}
+            py="4"
+            borderTopWidth="1px"
+            borderColor="border.subtle"
+            _last={{ pb: "0" }}
+        >
+            <Box minW="0" flex="1">
+                <Text fontSize="sm" fontWeight="semibold">{title}</Text>
+                {children && <Box mt="1">{children}</Box>}
+                <Text fontSize="xs" color="fg.muted" mt="1" maxW="70ch">{description}</Text>
+            </Box>
+            <Flex flexShrink={0} justify={{ base: "flex-start", md: "flex-end" }}>{action}</Flex>
+        </Flex>
     )
 }
 

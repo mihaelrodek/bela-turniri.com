@@ -172,6 +172,63 @@ public class AdminService {
         }
     }
 
+    /** What Firebase Auth knows about one account; any date may be null. */
+    public record AccountInfo(OffsetDateTime createdAt, OffsetDateTime lastSignInAt,
+                              OffsetDateTime lastActiveAt, java.util.List<String> providers) {}
+
+    /**
+     * Account dates and sign-in providers of the given Firebase Auth users,
+     * by uid, for the admin's "Popis igrača" list. They exist only in
+     * Firebase (no column here). Read with {@code getUsers} in batches of
+     * 100 (its limit) rather than {@code listUsers}: that one returns a gax
+     * {@code Page}, and gax left the classpath with the excluded Firestore /
+     * Storage clients. {@code lastActiveAt} is the last token refresh, which
+     * moves on ordinary use; {@code lastSignInAt} moves only when the person
+     * actually signs in again.
+     *
+     * <p>Empty when no service account is configured or Firebase fails: the
+     * list must still load without the dates.
+     */
+    public java.util.Map<String, AccountInfo> accountInfoByUid(java.util.List<String> uids) {
+        com.google.firebase.FirebaseApp app = fcm.firebaseApp();
+        if (app == null || uids.isEmpty()) return java.util.Map.of();
+        try {
+            var auth = com.google.firebase.auth.FirebaseAuth.getInstance(app);
+            java.util.Map<String, AccountInfo> out = new java.util.HashMap<>();
+            for (int from = 0; from < uids.size(); from += 100) {
+                java.util.List<com.google.firebase.auth.UserIdentifier> batch = new java.util.ArrayList<>();
+                for (String uid : uids.subList(from, Math.min(from + 100, uids.size()))) {
+                    batch.add(new com.google.firebase.auth.UidIdentifier(uid));
+                }
+                for (var u : auth.getUsers(batch).getUsers()) {
+                    var meta = u.getUserMetadata();
+                    java.util.List<String> providers = new java.util.ArrayList<>();
+                    if (u.getProviderData() != null) {
+                        for (var info : u.getProviderData()) {
+                            if (info.getProviderId() != null) providers.add(info.getProviderId());
+                        }
+                    }
+                    out.put(u.getUid(), new AccountInfo(
+                            meta == null ? null : fromEpochMillis(meta.getCreationTimestamp()),
+                            meta == null ? null : fromEpochMillis(meta.getLastSignInTimestamp()),
+                            meta == null ? null : fromEpochMillis(meta.getLastRefreshTimestamp()),
+                            providers));
+                }
+            }
+            return out;
+        } catch (Exception e) {
+            LOG.warnf(e, "Admin user list: reading Firebase account dates failed (ignored).");
+            return java.util.Map.of();
+        }
+    }
+
+    /** Firebase reports "never" as 0. */
+    private static OffsetDateTime fromEpochMillis(long millis) {
+        return millis <= 0
+                ? null
+                : OffsetDateTime.ofInstant(java.time.Instant.ofEpochMilli(millis), java.time.ZoneOffset.UTC);
+    }
+
     /**
      * Transfer tournament ownership to another registered user. Used when an
      * admin pre-creates a tournament on behalf of an organiser (e.g. before

@@ -51,21 +51,86 @@ function RateCard({ icon, title, hint, bucket }: {
     )
 }
 
+/** Same anatomy as `RateCard` (2026-12-10, owner: the label under the number
+ *  read as a caption of nothing): icon + small-caps label on top, the number
+ *  under it, an optional detail line last. */
 function Tile({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub?: string }) {
     return (
         <Box bg="bg.subtle" rounded="l2" p="3" borderWidth="1px" borderColor="border.subtle" minW="0">
-            <Box color="fg.muted" fontSize="md">{icon}</Box>
-            <Text fontSize="2xl" fontWeight="bold" fontFamily="mono" lineHeight="1.15" mt="1">{value}</Text>
-            <Text fontSize="xs" color="fg.muted">{label}</Text>
-            {sub && <Text fontSize="xs" color="fg.subtle" truncate>{sub}</Text>}
+            <HStack gap="1.5" align="start" color="fg.muted" fontSize="xs" fontWeight="semibold" textTransform="uppercase" letterSpacing="wide" lineHeight="short">
+                <Box flexShrink={0} mt="1px">{icon}</Box>
+                <Text>{label}</Text>
+            </HStack>
+            <Text fontSize="2xl" fontWeight="bold" fontFamily="mono" lineHeight="1.15" mt="1.5">{value}</Text>
+            {sub && <Text fontSize="xs" color="fg.muted" mt="0.5" truncate>{sub}</Text>}
+        </Box>
+    )
+}
+
+/** One run of recent results: oldest on the left, newest on the right — the
+ *  way a run is read. A letter in every dot, so the result is never
+ *  colour-only; a win green, a loss red (owner, 2026-10-28). The ten dots
+ *  share the card's width, so they grow with it instead of sitting in a
+ *  corner, and still fit one row on a 360 px phone. */
+function FormRun({ title, empty, games }: {
+    title: string
+    empty: string
+    games: GameStatsDetailsDto["recentForm"]
+}) {
+    const { t } = useTranslation()
+    const plural = usePlural()
+    return (
+        <Box bg="bg.subtle" rounded="l2" p="3" borderWidth="1px" borderColor="border.subtle" minW="0">
+            <Text fontSize="xs" fontWeight="semibold" color="fg.muted" textTransform="uppercase" letterSpacing="wide">{title}</Text>
+            {games.length === 0 ? (
+                <Text fontSize="xs" color="fg.muted" mt="2">{empty}</Text>
+            ) : (
+                <>
+                    <Box
+                        display="grid"
+                        gridTemplateColumns="repeat(10, minmax(0, 1fr))"
+                        gap={{ base: "1", sm: "1.5" }}
+                        mt="2.5"
+                        role="list"
+                        aria-label={title}
+                    >
+                        {[...games].reverse().map((g) => {
+                            const label = `${g.won ? t("profile.gameStats.formWin") : t("profile.gameStats.formLoss")} · ${formatDate(g.playedAt)} · ${g.targetScore}`
+                            return (
+                                <Flex
+                                    key={g.playedAt}
+                                    role="listitem"
+                                    aria-label={label}
+                                    title={label}
+                                    aspectRatio="1"
+                                    maxW="44px"
+                                    w="full"
+                                    rounded="full"
+                                    align="center"
+                                    justify="center"
+                                    fontSize={{ base: "xs", sm: "sm" }}
+                                    fontWeight="bold"
+                                    bg={g.won ? "brand.solid" : "red.solid"}
+                                    color={g.won ? "brand.contrast" : "red.contrast"}
+                                >
+                                    {g.won ? t("profile.gameStats.formWinShort") : t("profile.gameStats.formLossShort")}
+                                </Flex>
+                            )
+                        })}
+                    </Box>
+                    <Text fontSize="xs" color="fg.muted" mt="2">
+                        {t("profile.gameStats.recentFormHint", { games: plural("profile.gameStats.games", games.length) })}
+                    </Text>
+                </>
+            )}
         </Box>
     )
 }
 
 export default function GameStatsDetails({ details, aside }: { details: GameStatsDetailsDto; aside?: React.ReactNode }) {
     const { t } = useTranslation()
-    const plural = usePlural()
     const big = details.biggestWin
+    const botForm = details.recentFormBots ?? []
 
     return (
         <VStack align="stretch" gap="4">
@@ -86,47 +151,14 @@ export default function GameStatsDetails({ details, aside }: { details: GameStat
                 />
             </SimpleGrid>
 
-            {details.recentForm.length > 0 && (
-                <VStack align="stretch" gap="2">
-                    <Text fontSize="sm" fontWeight="semibold">{t("profile.gameStats.recentForm")}</Text>
-                    <HStack gap={{ base: "1", sm: "1.5" }} wrap="wrap" role="list" aria-label={t("profile.gameStats.recentForm")}>
-                        {/* Oldest on the left, newest on the right — the way a
-                            run is read. A letter in every dot, so the result
-                            is never colour-only. */}
-                        {[...details.recentForm].reverse().map((g) => {
-                            const label = `${g.won ? t("profile.gameStats.formWin") : t("profile.gameStats.formLoss")} · ${formatDate(g.playedAt)} · ${g.targetScore}`
-                            return (
-                                <Flex
-                                    key={g.playedAt}
-                                    role="listitem"
-                                    aria-label={label}
-                                    title={label}
-                                    // Small enough that all ten fit one row on a
-                                    // 360 px phone (owner, 2026-10-28).
-                                    w={{ base: "6", sm: "7" }}
-                                    h={{ base: "6", sm: "7" }}
-                                    flexShrink={0}
-                                    rounded="full"
-                                    align="center"
-                                    justify="center"
-                                    fontSize={{ base: "2xs", sm: "xs" }}
-                                    fontWeight="bold"
-                                    // Owner, 2026-10-28: a win green, a loss red.
-                                    // The letter stays, so it is not colour-only.
-                                    bg={g.won ? "brand.solid" : "red.solid"}
-                                    color={g.won ? "brand.contrast" : "red.contrast"}
-                                >
-                                    {g.won ? t("profile.gameStats.formWinShort") : t("profile.gameStats.formLossShort")}
-                                </Flex>
-                            )
-                        })}
-                    </HStack>
-                    <Text fontSize="xs" color="fg.muted">
-                        {t("profile.gameStats.recentFormHint", {
-                            games: plural("profile.gameStats.games", details.recentForm.length),
-                        })}
-                    </Text>
-                </VStack>
+            {/* Two runs side by side (2026-12-10, owner: one small row left
+                the right half empty, and bot games had no form at all):
+                people on the left, bots on the right, stacked on a phone. */}
+            {(details.recentForm.length > 0 || botForm.length > 0) && (
+                <SimpleGrid columns={{ base: 1, md: 2 }} gap="3" css={{ [TABLET]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }}>
+                    <FormRun title={t("profile.gameStats.recentForm")} empty={t("profile.gameStats.vsHumansHint")} games={details.recentForm} />
+                    <FormRun title={t("profile.gameStats.recentFormBots")} empty={t("profile.gameStats.vsBotsHint")} games={botForm} />
+                </SimpleGrid>
             )}
 
             {/* 2026-10-29, owner: on a tablet the calendar (3fr) sits beside

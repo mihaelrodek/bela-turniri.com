@@ -295,6 +295,8 @@ export type GameStatsDetailsDto = {
     currentStreak: number
     bestStreak: number
     recentForm: { won: boolean; targetScore: number; playedAt: string }[]
+    /** The same against real bots, newest first. Absent from an older backend. */
+    recentFormBots?: { won: boolean; targetScore: number; playedAt: string }[]
     biggestWin: { ourScore: number; theirScore: number; targetScore: number; playedAt: string } | null
     dealsPlayed: number
     /** Whole history, one entry per day with games, oldest first. */

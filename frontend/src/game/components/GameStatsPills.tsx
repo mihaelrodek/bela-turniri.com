@@ -92,32 +92,36 @@ export function SeatKarmaPill({ karma, reliability }: {
             </Popover.Trigger>
             <Portal>
                 <Popover.Positioner>
-                    <Popover.Content maxW="280px">
+                    <Popover.Content maxW="260px">
                         <Popover.Arrow><Popover.ArrowTip /></Popover.Arrow>
-                        <Popover.Body fontSize="sm" color="fg.soft">
-                            <VStack align="stretch" gap="1.5">
-                                <HStack gap="2" align="center">
+                        {/* Short on purpose (2026-12-10, owner): the score and
+                            its tier, the two counts as a small table, one
+                            line of rule. The long explanation is gone. */}
+                        <Popover.Body p="3" fontSize="sm">
+                            <VStack align="stretch" gap="2">
+                                <HStack gap="2" justify="space-between" align="center">
                                     <Text fontWeight="semibold" color="fg">{t("game.room.karma", { value, max: KARMA_MAX })}</Text>
-                                    <Text fontSize="xs" fontWeight="semibold" px="1.5" rounded="full" bg={tone.bg} color={tone.fg} borderWidth="1px" borderColor={tone.border}>
+                                    <Text fontSize="xs" fontWeight="semibold" px="2" py="0.5" rounded="full" bg={tone.bg} color={tone.fg} borderWidth="1px" borderColor={tone.border} whiteSpace="nowrap">
                                         {t(`game.karma.tier.${tier}`)}
                                     </Text>
                                 </HStack>
-                                <Text>{t(`game.karma.tierHint.${tier}`)}</Text>
                                 {reliability && (
-                                    <Text>
-                                        {reliability.recentAbandons > 0
-                                            ? t("game.karma.abandonedLine", {
-                                                abandoned: reliability.recentAbandons,
-                                                games: plural("game.karma.gamesOf", total),
-                                                window: windowPhrase,
-                                            })
-                                            : t("game.karma.noAbandonsLine", { window: windowPhrase })}
-                                    </Text>
+                                    <VStack align="stretch" gap="1" px="2.5" py="2" rounded="l2" bg="bg.muted" fontSize="xs">
+                                        <HStack justify="space-between" gap="3">
+                                            <Text color="fg.muted">{t("game.karma.recentLabel", { window: windowPhrase })}</Text>
+                                            <Text fontWeight="semibold" fontVariantNumeric="tabular-nums" whiteSpace="nowrap">
+                                                {t("game.karma.recentValue", { abandoned: reliability.recentAbandons, total })}
+                                            </Text>
+                                        </HStack>
+                                        <HStack justify="space-between" gap="3">
+                                            <Text color="fg.muted">{t("game.karma.totalLabel")}</Text>
+                                            <Text fontWeight="semibold" fontVariantNumeric="tabular-nums">{reliability.totalAbandons}</Text>
+                                        </HStack>
+                                    </VStack>
                                 )}
-                                {reliability && (
-                                    <Text>{t("game.karma.totalAbandonsLine", { count: reliability.totalAbandons })}</Text>
-                                )}
-                                <Text>{t("game.karma.explain", { max: KARMA_MAX, window: durationPhrase || plural("game.karma.daysDuration", 30) })}</Text>
+                                <Text fontSize="xs" color="fg.muted">
+                                    {t("game.karma.explain", { max: KARMA_MAX, window: durationPhrase || plural("game.karma.daysDuration", 30) })}
+                                </Text>
                             </VStack>
                         </Popover.Body>
                     </Popover.Content>

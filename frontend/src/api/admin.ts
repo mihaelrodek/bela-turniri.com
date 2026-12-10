@@ -36,6 +36,13 @@ export type AdminUserDto = {
     userUid: string
     displayName: string | null
     slug: string | null
+    /** Firebase Auth account dates (ISO) and sign-in providers
+     *  (`google.com`, `apple.com`, `password`). Only the full players list
+     *  carries them, and only when the backend has a service account. */
+    createdAt?: string | null
+    lastSignInAt?: string | null
+    lastActiveAt?: string | null
+    providers?: string[] | null
 }
 
 export type AttachPairResponse = {

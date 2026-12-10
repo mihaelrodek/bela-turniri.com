@@ -55,7 +55,9 @@ export default function TurnPill({
     const skin = {
         you: { color: "brand.fg", weight: "bold" as const },
         call: { color: INK, weight: "semibold" as const },
-        other: { color: INK, weight: "medium" as const },
+        // Semibold, not medium (2026-12-10, owner: "malo jači i uočljiviji"):
+        // "Bot Sara je na potezu" is what you read between your own turns.
+        other: { color: INK, weight: "semibold" as const },
         idle: { color: INK_MUTED, weight: "medium" as const },
     }[tone]
     const counting = countdown !== null
@@ -63,7 +65,9 @@ export default function TurnPill({
 
     return (
         <Text
-            fontSize="sm"
+            // 15 px, one step up from `sm` (2026-12-10); it still fits the
+            // pinned 20 px line below.
+            fontSize="15px"
             // Fixed line-height and height (2026-09-20, user report): the
             // tones differ only in weight/colour, but weight alone can move
             // a font's own line metrics a hair, and this line sits directly

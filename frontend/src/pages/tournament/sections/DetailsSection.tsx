@@ -160,10 +160,10 @@ export default function DetailsSection({
                     display="flex"
                     justifyContent="center"
                     p="0"
-                    // A button only where it is a thumbnail: from md up the
-                    // poster is already shown whole.
-                    cursor={{ base: "zoom-in", md: "default" }}
-                    pointerEvents={{ base: "auto", md: "none" }}
+                    // Opens the full-screen view everywhere: on desktop the
+                    // poster is shown whole but small (264 px column), so
+                    // its fine print still needs the large view.
+                    cursor="zoom-in"
                     aria-label={tr("tournament.poster.open")}
                     onClick={() => setPosterOpen(true)}
                     _focusVisible={{ outline: "2px solid", outlineColor: "brand.focusRing", outlineOffset: "2px" }}

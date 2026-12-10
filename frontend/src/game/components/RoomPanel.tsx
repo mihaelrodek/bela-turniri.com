@@ -358,26 +358,24 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                         </Text>}
                     </VStack>
                 </HStack>
+                {/* The menu comes BEFORE the pills (2026-12-10, owner: pills
+                    out of line with "Dodaj bota" / "Ukloni bota"): the pills
+                    are then the last thing in every human's row, mine
+                    included, so they share one right edge without the empty
+                    slot my chair used to need. */}
+                {occupant?.kind === "PLAYER" && myUid !== null && occupant.user.uid !== myUid && (
+                    <PlayerModerationMenu size="sm" uid={occupant.user.uid} name={occupant.user.name} />
+                )}
                 {/* Right-aligned, not centred (2026-10-29, owner: "da je sve
-                    poravnano"): a narrower karma pill centred under a wide
-                    stats pill drifted left of the column's edge. */}
+                    poravnano"). `pe` is the `sm` button's own inline padding,
+                    so the pills end where the bot buttons' text ends. */}
                 {occupant?.kind === "PLAYER" && (occupant.user.gameStats || occupant.user.karma != null) && (
-                    <VStack ms="auto" flexShrink={0} gap="1" align="end">
+                    <VStack flexShrink={0} gap="1" align="end" pe="3.5">
                         {occupant.user.gameStats && <SeatStatPill stats={occupant.user.gameStats} />}
                         <SeatKarmaPill karma={occupant.user.karma} reliability={occupant.user.reliability} />
                     </VStack>
                 )}
-                <HStack justify="end" gap="2">
-                    {occupant?.kind === "PLAYER" && myUid !== null && occupant.user.uid !== myUid && (
-                        <PlayerModerationMenu size="sm" uid={occupant.user.uid} name={occupant.user.name} />
-                    )}
-                    {/* My own chair has no menu; an empty slot of the same
-                        size keeps my pills in the column with everyone
-                        else's (2026-10-29, owner: "ruše strukturu"). `9` is
-                        the `sm` IconButton's box. */}
-                    {occupant?.kind === "PLAYER" && myUid !== null && occupant.user.uid === myUid && (
-                        <Box boxSize="9" flexShrink={0} aria-hidden="true" />
-                    )}
+                {occupant?.kind !== "PLAYER" && <HStack justify="end" gap="2">
                     {!occupant && mySeat === null && onSit && (
                         <Button size="sm" colorPalette="brand" disabled={disabled} onClick={() => onSit(seat)}>
                             {t("game.room.sitHere")}
@@ -385,7 +383,7 @@ export default function RoomPanel({ room, mySeat, myUid, disabled = false, onSit
                     )}
                     {!occupant && canManageBots && <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAddBot(seat)}><FiPlus />{t("game.room.addBotCta")}</Button>}
                     {occupant?.kind === "BOT" && canManageBots && <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onRemoveBot(seat)}><FiX />{t("game.room.removeBot")}</Button>}
-                </HStack>
+                </HStack>}
             </HStack>
         )
     }

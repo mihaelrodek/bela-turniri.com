@@ -283,6 +283,11 @@ public class GameStatsService {
             form.add(new GameStatsDetailsDto.FormEntry(g.won(), g.targetScore(), g.playedAt()));
         }
 
+        List<GameStatsDetailsDto.FormEntry> botForm = new ArrayList<>(s.botForm().size());
+        for (var g : s.botForm()) {
+            botForm.add(new GameStatsDetailsDto.FormEntry(g.won(), g.targetScore(), g.playedAt()));
+        }
+
         List<GameStatsDetailsDto.ActivityDay> activity = new ArrayList<>(s.activity().size());
         for (var day : s.activity()) {
             activity.add(new GameStatsDetailsDto.ActivityDay(day.date(), day.games()));
@@ -296,7 +301,7 @@ public class GameStatsService {
         return new GameStatsDetailsDto(
                 GameStatsDto.Bucket.of(s.normalGames(), s.normalWins()),
                 GameStatsDto.Bucket.of(s.botGames(), s.botWins()),
-                s.currentStreak(), s.bestStreak(), form, biggestWin, s.dealsPlayed(),
+                s.currentStreak(), s.bestStreak(), form, botForm, biggestWin, s.dealsPlayed(),
                 activity);
     }
 

@@ -85,34 +85,16 @@ export const game = {
        otpadne. `{window}` je već gotova fraza ("30 dana"/"30 dni"), sastavljena
        preko `usePlural()`/`game.karma.daysDuration` u pozivnoj komponenti —
        ne prosljeđuje se goli broj u fiksnu imenicu (v. KARMA-CONTRACT.md). */
-    "karma.explain": "Karma pokazuje koliko često napuštaš partije i koliko se suigrači mogu osloniti na tebe da ćeš igru odigrati do kraja. Ocjena ide od 0 do {max}; svi kreću s {max}. Svako napuštanje partije u tijeku (kad se ne vratiš u roku za povratak, a za stolom nisu ostali samo botovi) skida 1 bod na {window}, a onda sam otpadne. Igranjem se karma ne diže — dovoljno je ne napuštati. Karmu vide igrači s kojima sjediš u sobi.",
+    "karma.explain": "Svi kreću s {max}. Napuštena partija skida 1 bod na {window}, zatim se bod sam vrati.",
+    "karma.recentLabel": "Napušteno, {window}",
+    "karma.recentValue": "{abandoned} od {total}",
+    "karma.totalLabel": "Napušteno ukupno",
     "karma.tier.good": "Pouzdan",
     "karma.tier.fair": "Ponekad napušta",
     "karma.tier.poor": "Često napušta",
-    "karma.tierHint.good": "Gotovo uvijek odigra partiju do kraja. Suigrači se mogu osloniti na tebe.",
-    "karma.tierHint.fair": "U zadnje vrijeme napustio nekoliko partija. Suigrači to vide, pa odigraj do kraja i ocjena se sama vraća.",
-    "karma.tierHint.poor": "Često napušta partije u tijeku. Suigrači se na to teško mogu osloniti; ocjena se vraća sama ako se partije igraju do kraja.",
-    /* Redak s brojkama iza karme (2026-09-21): "Napustio X od Y partija u
-       zadnjih Z dana". `{games}` i `{window}` su već sklonjene fraze
-       (`karma.gamesOf` / `karma.lastDays`, ispod) — `{abandoned}` ostaje gola
-       brojka jer iza nje u ovoj rečenici ne slijedi imenica koju treba
-       sklanjati ("od Y partija" veže se uz Y, ne uz X). */
-    "karma.abandonedLine": "Napušteno {abandoned} od {games} u {window}",
-    /* Nula napuštanja u prozoru dobiva svoju rečenicu umjesto "0 od Y" — 0
-       ne pripada nijednoj CLDR kategoriji broja i "Napustio 0 od…" zvuči
-       kruto. */
-    "karma.noAbandonsLine": "Nijedna napuštena partija u {window}",
-    /* Doživotni zbroj — natpis:broj format, imenica se ne sklanja po broju
-       (isto kao "profile.gameStats.abandons" iznad broja u pločici). */
-    "karma.totalAbandonsLine": "Ukupno napuštenih partija: {count}",
-    /* "od {n} partija" — genitiv nakon "od": 1-4 "partije", 5+ "partija".
-       `.two` ostaje ovdje samo zato da `GameDict` ima taj list (hrvatski
-       `pluralCategory` ga nikad ne bira — vidi `translatePlural`), isto kao
-       `profile.gameStats.games.two` iznad. */
-    "karma.gamesOf.one": "{n} partije",
-    "karma.gamesOf.two": "{n} partije",
-    "karma.gamesOf.few": "{n} partije",
-    "karma.gamesOf.other": "{n} partija",
+    /* Tablica iza karme (2026-12-10): natpis + brojka. `{window}` je već
+       sklonjena fraza (`karma.lastDays`, ispod); "{abandoned} od {total}" su
+       gole brojke bez imenice, pa nema sklanjanja. */
     /* "(u) zadnjih {n} dana" — pridjev ostaje "zadnjih" u svim kategorijama
        (isti pristup kao `pages.tournaments.relativeDays.inDays`), imenica
        "dan" sklonjena ispravno. */

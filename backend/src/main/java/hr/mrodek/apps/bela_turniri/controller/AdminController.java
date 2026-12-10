@@ -146,9 +146,20 @@ public class AdminController {
     @GET
     @Path("/users/all")
     public Response listAllUsers() {
-        List<AdminUserDto> dtos = profileRepo.listAllByDisplayName()
+        // Account dates live only in Firebase Auth; without a service
+        // account the map is empty and the rows simply carry no dates.
+        var profiles = profileRepo.listAllByDisplayName();
+        var accounts = adminService.accountInfoByUid(
+                profiles.stream().map(p -> p.getUserUid()).toList());
+        List<AdminUserDto> dtos = profiles
                 .stream()
-                .map(p -> new AdminUserDto(p.getUserUid(), p.getDisplayName(), p.getSlug()))
+                .map(p -> {
+                    var a = accounts.get(p.getUserUid());
+                    return a == null
+                            ? new AdminUserDto(p.getUserUid(), p.getDisplayName(), p.getSlug())
+                            : new AdminUserDto(p.getUserUid(), p.getDisplayName(), p.getSlug(),
+                                    a.createdAt(), a.lastSignInAt(), a.lastActiveAt(), a.providers());
+                })
                 .toList();
         return Response.ok(dtos).build();
     }
@@ -281,7 +292,18 @@ public class AdminController {
     public record AdminPairDto(Long id, String name, boolean eliminated,
                                int wins, int losses) {}
 
-    public record AdminUserDto(String userUid, String displayName, String slug) {}
+    /**
+     * {@code createdAt} / {@code lastSignInAt} / {@code lastActiveAt} and
+     * {@code providers} come from Firebase Auth and are filled only by
+     * {@link #listAllUsers}; the pickers leave them null.
+     */
+    public record AdminUserDto(String userUid, String displayName, String slug,
+                               OffsetDateTime createdAt, OffsetDateTime lastSignInAt,
+                               OffsetDateTime lastActiveAt, List<String> providers) {
+        public AdminUserDto(String userUid, String displayName, String slug) {
+            this(userUid, displayName, slug, null, null, null, null);
+        }
+    }
 
     public record AttachPairRequest(@NotBlank String userUid) {}
 

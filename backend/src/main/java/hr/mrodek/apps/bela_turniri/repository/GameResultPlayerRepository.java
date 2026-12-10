@@ -69,13 +69,15 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
      * Everything the profile's detailed statistics show, already aggregated.
      *
      * @param recentForm newest first, at most the requested size
+     * @param botForm    the same for the games that are not normal (against
+     *                   real bots), newest first
      * @param biggestWin NULL when there is no normal win
      * @param activity   oldest first, days without a normal game omitted
      */
     public record DetailsSummary(long normalGames, long normalWins, long botGames, long botWins,
                                  long dealsPlayed, int currentStreak, int bestStreak,
-                                 List<RecentGame> recentForm, RecentGame biggestWin,
-                                 List<DayCount> activity) {}
+                                 List<RecentGame> recentForm, List<RecentGame> botForm,
+                                 RecentGame biggestWin, List<DayCount> activity) {}
 
     /**
      * The detailed statistics in ONE native statement (2026-11-10 review fix;
@@ -96,7 +98,8 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
      * oldest game, as the old in-memory fold did.
      *
      * <p>Every row of the UNION carries a {@code kind}: T totals, S streaks,
-     * D one activity day, F one recent-form game, W the biggest win.
+     * D one activity day, F one recent-form game, B one recent game against
+     * bots, W the biggest win.
      */
     private static final String DETAILS_SQL = """
             with mine as (
@@ -132,6 +135,12 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
                 from classified c
                 where c.is_normal
             ),
+            bot_games as (
+                select c.id, c.played_at, c.target_score, c.won, c.our_score, c.their_score,
+                       row_number() over (order by c.played_at, c.id) as seq
+                from classified c
+                where not c.is_normal
+            ),
             runs as (
                 select n.losses_so_far as run_id, count(*) as len
                 from normal_games n
@@ -163,6 +172,12 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
              order by n.seq desc
              limit :formSize)
             union all
+            (select 'B', null, b.played_at, b.seq, case when b.won then 1 else 0 end,
+                    b.target_score, b.our_score, b.their_score
+             from bot_games b
+             order by b.seq desc
+             limit :formSize)
+            union all
             (select 'W', null, n.played_at, n.seq, 1, n.target_score, n.our_score, n.their_score
              from normal_games n
              where n.won
@@ -183,6 +198,7 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
         RecentGame biggest = null;
         record Ranked(long seq, RecentGame game) {}
         List<Ranked> formRows = new ArrayList<>();
+        List<Ranked> botRows = new ArrayList<>();
         List<DayCount> activity = new ArrayList<>();
 
         for (Object raw : rows) {
@@ -201,6 +217,7 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
                 }
                 case "D" -> activity.add(new DayCount(LocalDate.parse(String.valueOf(r[1])), (int) asLong(r[3])));
                 case "F" -> formRows.add(new Ranked(asLong(r[3]), recentGame(r)));
+                case "B" -> botRows.add(new Ranked(asLong(r[3]), recentGame(r)));
                 case "W" -> biggest = recentGame(r);
                 default -> throw new IllegalStateException("Unexpected details row kind: " + r[0]);
             }
@@ -211,13 +228,16 @@ public class GameResultPlayerRepository implements AppRepository<GameResultPlaye
         formRows.sort(Comparator.comparingLong(Ranked::seq).reversed());
         List<RecentGame> form = new ArrayList<>(formRows.size());
         for (Ranked entry : formRows) form.add(entry.game());
+        botRows.sort(Comparator.comparingLong(Ranked::seq).reversed());
+        List<RecentGame> botForm = new ArrayList<>(botRows.size());
+        for (Ranked entry : botRows) botForm.add(entry.game());
         activity.sort(Comparator.comparing(DayCount::date));
 
         return new DetailsSummary(normalGames, normalWins, botGames, botWins, deals,
-                current, best, form, biggest, activity);
+                current, best, form, botForm, biggest, activity);
     }
 
-    /** An F or W row of {@link #DETAILS_SQL}: played, seq, won, target, ours, theirs. */
+    /** An F, B or W row of {@link #DETAILS_SQL}: played, seq, won, target, ours, theirs. */
     private static RecentGame recentGame(Object[] r) {
         return new RecentGame(asLong(r[4]) == 1, (int) asLong(r[5]), (int) asLong(r[6]), (int) asLong(r[7]),
                 timestamp(r[2]));

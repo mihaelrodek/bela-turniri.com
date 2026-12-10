@@ -502,20 +502,28 @@ export default function GameLobbyPage() {
                         ) : (
                             <SkeletonCircle size="56px" flexShrink={0} />
                         )}
-                        {/* `truncate` (ellipsis, single line) rather than
-                            `lineClamp`: a long name must never push the
-                            stats tile or the gear out past the viewport —
-                            it is the one thing here with no natural width. */}
-                        {socket.me ? (
-                            <Text fontWeight="semibold" fontSize={{ base: "lg", md: "xl" }} minW="0" truncate>{socket.me.name}</Text>
-                        ) : (
-                            <Skeleton h="22px" w="45%" maxW="200px" rounded="md" />
-                        )}
-                        {/* Karma rides beside the name (2026-09-20, user
-                            request): alone on its own row under the stat tiles
-                            it read as a stray sixth tile. It is a fact about
-                            the PLAYER, so it sits with the player. */}
-                        <Box flexShrink={0}><SeatKarmaPill karma={socket.me?.karma} reliability={socket.me?.reliability} /></Box>
+                        {/* Name over karma on a phone (2026-12-10, owner:
+                            "karma smeta da se vidi ime"): side by side the
+                            pill left the name ~60 px and it read "Miha…".
+                            From `sm` up they share a line again. `truncate`
+                            stays: a long name must never push the stats tile
+                            or the gear out past the viewport. */}
+                        <Flex
+                            direction={{ base: "column", sm: "row" }}
+                            align={{ base: "flex-start", sm: "center" }}
+                            gap={{ base: "0.5", sm: "3" }}
+                            minW="0"
+                            flex="1"
+                        >
+                            {socket.me ? (
+                                <Text fontWeight="semibold" fontSize={{ base: "lg", md: "xl" }} lineHeight="short" minW="0" maxW="full" truncate>{socket.me.name}</Text>
+                            ) : (
+                                <Skeleton h="22px" w="45%" maxW="200px" rounded="md" />
+                            )}
+                            {/* Karma is a fact about the PLAYER, so it sits
+                                with the player, not among the stat tiles. */}
+                            <Box flexShrink={0}><SeatKarmaPill karma={socket.me?.karma} reliability={socket.me?.reliability} /></Box>
+                        </Flex>
                     </HStack>
                     <VisuallyHidden>
                         <Heading as="h1">{t("game.lobby.heading")}</Heading>
