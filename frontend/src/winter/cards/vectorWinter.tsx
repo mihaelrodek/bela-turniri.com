@@ -47,6 +47,21 @@ export function VectorSnowCap() {
     )
 }
 
+/** Snow drifted along the card's foot (2026-12-12): the cap's own band
+ *  mirrored — the face is point-symmetric, so y ≥ 285 is as clear down here
+ *  as y ≤ 15 is at the top. */
+export function VectorSnowDrift() {
+    return (
+        <path
+            d="M3 291C8 288 14 287 22 288.5 30 290 38 287 48 287.5 58 288 66 290 76 289 86 288 94 287 104 288.5 114 290 122 288 132 287.5 142 287 150 289.5 160 289 170 288.5 178 287 188 288 193 288.5 196 290 197 291 197 295 195 297.5 191 297.5H9C5 297.5 3 295 3 291Z"
+            fill={SNOW}
+            stroke={SNOW_LINE}
+            strokeWidth={1.8}
+            strokeLinejoin="round"
+        />
+    )
+}
+
 /** [x, y, r] per kind of face — free areas measured against VectorFace. */
 const FLAKES: Record<"numeral" | "court" | "ace", readonly (readonly [number, number, number])[]> = {
     numeral: [

@@ -15,8 +15,9 @@ import type { PairShort } from "../../../types/pairs"
 import type { TournamentDetails } from "../../../types/tournaments"
 import { setTournamentPairsVisibility } from "../../../api/tournaments"
 import EmptyState from "../../../components/EmptyState"
+import ConfirmDialog from "../../../components/ConfirmDialog"
 import TournamentCashCard from "../../../components/TournamentCashCard"
-import { FiAward, FiDollarSign, FiEye, FiEyeOff, FiUserPlus } from "react-icons/fi"
+import { FiAward, FiDollarSign, FiEye, FiEyeOff, FiUserMinus, FiUserPlus } from "react-icons/fi"
 import { showError } from "../../../toaster"
 import { errorMessage } from "../../../utils/apiError"
 import { useNetworkStatus } from "../../../platform/useNetworkStatus"
@@ -91,6 +92,11 @@ export type PairsSectionContainerProps = {
     onTogglePaid: (pairId: number, nextPaid: boolean) => void
     onStagePaid: (pairId: number, nextPaid: boolean) => void
     isLifeEligible: (p: PairShort) => boolean
+    /** May this withdrawn pair still be put back ("Vrati u turnir")? */
+    canReinstatePair: (p: PairShort) => boolean
+    withdrawingPairId: number | null
+    /** "Izbaci par" (true) / "Vrati u turnir" (false); resolves true on success. */
+    onSetPairWithdrawn: (p: PairShort, withdraw: boolean) => Promise<boolean>
     onOpenPairInfo: (pairId: number) => void
     /** Opens the dialog — or bounces an anonymous visitor to /prijava. */
     onSelfRegisterClick: () => void
@@ -154,6 +160,9 @@ export default function PairsSectionContainer({
     onTogglePaid,
     onStagePaid,
     isLifeEligible,
+    canReinstatePair,
+    withdrawingPairId,
+    onSetPairWithdrawn,
     onOpenPairInfo,
     onSelfRegisterClick,
     onPodiumUpdated,
@@ -183,6 +192,25 @@ export default function PairsSectionContainer({
     const [savingVisibility, setSavingVisibility] = useState(false)
     const [podiumOpen, setPodiumOpen] = useState(false)
     const [cashOpen, setCashOpen] = useState(false)
+    /* "Izbaci par" (2026-12-12, owner): a pair that left a running tournament.
+       The picker lists the pairs still in play; "" = nothing chosen yet. */
+    const [withdrawOpen, setWithdrawOpen] = useState(false)
+    const [withdrawId, setWithdrawId] = useState("")
+    // Second step: "Izbaci" in the picker only asks; this confirms.
+    const [withdrawConfirm, setWithdrawConfirm] = useState(false)
+    const withdrawCandidates = useMemo(
+        () => pairsView.activePairs.filter((p) => p.id > 0 && !p.pendingApproval),
+        [pairsView.activePairs],
+    )
+    const withdrawTarget = withdrawCandidates.find((p) => String(p.id) === withdrawId) ?? null
+    // Derived, not stored: if the chosen pair stops being a candidate while the
+    // question is up (it lost on another device), the picker simply returns.
+    const withdrawConfirmOpen = withdrawOpen && withdrawConfirm && !!withdrawTarget
+    const closeWithdraw = () => {
+        setWithdrawOpen(false)
+        setWithdrawConfirm(false)
+        setWithdrawId("")
+    }
     const podiumComplete = !!t.secondPlaceName && !!t.thirdPlaceName
     const online = useNetworkStatus()
     const pairsHidden = t.pairsPublic === false && !canEditTournament
@@ -295,13 +323,16 @@ export default function PairsSectionContainer({
                 onTogglePaid={onTogglePaid}
                 onStagePaid={onStagePaid}
                 isLifeEligible={isLifeEligible}
+                canReinstatePair={canReinstatePair}
+                withdrawingPairId={withdrawingPairId}
+                onReinstatePair={(p) => void onSetPairWithdrawn(p, false)}
                 onOpenPairInfo={onOpenPairInfo}
                 onSelfRegisterClick={onSelfRegisterClick}
                 maxLives={maxLivesOf(t)}
                 leadingSlot={canEditTournament ? (
                     /* Organiser's buttons at the start of the search row
-                       (2026-12-07, owner). Icon only on phones, where the row
-                       has no room for labels. */
+                       (2026-12-07, owner); on phones PairsSection gives them
+                       a row of their own, so the labels always show. */
                     <>
                         <Button
                             size="sm"
@@ -312,8 +343,28 @@ export default function PairsSectionContainer({
                             onClick={() => setCashOpen(true)}
                         >
                             <FiDollarSign />
-                            <Box as="span" display={{ base: "none", md: "inline" }}>{tr("tournament.cash.open")}</Box>
+                            <Box as="span">{tr("tournament.cash.open")}</Box>
                         </Button>
+                        {/* A pair that left mid-tournament (2026-12-12, owner). */}
+                        {/* Never the last pair in play (the server refuses it too). */}
+                        {t.status === "STARTED" && withdrawCandidates.length > 1 && (
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                colorPalette="red"
+                                flexShrink={0}
+                                aria-label={tr("tournament.pairs.withdraw.button")}
+                                title={tr("tournament.pairs.withdraw.title")}
+                                disabled={!online}
+                                onClick={() => {
+                                    setWithdrawConfirm(false)
+                                    setWithdrawOpen(true)
+                                }}
+                            >
+                                <FiUserMinus />
+                                <Box as="span">{tr("tournament.pairs.withdraw.button")}</Box>
+                            </Button>
+                        )}
                         {/* Reopens the podium editor once the podium is complete. */}
                         {tournamentLocked && pairs.length > 0 && podiumComplete && !podiumOpen && (
                             <Button
@@ -325,7 +376,7 @@ export default function PairsSectionContainer({
                                 onClick={() => setPodiumOpen(true)}
                             >
                                 <FiAward />
-                                <Box as="span" display={{ base: "none", md: "inline" }}>{tr("common.podium.edit")}</Box>
+                                <Box as="span">{tr("common.podium.edit")}</Box>
                             </Button>
                         )}
                     </>
@@ -352,7 +403,9 @@ export default function PairsSectionContainer({
                                 const shown = (key === "showPublic") === (t.pairsPublic === false)
                                 return (
                                     <Box as="span" key={key} gridArea="1 / 1" visibility={shown ? undefined : "hidden"} aria-hidden={shown ? undefined : true}>
-                                        {tr(`tournament.pairs.${key}`)}
+                                        {/* Phones get the short label ("Sakrij javno"). */}
+                                        <Box as="span" display={{ base: "none", md: "inline" }}>{tr(`tournament.pairs.${key}`)}</Box>
+                                        <Box as="span" display={{ base: "inline", md: "none" }}>{tr(`tournament.pairs.${key}Short`)}</Box>
                                     </Box>
                                 )
                             })}
@@ -407,6 +460,79 @@ export default function PairsSectionContainer({
                         </Dialog.Positioner>
                     </Portal>
                 </Dialog.Root>
+            )}
+            {canEditTournament && (
+                <Dialog.Root
+                    open={withdrawOpen && !withdrawConfirmOpen}
+                    onOpenChange={(e) => {
+                        if (!e.open && withdrawingPairId == null) closeWithdraw()
+                    }}
+                    placement="center"
+                >
+                    <Portal>
+                        <Dialog.Backdrop />
+                        <Dialog.Positioner>
+                            <Dialog.Content maxW={{ base: "92%", md: "md" }} css={TABLET_DIALOG}>
+                                <Dialog.Header py="3" px="4" borderBottomWidth="1px" borderColor="border.emphasized" css={TABLET_DIALOG_PART}>
+                                    <Dialog.Title>{tr("tournament.pairs.withdraw.title")}</Dialog.Title>
+                                </Dialog.Header>
+                                <Dialog.Body py="4" px="4" css={TABLET_DIALOG_PART}>
+                                    <VStack align="stretch" gap="3">
+                                        <Text fontSize="sm" color="fg.muted">
+                                            {tr("tournament.pairs.withdraw.description")}
+                                        </Text>
+                                        <NativeSelect.Root size="md">
+                                            <NativeSelect.Field
+                                                aria-label={tr("tournament.pairs.withdraw.select")}
+                                                value={withdrawId}
+                                                onChange={(e) => setWithdrawId((e.target as HTMLSelectElement).value)}
+                                            >
+                                                <option value="">{tr("tournament.pairs.withdraw.select")}</option>
+                                                {withdrawCandidates.map((p) => (
+                                                    <option key={p.id} value={String(p.id)}>{p.name}</option>
+                                                ))}
+                                            </NativeSelect.Field>
+                                            <NativeSelect.Indicator />
+                                        </NativeSelect.Root>
+                                    </VStack>
+                                </Dialog.Body>
+                                <Dialog.Footer py="3" px="4" borderTopWidth="1px" borderColor="border.emphasized" css={TABLET_DIALOG_PART}>
+                                    <HStack justify="flex-end" gap="2">
+                                        <Button variant="ghost" onClick={closeWithdraw} disabled={withdrawingPairId != null}>
+                                            {tr("common.cancel")}
+                                        </Button>
+                                        <Button
+                                            variant="solid"
+                                            colorPalette="red"
+                                            disabled={!withdrawTarget}
+                                            onClick={() => setWithdrawConfirm(true)}
+                                        >
+                                            <FiUserMinus /> {tr("tournament.pairs.withdraw.confirm")}
+                                        </Button>
+                                    </HStack>
+                                </Dialog.Footer>
+                            </Dialog.Content>
+                        </Dialog.Positioner>
+                    </Portal>
+                </Dialog.Root>
+            )}
+            {canEditTournament && (
+                <ConfirmDialog
+                    open={withdrawConfirmOpen}
+                    title={tr("tournament.pairs.withdraw.confirmTitle", { name: withdrawTarget?.name ?? "" })}
+                    description={tr("tournament.pairs.withdraw.confirmDescription")}
+                    confirmLabel={tr("tournament.pairs.withdraw.confirmYes")}
+                    destructive
+                    busy={withdrawingPairId != null}
+                    onConfirm={() => {
+                        if (!withdrawTarget) return
+                        void onSetPairWithdrawn(withdrawTarget, true).then((ok) => {
+                            if (ok) closeWithdraw()
+                        })
+                    }}
+                    // Back to the picker, with the pair still chosen.
+                    onCancel={() => setWithdrawConfirm(false)}
+                />
             )}
             <Dialog.Root
                 open={selfRegOpen}

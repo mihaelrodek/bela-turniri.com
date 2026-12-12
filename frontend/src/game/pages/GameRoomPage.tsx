@@ -1,3 +1,4 @@
+import { keyframes } from "@emotion/react"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react"
 import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { Box, Button, Flex, HStack, Portal, Spinner, Text, useBreakpointValue, VStack } from "@chakra-ui/react"
@@ -34,12 +35,14 @@ import { HAND_CARD_SIZE, handRowWidth } from "../components/handLayout"
 import JoinByCodeDialog from "../components/JoinByCodeDialog"
 import MissedTurnDialog from "../components/MissedTurnDialog"
 import ReactionsBar from "../components/ReactionsBar"
+import TeamDeclarations, { type TeamDeclarationsAnchor } from "../components/TeamDeclarations"
+import { REACTION_TEXT_KEYS } from "../util/reactions"
 import ReconnectBanner from "../components/ReconnectBanner"
 import RoomPanel from "../components/RoomPanel"
 import ScoreBoard from "../components/ScoreBoard"
 import { SeatAvatar, type SeatBid } from "../components/Seat"
 import Table from "../components/Table"
-import TableHeader, { StatusChip, TableActions, TableTitle, TricksPill } from "../components/TableHeader"
+import TableHeader, { StatusChip, TableTitle, TricksPill } from "../components/TableHeader"
 import TrickHistory from "../components/TrickHistory"
 import { COLLECT_MS, REDUCED_COLLECT_MS } from "../components/TrickArea"
 import TurnPill, { type TurnTone } from "../components/TurnPill"
@@ -58,7 +61,7 @@ import SpectatorPromo from "../components/SpectatorPromo"
 import { useTurnClock, useTurnCountdown } from "../hooks/useTurnCountdown"
 import { preloadDeck } from "../cards/madjarice/preload"
 import { cardRank, cardSuit, makeCard } from "../util/cards"
-import { occupantName, otherTeam, positionVector, teamOf } from "../util/seats"
+import { occupantName, positionVector, teamOf } from "../util/seats"
 import { playHaptic } from "../util/haptics"
 import { MOTION, REDUCED_FADE_MS } from "../util/spring"
 import { RUSH_COLLECT_MS, resetRush, rushCollect, setPendingPlay, usePendingPlay } from "../util/trickMotion"
@@ -70,9 +73,11 @@ import RotateToPortrait from "../components/RotateToPortrait"
 import { setTablePlaying, usePreferNormalLayout } from "../landscapeTableStore"
 import { landscapeDeclSlot } from "../components/landscapeGeometry"
 import GameRoomLandscape from "./GameRoomLandscape"
-import { gameLobbyPath } from "../../site"
+import { gameLobbyPath, OFFLINE_QUERY } from "../../site"
 import { INVITE_CODE_PARAM, isInviteCode } from "../util/invite"
-import { gameOverCountStep, maybeRequestReview, recordFinishedGame } from "../util/appReview"
+import { finishedGamesOnDevice, gameOverCountStep, maybeRequestReview, recordFinishedGame } from "../util/appReview"
+import { takeDonatePrompt } from "../../donate"
+import DonatePrompt from "../../components/DonatePrompt"
 import { useHomeWallpaper } from "../../components/wallpaper"
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -112,8 +117,10 @@ import { useHomeWallpaper } from "../../components/wallpaper"
 /** Cards stay on the table this long before sliding to the winner. Counted
  *  from the moment TRICK_WON becomes the active event, i.e. AFTER the fourth
  *  card has had its own CARD_PLAYED dwell to land in. 950 until 2026-12-02
- *  (players: the last card was swept away before they had read it). */
-const TRICK_HOLD_MS = 1500
+ *  (players: the last card was swept away before they had read it), 1500
+ *  until 2026-12-12 (owner: a quarter of a second too slow). Keep
+ *  `TRICK_WON` in useEventQueue = this + 600. */
+const TRICK_HOLD_MS = 1250
 
 /** The turn-clock haptic fires when this fraction of the turn is left — the
  *  same point `useTurnCountdown` flips `urgent` and the seat ring turns red,
@@ -169,6 +176,15 @@ function MyClockAvatar({
     const countdown = usePageTurnClock(counting ? deadline : null, counting ? totalMs : 0)
     return <SeatAvatar {...avatar} countdown={counting ? countdown : null} />
 }
+
+/* My own reaction arriving in the turn line (phone). Module-scope emotion
+   keyframes: a nested "@keyframes" in Chakra's `css` prop does not run. */
+const MY_REACTION_POP = keyframes({
+    "0%": { opacity: 0, transform: "translateY(8px) scale(0.6)" },
+    "60%": { opacity: 1 },
+    "100%": { opacity: 1, transform: "translateY(0) scale(1)" },
+})
+const MY_REACTION_FADE = keyframes({ from: { opacity: 0 }, to: { opacity: 1 } })
 
 /** Nothing hidden in the hand — a stable identity for the common case. */
 const NO_HIDDEN_CARDS: ReadonlySet<Card> = new Set()
@@ -234,7 +250,13 @@ export default function GameRoomPage() {
     const [params] = useSearchParams()
     const navigate = useNavigate()
     const { t } = useTranslation()
-    const mock = import.meta.env.DEV && params.get("mock") === "1"
+    const devMock = import.meta.env.DEV && params.get("mock") === "1"
+    /* No network at all (2026-12-12): the same pages against the in-app
+       table of `offline/offlineGameServer.ts`. It rides the socket's `mock`
+       flag — "a local transport" — and its own query string. */
+    const offline = !devMock && params.get("offline") === "1"
+    const mock = devMock || offline
+    const localQuery = devMock ? "?mock=1" : offline ? OFFLINE_QUERY : ""
     const systemReducedMotion = usePrefersReducedMotion()
     const [prefs] = useGamePrefs()
     // The OS preference and the in-game "Smanji animacije" toggle are two
@@ -404,9 +426,9 @@ export default function GameRoomPage() {
             return
         }
         if (joinedOnce.current && socket.status === "open") {
-            navigate(`/igra${mock ? "?mock=1" : ""}`, { replace: true })
+            navigate(`/igra${localQuery}`, { replace: true })
         }
-    }, [room, socket.status, navigate, mock])
+    }, [room, socket.status, navigate, localQuery])
 
     const autoReadyKey = useRef<string | null>(null)
     useEffect(() => {
@@ -527,6 +549,11 @@ export default function GameRoomPage() {
     const [trumpBackdropOut, setTrumpBackdropOut] = useState(false)
     const flashGlyphRef = useRef<HTMLDivElement | null>(null)
     const badgeGlyphRef = useRef<HTMLDivElement | null>(null)
+    /* Read through a ref, NOT a dependency (2026-12-12, owner): with
+       `reducedMotion` in the list, flipping "Smanji animacije" in the settings
+       re-ran this effect and announced the trump caller all over again. */
+    const reducedMotionRef = useRef(reducedMotion)
+    reducedMotionRef.current = reducedMotion
     useEffect(() => {
         if (trumpDeal === null || talonRevealedDeal !== trumpDeal || trumpCaller === null || trumpFlashSuit === null) {
             setTrumpFlash(null)
@@ -538,11 +565,11 @@ export default function GameRoomPage() {
         const suit = trumpFlashSuit
         setTrumpFlash({ seat: trumpCaller, suit })
         setTrumpFlight(null)
-        setTrumpGlyph(reducedMotion ? "plain" : "hidden")
+        setTrumpGlyph(reducedMotionRef.current ? "plain" : "hidden")
         const id = setTimeout(() => {
             setTrumpFlash(null)
             setTrumpBackdropOut(true)
-            if (reducedMotion) return
+            if (reducedMotionRef.current) return
             const from = flashGlyphRef.current?.getBoundingClientRect()
             const to = badgeGlyphRef.current?.getBoundingClientRect()
             if (!from || !to || from.width === 0 || from.height === 0 || to.width === 0 || to.height === 0) {
@@ -552,7 +579,7 @@ export default function GameRoomPage() {
             setTrumpFlight({ suit, from, to })
         }, TRUMP_FLASH_MS)
         return () => clearTimeout(id)
-    }, [trumpDeal, talonRevealedDeal, trumpCaller, trumpFlashSuit, reducedMotion])
+    }, [trumpDeal, talonRevealedDeal, trumpCaller, trumpFlashSuit])
 
     /* ── the trick, as the QUEUE has released it ──────────────────────────
        `view.trick` is the truth but it is not a sequence: the server can put
@@ -648,7 +675,7 @@ export default function GameRoomPage() {
     const [collectTo, setCollectTo] = useState<Seat | null>(null)
     /* THE RUSH (2026-10-14, motion review F5, `MOTION.skipTrick`). When it
        is MY lead, a tap on a card during the previous trick's dwell (the
-       fourth card's 800 ms beat, then TRICK_WON's 2100 ms) does not wait it
+       fourth card's 800 ms beat, then TRICK_WON's 1850 ms) does not wait it
        out: the sweep runs now, fast (`RUSH_COLLECT_MS`, from wherever the
        cards are), the queue skips the rest of the dwell, and the card I
        tapped — sent at once, held pending in my hand — flies next. Every
@@ -673,7 +700,10 @@ export default function GameRoomPage() {
             return () => clearTimeout(done)
         }
         setCollectTo(null)
-        const hold = reducedMotion ? 60 : TRICK_HOLD_MS
+        // The same hold with reduced motion (2026-12-12, owner: at 60 ms the
+        // last card was gone before anyone read it). Reduced motion removes
+        // the movement — the sweep below — never the time to read.
+        const hold = TRICK_HOLD_MS
         // Reduced motion: a 120 ms fade where the cards lie (TrickArea).
         const sweep = reducedMotion ? REDUCED_COLLECT_MS : COLLECT_MS
         const start = setTimeout(() => setCollectTo(trickWon.winner), hold)
@@ -803,7 +833,15 @@ export default function GameRoomPage() {
     // The "Pregled zvanja" popup — opened by its button only (2026-10-11):
     // the reveal itself is played on the felt below. Closes with the deal.
     const [declarationsOpen, setDeclarationsOpen] = useState(false)
-    useEffect(() => setDeclarationsOpen(false), [view?.dealNo])
+    /* One pair's declarations, unfolded from its own side of the score panel
+       (2026-12-12, owner) — see `TeamDeclarations`. */
+    const [teamDeclarations, setTeamDeclarations] = useState<
+        { team: Team; side: "us" | "them"; anchor: TeamDeclarationsAnchor } | null
+    >(null)
+    useEffect(() => {
+        setDeclarationsOpen(false)
+        setTeamDeclarations(null)
+    }, [view?.dealNo])
     const declarationsVisible = declarationsOpen
 
     /* ── the reveal, ON THE TABLE (2026-10-11, owner) ─────────────────────
@@ -1133,7 +1171,7 @@ export default function GameRoomPage() {
                 return
             }
             socket.clearError()
-            navigate(`/igra${mock ? "?mock=1" : ""}`, { replace: true })
+            navigate(`/igra${localQuery}`, { replace: true })
             return
         }
         // BAD_REQUEST while declarations are on screen is the harmless
@@ -1180,10 +1218,10 @@ export default function GameRoomPage() {
             errorCode === "SPECTATORS_DISABLED" ||
             errorCode === "ROOM_FULL") &&
             !(accessCodeOpen && errorRef === "room.joinByCode")) {
-            navigate(`/igra${mock ? "?mock=1" : ""}`, { replace: true })
+            navigate(`/igra${localQuery}`, { replace: true })
         }
         socket.clearError()
-    }, [socket, t, navigate, mock, revealed, accessCodeOpen, inviteCode])
+    }, [socket, t, navigate, localQuery, revealed, accessCodeOpen, inviteCode])
 
     useEffect(() => {
         if (!room) return
@@ -1345,7 +1383,17 @@ export default function GameRoomPage() {
         countedOverRef.current = true
         recordFinishedGame()
         if (view.winner === myTeam) maybeRequestReview()
+        // "Doniraj" (2026-12-12): decided here, shown once the result is put
+        // away — never on top of it. `donate.ts` holds the cadence.
+        if (takeDonatePrompt(finishedGamesOnDevice())) donateDueRef.current = true
     }, [phase, gameOverOpen, mySeat, myTeam, view])
+    const donateDueRef = useRef(false)
+    const [donateOpen, setDonateOpen] = useState(false)
+    useEffect(() => {
+        if (gameOverOpen || !donateDueRef.current) return
+        donateDueRef.current = false
+        setDonateOpen(true)
+    }, [gameOverOpen])
 
     /* The turn clock entering its urgent quarter. Armed as one timeout per
        turn, from the server's absolute deadline; a turn that is already
@@ -1402,7 +1450,7 @@ export default function GameRoomPage() {
         // server. Sending the frame directly left a short window in which the
         // lobby could try to rejoin a room that the server had just dissolved.
         socket.leaveRoom()
-        navigate(`/igra${mock ? "?mock=1" : ""}`)
+        navigate(`/igra${localQuery}`)
     }
 
     if (!room) {
@@ -1430,7 +1478,7 @@ export default function GameRoomPage() {
                 <JoinByCodeDialog open={accessCodeOpen} error={socket.error}
                     onOpenChange={(open) => {
                         setAccessCodeOpen(open)
-                        if (!open) navigate(`/igra${mock ? "?mock=1" : ""}`, { replace: true })
+                        if (!open) navigate(`/igra${localQuery}`, { replace: true })
                     }}
                     onSubmit={(code) => socket.send({ t: "room.joinByCode", code })} />
             </>
@@ -1612,6 +1660,42 @@ export default function GameRoomPage() {
     // …and NOTHING while the declarations lie on the felt and until my own
     // are back in the hand (2026-10-12, owner): the cards say it all, and
     // the reactions return with play.
+    /* My own avatar — turn ring, dealer's "D", caller medallion, reaction
+       bubble. One element, two homes: docked beside the one-row hand from
+       48em, in the bottom row on a phone (2026-12-12, owner). */
+    /* My own reaction on a phone (2026-12-12, owner): in the turn line, in
+       place of "Tvoj potez" / "X je na potezu", for as long as the bubble
+       lives. */
+    const myPhoneReaction = handRow === null && mySeat !== null ? bubbles[mySeat] ?? null : null
+
+    const myAvatar = mySeat === null || view === null ? null : (
+        <MyClockAvatar
+            deadline={turnDeadline}
+            totalMs={socket.turnDurationMs ?? 0}
+            occupant={room.seats[mySeat].occupant}
+            name={occupantName(room.seats[mySeat].occupant, t("game.seat.empty"))}
+            size={myAvatarSize}
+            isTurn={turnShown && playResumed && view.turn === mySeat}
+            isDealer={view.dealer === mySeat}
+            // Same medallion the felt's seats wear, so
+            // "I called this deal" reads the same way
+            // wherever the caller happens to be sitting.
+            callerTrump={!trumpHidden && view.bidding.caller === mySeat ? view.bidding.trump : null}
+            counting={turnShown && playResumed && view.turn === mySeat}
+            // On a phone my own reaction is shown in the turn line above
+            // the hand instead (`myPhoneReaction`): a bubble over the
+            // bottom-row avatar covered the cards.
+            reaction={handRow === null ? null : bubbles[mySeat] ?? null}
+            // Same convention as the felt's own left-flank
+            // seat (Table.tsx): pins the bubble's LEFT edge
+            // to the avatar so it grows rightward — the
+            // default "center" ran it half off the left
+            // edge of the screen (bug reported 2026-09-18).
+            reactionAlign="left"
+            reducedMotion={reducedMotion}
+        />
+    )
+
     const bottomBar = !playResumed ? null : declarePromptOpen ? (
         <DeclarePrompt
             checked={declareChecked}
@@ -1755,6 +1839,26 @@ export default function GameRoomPage() {
                     belaDeclared={view.belaDeclared}
                     trumpSuit={trumpSuit}
                     onDismiss={() => setDeclarationsOpen(false)}
+                />
+            )}
+
+            <DonatePrompt open={donateOpen} onClose={() => setDonateOpen(false)} />
+            {teamDeclarations && (
+                <TeamDeclarations
+                    team={teamDeclarations.team}
+                    side={teamDeclarations.side}
+                    anchor={teamDeclarations.anchor}
+                    labels={mySeat === null
+                        ? { us: t("game.score.teamA"), them: t("game.score.teamB") }
+                        : { us: t("game.score.us"), them: t("game.score.them") }}
+                    score={view.score}
+                    perSeat={view.declarations}
+                    scoringTeam={view.declarationsScoringTeam}
+                    declarationPoints={view.declarationPoints ?? { A: 0, B: 0 }}
+                    belaDeclared={view.belaDeclared}
+                    trumpSuit={trumpSuit}
+                    seats={room.seats}
+                    onDismiss={() => setTeamDeclarations(null)}
                 />
             )}
 
@@ -2062,11 +2166,15 @@ export default function GameRoomPage() {
                         actions={{
                             declarationsEnabled: view.declarationsRevealed,
                             declarationsShown,
-                            onDeclarations: () => setDeclarationsOpen((value) => !value),
+                            onTeamDeclarations: (side, anchor) => setTeamDeclarations({
+                                team: side === "us" ? myTeam : (myTeam === "A" ? "B" : "A"),
+                                side,
+                                anchor,
+                            }),
                             tricksPlayed: room.trickReview !== "off" ? view.tricksWon.A + view.tricksWon.B : null,
                             onTricks: () => setTricksOpen((value) => !value),
                             onSettings: () => setSettingsOpen(true),
-                            leaveTo: `${gameLobbyPath}${mock ? "?mock=1" : ""}`,
+                            leaveTo: `${gameLobbyPath}${localQuery}`,
                         }}
                     >
                         {overlays}
@@ -2104,25 +2212,27 @@ export default function GameRoomPage() {
                                     view={shownView ?? view}
                                     seats={room.seats}
                                     targetScore={room.targetScore}
-                                    onBackgroundClick={view.declarationsRevealed && declarationsShown ? () => setDeclarationsOpen((value) => !value) : undefined}
+                                    // No "Pregled zvanja" popup from here any more
+                                    // (2026-12-12, owner): a tap on either half
+                                    // unfolds the declarations card instead, and
+                                    // the header's middle belongs to the deal
+                                    // history.
+                                    historyAt="center"
+                                    onTeamClick={view.declarationsRevealed && declarationsShown ? (team, side, panel) => setTeamDeclarations({
+                                        team,
+                                        side,
+                                        anchor: {
+                                            top: panel.top,
+                                            left: panel.left,
+                                            right: Math.max(0, window.innerWidth - panel.right),
+                                            height: panel.height,
+                                        },
+                                    }) : undefined}
                                     header={
                                         <TableHeader
                                             targetScore={room.targetScore}
                                             gameEndRule={room.gameEndRule}
-                                            center={!declarationsShown ? <Box /> : (
-                                                <TableActions
-                                                    declarationsEnabled={view.declarationsRevealed}
-                                                    // Same masked figure the score panel reads
-                                                    // above (`shownView`) — one shared rule, so
-                                                    // the badge and the "+40" can never disagree
-                                                    // about whether the reveal has happened yet.
-                                                    declarationPoints={{
-                                                        us: (shownView ?? view).declarationPoints?.[myTeam] ?? 0,
-                                                        them: (shownView ?? view).declarationPoints?.[otherTeam(myTeam)] ?? 0,
-                                                    }}
-                                                    onDeclarations={() => setDeclarationsOpen((value) => !value)}
-                                                />
-                                            )}
+                                            center={<Box />}
                                             chips={
                                                 <>
                                                     {/* Spinner only: the status flips with every
@@ -2226,13 +2336,50 @@ export default function GameRoomPage() {
                                 {/* Hidden, not removed, while the declarations overlay
                                     is up: the overlay already says what is going
                                     on, and the row must keep its height. */}
-                                <Box visibility={declarationsVisible || !turnShown ? "hidden" : undefined}>
-                                    <TurnPill
-                                        tone={tone}
-                                        label={turnLabel}
-                                        countdown={pillCountdown}
-                                        reducedMotion={reducedMotion}
-                                    />
+                                <Box position="relative">
+                                    {/* Hidden, never unmounted, under my own
+                                        reaction: the row keeps its height. */}
+                                    <Box visibility={declarationsVisible || !turnShown || myPhoneReaction ? "hidden" : undefined}>
+                                        <TurnPill
+                                            tone={tone}
+                                            label={turnLabel}
+                                            countdown={pillCountdown}
+                                            reducedMotion={reducedMotion}
+                                        />
+                                    </Box>
+                                    {myPhoneReaction && !declarationsVisible && (
+                                        <Flex
+                                            key={myPhoneReaction.id}
+                                            position="absolute"
+                                            top="50%"
+                                            left="50%"
+                                            transform="translate(-50%, -50%)"
+                                            align="center"
+                                            gap="1.5"
+                                            whiteSpace="nowrap"
+                                            fontWeight="semibold"
+                                            color={INK}
+                                            role="status"
+                                        >
+                                            {/* The pop is on an inner box: the
+                                                outer one's transform centres it.
+                                                `key` on the id above replays it
+                                                for every new reaction. */}
+                                            <Flex
+                                                align="center"
+                                                gap="1.5"
+                                                willChange="transform, opacity"
+                                                css={{
+                                                    animation: reducedMotion
+                                                        ? `${MY_REACTION_FADE} 140ms ease-out both`
+                                                        : `${MY_REACTION_POP} 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both`,
+                                                }}
+                                            >
+                                                <Box as="span" aria-hidden="true">{myPhoneReaction.reaction}</Box>
+                                                {t(REACTION_TEXT_KEYS[myPhoneReaction.reaction])}
+                                            </Flex>
+                                        </Flex>
+                                    )}
                                 </Box>
                                 {view?.phase !== "BIDDING" && mySeat !== null && (
                                     <Box display="none" css={{ [SHORT]: { display: "block" } }}>
@@ -2297,7 +2444,11 @@ export default function GameRoomPage() {
                                     caller-trump medallion's overhang, see below)
                                     is the robust choice over a formula that
                                     breaks every time the card size changes. */}
-                                {mySeat !== null && (
+                                {/* From 48em only since 2026-12-12 (owner): on a
+                                    phone my avatar sits in the bottom row, left
+                                    of the reactions / bid buttons, and the hand
+                                    has the whole width. */}
+                                {mySeat !== null && handRow !== null && (
                                     <Box
                                         position="absolute"
                                         {...(handRow === null
@@ -2327,28 +2478,7 @@ export default function GameRoomPage() {
                                         filter={declarationsVisible ? "blur(2px)" : undefined}
                                         opacity={declarationsVisible ? 0.65 : undefined}
                                     >
-                                        <MyClockAvatar
-                                            deadline={turnDeadline}
-                                            totalMs={socket.turnDurationMs ?? 0}
-                                            occupant={room.seats[mySeat].occupant}
-                                            name={occupantName(room.seats[mySeat].occupant, t("game.seat.empty"))}
-                                            size={myAvatarSize}
-                                            isTurn={turnShown && playResumed && view.turn === mySeat}
-                                            isDealer={view.dealer === mySeat}
-                                            // Same medallion the felt's seats wear, so
-                                            // "I called this deal" reads the same way
-                                            // wherever the caller happens to be sitting.
-                                            callerTrump={!trumpHidden && view.bidding.caller === mySeat ? view.bidding.trump : null}
-                                            counting={turnShown && playResumed && view.turn === mySeat}
-                                            reaction={bubbles[mySeat] ?? null}
-                                            // Same convention as the felt's own left-flank
-                                            // seat (Table.tsx): pins the bubble's LEFT edge
-                                            // to the avatar so it grows rightward — the
-                                            // default "center" ran it half off the left
-                                            // edge of the screen (bug reported 2026-09-18).
-                                            reactionAlign="left"
-                                            reducedMotion={reducedMotion}
-                                        />
+                                        {myAvatar}
                                     </Box>
                                 )}
                             </Box>
@@ -2392,6 +2522,23 @@ export default function GameRoomPage() {
                                     [SHORT]: { height: `calc(${ROW_H} + 8px + var(--safe-bottom))` },
                                 }}
                             >
+                                <Flex align="flex-start" gap="2">
+                                {/* Not beside "Želiš li prijaviti zvanja?" (2026-12-12,
+                                    owner): the question takes the whole row. */}
+                                {handRow === null && myAvatar !== null && !(playResumed && declarePromptOpen) && (
+                                    <Box
+                                        flexShrink={0}
+                                        position="relative"
+                                        // Same treatment the docked avatar gets
+                                        // under the declarations overlay.
+                                        zIndex={declarationsVisible ? 0 : 8}
+                                        filter={declarationsVisible ? "blur(2px)" : undefined}
+                                        opacity={declarationsVisible ? 0.65 : undefined}
+                                    >
+                                        {myAvatar}
+                                    </Box>
+                                )}
+                                <Box flex="1" minW="0">
                                 {isBidding ? (
                                     <BiddingPanel
                                         view={view}
@@ -2410,6 +2557,8 @@ export default function GameRoomPage() {
                                         {bottomBar}
                                     </Box>
                                 )}
+                                </Box>
+                                </Flex>
                             </Box>
                         </Box>
 

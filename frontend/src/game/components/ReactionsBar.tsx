@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react"
 import { Box, Flex, chakra } from "@chakra-ui/react"
-import { FiSmile } from "react-icons/fi"
 import { LIMITS, REACTIONS } from "@bela/protocol"
 import type { Reaction } from "@bela/protocol"
 import { useTranslation } from "../../i18n"
 import { useGamePrefs } from "../hooks/useGamePrefs"
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion"
 import { REACTION_TEXT_KEYS } from "../util/reactions"
-import { GLASS, INK_MUTED } from "./tableStyles"
+import { GLASS } from "./tableStyles"
 
 /* ──────────────────────────────────────────────────────────────────────────
    ReactionsBar — six quick phrases under the hand (game/DESIGN.md §2.8).
@@ -61,7 +60,6 @@ const EASE_CLOSE = "cubic-bezier(0.4, 0, 1, 1)"
 export default function ReactionsBar({
     disabled = false,
     onReact,
-    showToggle = true,
     vertical = false,
 }: {
     disabled?: boolean
@@ -70,15 +68,14 @@ export default function ReactionsBar({
      *  (the landscape table's popover, 2026-10-12): fixed 40 px circles,
      *  `column-reverse` so the first reaction sits nearest the smile. */
     vertical?: boolean
-    /** False when something else already opens and closes the row — the
-     *  landscape table's round smile button (2026-10-12), which shows this
-     *  bar as a popover: the bar's own toggle would be a second one. */
-    showToggle?: boolean
 }) {
     const { t } = useTranslation()
     const [restingUntil, setRestingUntil] = useState(0)
     const [now, setNow] = useState(() => Date.now())
-    const [expanded, setExpanded] = useState(true)
+    /* The row's own smile toggle is gone (2026-12-12, owner): the reactions
+       are always on show. The landscape table still opens this bar as a
+       popover from its own round button. */
+    const expanded = true
     const [prefs] = useGamePrefs()
     const reducedMotion = usePrefersReducedMotion() || prefs.reduceMotion
 
@@ -139,37 +136,6 @@ export default function ReactionsBar({
             aria-label={t("game.table.reactions")}
             role="group"
         >
-            {showToggle && (
-                <chakra.button
-                    type="button"
-                    {...GLASS}
-                    w={{ base: "auto", sm: "44px" }}
-                    flex={{ base: "1 1 0", sm: "none" }}
-                    minW="34px"
-                    maxW={{ base: "56px", sm: "44px" }}
-                    h={{ base: "34px", sm: "44px" }}
-                    {...PHONE_HIT_SLOP}
-                    rounded="full"
-                    display="flex"
-                    alignItems="center"
-                    justifyContent="center"
-                    fontSize={{ base: "16px", sm: "18px" }}
-                    lineHeight="1"
-                    color={INK_MUTED}
-                    cursor="pointer"
-                    _hover={{ bg: "bg.muted" }}
-                    _active={{ bg: "bg.muted" }}
-                    _focusVisible={{ outline: "2px solid", outlineColor: "brand.300", outlineOffset: "2px" }}
-                    transition="background 0.12s ease, transform 0.18s ease"
-                    transform={!expanded && !reducedMotion ? "rotate(-12deg)" : undefined}
-                    aria-label={t("game.table.reactionsToggle")}
-                    aria-expanded={expanded}
-                    onClick={() => setExpanded((v) => !v)}
-                >
-                    <FiSmile aria-hidden="true" />
-                </chakra.button>
-            )}
-
             {REACTIONS.map((reaction, index) => (
                 <chakra.button
                     type="button"

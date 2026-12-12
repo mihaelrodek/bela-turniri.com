@@ -5,9 +5,11 @@ import {
     approvePair,
     buyExtraLife,
     deletePair,
+    reinstatePair,
     replacePairs,
     restorePair,
     selfRegisterPair,
+    withdrawPair,
 } from "../api/tournaments"
 import { listPresets, type UserPairPreset } from "../api/userPairPresets"
 import { useAuth } from "../auth/authContextValue"
@@ -65,6 +67,8 @@ export function useTournamentPairsEditor({
     const [savingPairs, setSavingPairs] = useState(false)
     const [approvingPairId, setApprovingPairId] = useState<number | null>(null)
     const [buyingLifePairId, setBuyingLifePairId] = useState<number | null>(null)
+    // "Izbaci par" / "Vrati u turnir": the pair whose request is in flight.
+    const [withdrawingPairId, setWithdrawingPairId] = useState<number | null>(null)
 
     // Confirmation state for the pair delete dialog. null = closed, otherwise
     // holds the pair the user is about to delete.
@@ -425,6 +429,33 @@ export function useTournamentPairsEditor({
     }
 
     /**
+     * "Izbaci par" (withdraw = true) and "Vrati u turnir" (false). Structural,
+     * so never queued: refused offline. Resolves true once the server agreed.
+     * A 409 is a business refusal the interceptor leaves to us; anything else
+     * it has already toasted.
+     */
+    async function setPairWithdrawn(p: PairShort, withdraw: boolean): Promise<boolean> {
+        const failed = tr(withdraw ? "tournament.pairs.withdraw.failed" : "tournament.pairs.withdraw.reinstateFailed")
+        if (!uuid || withdrawingPairId != null) return false
+        if (!requireOnlineFor(failed)) return false
+        setWithdrawingPairId(p.id)
+        try {
+            const updated = withdraw ? await withdrawPair(uuid, p.id) : await reinstatePair(uuid, p.id)
+            setPairs((ps) => ps.map((x) => (x.id === updated.id ? updated : x)))
+            cancelInFlight()
+            return true
+        } catch (e) {
+            const res = (e as { response?: { status?: number; data?: unknown } })?.response
+            if (res?.status === 409) {
+                showError(res.data === "NEXT_ROUND_STARTED" ? tr("tournament.pairs.withdraw.nextRound") : failed)
+            }
+            return false
+        } finally {
+            setWithdrawingPairId(null)
+        }
+    }
+
+    /**
      * Bring a soft-deleted pair back into the roster (DRAFT only — the server
      * answers 409 once the tournament has started). Resolves with the restored
      * row, or an inline-ready message: the roster-full / already-started 409s
@@ -535,6 +566,8 @@ export function useTournamentPairsEditor({
         stageTempPairPaid,
         onApprovePair,
         onBuyExtraLife,
+        withdrawingPairId,
+        setPairWithdrawn,
     }
 }
 

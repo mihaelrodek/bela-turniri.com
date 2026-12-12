@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Badge, Box, Button, Flex, HStack, Heading, IconButton, Input, InputGroup, Portal, SimpleGrid, Skeleton, SkeletonCircle, Text, VStack, VisuallyHidden, chakra } from "@chakra-ui/react"
-import { FiBookOpen, FiClock, FiLogIn, FiLogOut, FiPlus, FiSearch, FiSettings, FiUsers, FiWifiOff } from "react-icons/fi"
+import { FiCpu, FiBookOpen, FiClock, FiLogIn, FiLogOut, FiPlus, FiSearch, FiSettings, FiUsers, FiWifiOff } from "react-icons/fi"
 import type { RoomStatus, RoomSummary, TargetScore } from "@bela/protocol"
 import type { CreateGameOptions } from "../components/CreateGameDialog"
 import EmptyState from "../../components/EmptyState"
@@ -14,6 +14,7 @@ import { useDocumentHead } from "../../hooks/useDocumentHead"
 import { useTranslation } from "../../i18n"
 import { showError } from "../../toaster"
 import CreateGameDialog from "../components/CreateGameDialog"
+import { probeGameServer } from "../gameConnection"
 import GamesSiteBanner from "../components/GamesSiteBanner"
 import JoinByCodeDialog from "../components/JoinByCodeDialog"
 import { MyGameStatsPills, SeatKarmaPill } from "../components/GameStatsPills"
@@ -30,7 +31,7 @@ import { useGameSocket } from "../hooks/useGameSocket"
 import { useSlowConnection } from "../hooks/useSlowConnection"
 import { RoomCardSkeletons } from "../components/GameLobbySkeleton"
 import { useAuth } from "../../auth/authContextValue"
-import { gameLearnPath } from "../../site"
+import { gameLearnPath, OFFLINE_QUERY } from "../../site"
 import { readStickyRoomId } from "../activeRoomKey"
 import LearnPromptDialog from "../learn/LearnPromptDialog"
 import { learnIdentity, readLearnEntry, saveLearnAnswer } from "../learn/learnStorage"
@@ -207,7 +208,19 @@ export default function GameLobbyPage() {
     const { t } = useTranslation()
     const navigate = useNavigate()
     const [params] = useSearchParams()
-    const mock = import.meta.env.DEV && params.get("mock") === "1"
+    const devMock = import.meta.env.DEV && params.get("mock") === "1"
+    /* No network (2026-12-12): the same lobby against the in-app table of
+       `offline/offlineGameServer.ts`, on the socket's `mock` flag ("a local
+       transport"). ONE flow, no switch for the player (owner, same day): the
+       lobby goes offline by itself when the server cannot be reached and
+       back online by itself when it answers again — see the two effects
+       below. `?offline=1` is only how the offline TABLE says where it came
+       from, so walking back from it does not wait on a dead server first. */
+    const [autoOffline, setAutoOffline] = useState(
+        () => navigator.onLine === false || params.get("offline") === "1")
+    const offline = !devMock && autoOffline
+    const mock = devMock || offline
+    const localQuery = devMock ? "?mock=1" : offline ? OFFLINE_QUERY : ""
 
     const socket = useGameSocket({ lobby: true, mock })
     const [search, setSearch] = useState("")
@@ -254,8 +267,8 @@ export default function GameLobbyPage() {
         wantsRoomRef.current = false
         setJoinOpen(false)
         setPrivateRoom(null)
-        navigate(`/igra/soba/${joinedId}${mock ? "?mock=1" : ""}`, { replace: true })
-    }, [joinedId, mock, navigate])
+        navigate(`/igra/soba/${joinedId}${localQuery}`, { replace: true })
+    }, [joinedId, localQuery, navigate])
 
     useEffect(() => {
         if (!socket.error) return
@@ -340,6 +353,36 @@ export default function GameLobbyPage() {
        point at the one part of the game that needs no server — the lessons
        and their practice game. */
     const serverSlow = useSlowConnection(socket.status, 8000)
+    // Online → offline: the device lost its network, or the server has not
+    // answered for eight seconds.
+    useEffect(() => {
+        if (offline || devMock) return
+        if (serverSlow) { setAutoOffline(true); return }
+        const lost = () => setAutoOffline(true)
+        window.addEventListener("offline", lost)
+        return () => window.removeEventListener("offline", lost)
+    }, [offline, devMock, serverSlow])
+    // Offline → online: ask the real server now and then, and go back as soon
+    // as it answers — but never from under an offline table that is still
+    // open (`activeSeat`); that one is finished or left first.
+    const offlineTableOpen = socket.activeSeat !== null
+    useEffect(() => {
+        if (!offline || offlineTableOpen) return
+        let live = true
+        const ask = () => {
+            if (navigator.onLine === false) return
+            void probeGameServer().then((ok) => { if (ok && live) setAutoOffline(false) })
+        }
+        const first = window.setTimeout(ask, 1500)
+        const id = window.setInterval(ask, 10_000)
+        window.addEventListener("online", ask)
+        return () => {
+            live = false
+            window.clearTimeout(first)
+            window.clearInterval(id)
+            window.removeEventListener("online", ask)
+        }
+    }, [offline, offlineTableOpen])
     const filtersOn = search.trim() !== "" || statusFilter !== null || publicOnly || targetFilter !== null
     const clearFilters = () => {
         setSearch("")
@@ -384,7 +427,7 @@ export default function GameLobbyPage() {
             setJoinOpen(true)
             return
         }
-        navigate(`/igra/soba/${room.id}${mock ? "?mock=1" : ""}`)
+        navigate(`/igra/soba/${room.id}${localQuery}`)
     }
 
     /* ONE GAME AT A TIME (game/README.md §3.2). While a room still holds a
@@ -455,7 +498,8 @@ export default function GameLobbyPage() {
                     request). Renders nothing on bela.games/belot.games
                     itself (see GamesSiteBanner). Sits above the profile row
                     so it is the first thing a visitor sees. */}
-                <GamesSiteBanner />
+                {/* Not offline: it advertises a site that cannot be reached. */}
+                {!offline && <GamesSiteBanner />}
                 {/* ONE header row (2026-09-21, user request). The profile row
                     and the big "Igre" title used to be two stacked rows that
                     together ate the top third of a phone screen for a word
@@ -550,7 +594,25 @@ export default function GameLobbyPage() {
                     </HStack>
                 </Flex>
 
-                {socket.me?.guest && <Text fontSize="sm" color="fg.muted">
+                {/* Offline (2026-12-12): say so — this lobby has no other
+                    tables in it. No button: the lobby goes back online by
+                    itself. */}
+                {offline && (
+                    <Flex
+                        align="center" justify="space-between" gap="3" wrap="wrap"
+                        px="4" py="3" rounded="l3" bg="bg.muted" borderWidth="1px" borderColor="border.subtle"
+                    >
+                        <HStack gap="3" minW="0" align="flex-start">
+                            <Box color="fg.muted" pt="0.5" flexShrink={0}><FiWifiOff /></Box>
+                            <Box minW="0">
+                                <Text fontWeight="semibold">{t("game.lobby.offline.title")}</Text>
+                                <Text fontSize="sm" color="fg.muted">{t("game.lobby.offline.description")}</Text>
+                            </Box>
+                        </HStack>
+                    </Flex>
+                )}
+
+                {socket.me?.guest && !offline && <Text fontSize="sm" color="fg.muted">
                     <Link to="/prijava" style={{ fontWeight: 700, color: "var(--chakra-colors-brand-fg)", textDecoration: "underline", textUnderlineOffset: "3px" }}>
                         {t("game.guest.loginInline")}
                     </Link>
@@ -565,7 +627,7 @@ export default function GameLobbyPage() {
                         roomName={active.roomName}
                         status={active.status}
                         holdUntil={active.holdUntil}
-                        onResume={() => navigate(`/igra/soba/${active.roomId}${mock ? "?mock=1" : ""}`)}
+                        onResume={() => navigate(`/igra/soba/${active.roomId}${localQuery}`)}
                         // `forfeit`: this tab can still be attached to the room
                         // (lobby opened without leaving the table). A plain
                         // leave then only started the two-minute hold and the
@@ -586,6 +648,8 @@ export default function GameLobbyPage() {
                     The room count badge is gone with it: it counted rooms,
                     not anything a player decides on, and the list below
                     already shows how many there are. */}
+                {/* Nothing to search offline: there is one table, mine. */}
+                {!offline && (
                 <Flex gap="2" wrap={{ base: "wrap", md: "nowrap" }} align="center" w="full">
                     <InputGroup
                         startElement={<FiSearch />}
@@ -649,6 +713,7 @@ export default function GameLobbyPage() {
                         ))}
                     </HStack>
                 </Flex>
+                )}
 
                 {/* Not connected = the list is not known yet, so say THAT, in the
                     middle of the page, with the turning logo (2026-09-21, user
@@ -658,10 +723,29 @@ export default function GameLobbyPage() {
                     was simply untrue: nobody had asked the server yet. Rooms
                     already on screen stay while a dropped connection comes
                     back; only the empty state is replaced. */}
-                {!connected && rooms.length === 0 ? (
+                {offline ? (
+                    /* Offline there is no list (2026-12-12, owner: the search,
+                       the chips and a second card for my own table "ne izgleda
+                       dobro nikako"): either my saved table, which the card
+                       above already offers, or one way to start a new one. */
+                    active || !connected ? null : (
+                        <EmptyState
+                            icon={FiCpu}
+                            title={t("game.lobby.offline.emptyTitle")}
+                            description={t("game.lobby.offline.emptyDescription")}
+                            action={
+                                <Button size="sm" colorPalette="brand" onClick={() => setCreateOpen(true)}>
+                                    <FiPlus /> {t("game.lobby.newGame")}
+                                </Button>
+                            }
+                        />
+                    )
+                ) : !connected && rooms.length === 0 ? (
                     // Grey room cards where the real ones will land, not a
                     // spinner of its own under the filters (2026-09-29).
-                    serverSlow ? (
+                    // With the device itself reporting no network there is
+                    // nothing to wait eight seconds for (2026-12-12).
+                    serverSlow || navigator.onLine === false ? (
                         <EmptyState
                             icon={FiWifiOff}
                             title={t("game.lobby.serverDown.title")}

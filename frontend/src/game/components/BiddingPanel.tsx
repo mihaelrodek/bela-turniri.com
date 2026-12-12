@@ -73,7 +73,10 @@ export default function BiddingPanel({
                 <Button
                     key={suit}
                     w={BTN_W}
-                    flexShrink={0}
+                    // May give way on a narrow phone: my avatar shares
+                    // this row since 2026-12-12.
+                    flexShrink={1}
+                    minW="40px"
                     h={ROW_H}
                     px="0"
                     variant="outline"
@@ -105,7 +108,8 @@ export default function BiddingPanel({
                     h={ROW_H}
                     px="0"
                     fontSize="sm"
-                    flexShrink={0}
+                    flexShrink={1}
+                    minW="40px"
                     variant="outline"
                     rounded="l2"
                     bg="bg.opaque"
@@ -122,7 +126,8 @@ export default function BiddingPanel({
                     w={BTN_W}
                     h={ROW_H}
                     px="1"
-                    flexShrink={0}
+                    flexShrink={1}
+                    minW="40px"
                     align="center"
                     justify="center"
                     rounded="l2"

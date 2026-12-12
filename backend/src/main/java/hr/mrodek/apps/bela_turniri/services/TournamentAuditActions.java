@@ -60,6 +60,10 @@ public final class TournamentAuditActions {
     public static final String PAIR_CLAIMED = "PAIR_CLAIMED";
     /** Admin dashboard: pair attached to a registered user. */
     public static final String PAIR_ATTACHED_TO_USER = "PAIR_ATTACHED_TO_USER";
+    /** "Izbaci par": pair taken out of a running tournament because it left. */
+    public static final String PAIR_WITHDRAWN = "PAIR_WITHDRAWN";
+    /** "Vrati u turnir": a withdrawn pair put back before the next round. */
+    public static final String PAIR_REINSTATED = "PAIR_REINSTATED";
     /** Repasaž bought. */
     public static final String PAIR_EXTRA_LIFE_BOUGHT = "PAIR_EXTRA_LIFE_BOUGHT";
 

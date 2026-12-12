@@ -112,7 +112,9 @@ function MatchRow({
     /* A third-place match stays open for results after the tournament is
        finished (2026-12-06): closing the tournament does not wait for it,
        and its winner then fills 3rd on the podium. */
-    const openAfterFinish = m.kind === "THIRD_PLACE"
+    /* Only until it has a result (2026-12-12, owner): once decided it is as
+       closed as every other match of a finished tournament — no "Uredi". */
+    const openAfterFinish = m.kind === "THIRD_PLACE" && (!isFinished || editing)
     const locked = tournamentFinished && !openAfterFinish
     const canEditNow = !locked && !!m.pair1Id && !!m.pair2Id
     const inputsEnabled =
@@ -244,26 +246,35 @@ function MatchRow({
 
     const actionEl = (
         canEdit && editing ? (
-            <HStack gap="1">
-                <IconButton
+            /* Correcting a finished match (2026-12-12, owner): on the desktop
+               grid "Spremi" is a labelled button and the cancel a bordered
+               one, together exactly as wide as the "Uredi" they replace (so
+               the word only — the icon would not fit). Phones and tablets
+               keep the two 44px icons. */
+            <HStack gap="1" w={labelW}>
+                <Button
                     aria-label={tr("tournament.match.saveAria")}
                     title={tr("tournament.match.saveAria")}
                     size={tapSize}
                     {...tapBox}
+                    px={labelPx}
+                    flex={tablet ? undefined : { md: "1" }}
                     variant="solid"
                     colorPalette="orange"
                     loading={savingMatchId === m.id}
                     disabled={savingMatchId != null}
                     onClick={() => onSaveEditedMatch(roundId, m)}
                 >
-                    <FiSave />
-                </IconButton>
+                    <Box as="span" display={tablet ? "inline-flex" : { base: "inline-flex", md: "none" }}><FiSave /></Box>
+                    <Box as="span" display={labelDisplay}>{tr("common.save")}</Box>
+                </Button>
                 <IconButton
                     aria-label={tr("common.cancel")}
                     title={tr("common.cancel")}
                     size={tapSize}
                     {...tapBox}
-                    variant="ghost"
+                    variant="outline"
+                    flexShrink={0}
                     disabled={savingMatchId != null}
                     onClick={() => onCancelEdit(roundId, m.id)}
                 >

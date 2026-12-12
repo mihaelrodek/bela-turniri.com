@@ -35,6 +35,12 @@ export type PairShort = {
     claimUrl?: string;
     /** ISO stamp of a soft delete — set only on rows of the organiser's "Obrisani parovi" list. */
     deletedAt?: string | null;
+    /** ISO stamp of the moment the pair went out; null/absent while in play. Orders "Eliminirani". */
+    eliminatedAt?: string | null;
+    /** "Izbaci par" (2026-12-12): set while the organiser has the pair taken out of a running tournament. */
+    withdrawnAt?: string | null;
+    /** Newest round's number at withdrawal — "Vrati u turnir" only while no newer round exists. */
+    withdrawnRound?: number | null;
 };
 
 // Local-only helper for brand-new rows before the server assigns an id.

@@ -307,6 +307,9 @@ public class TournamentLifecycleService {
         for (var p : pairRepo.findByTournament_Id(t.getId())) {
             p.setWins(0);
             p.setLosses(0);
+            // Withdrawals go with the bracket: nothing is left to have left.
+            p.setWithdrawnAt(null);
+            p.setWithdrawnRound(null);
             p.setEliminated(false);
             p.changeExtraLives(0);
         }

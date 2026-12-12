@@ -1,3 +1,5 @@
+import { LIMITS } from "@bela/protocol"
+import { useMyProfile } from "../../hooks/useMyProfile"
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
 import type { ClientMessage, Reaction } from "@bela/protocol"
 import { useAuth } from "../../auth/authContextValue"
@@ -78,6 +80,35 @@ export function useGameSocket(options: UseGameSocketOptions = {}): GameSocket {
     // option never churns the connection.
     const table = !sticky && roomId !== undefined
     const retainerRef = useRef<Retainer>({ roomId: wantRoomId, lobby, mock, active, table })
+
+    /* Who the offline table should seat (2026-12-12): with no network there is
+       no `hello.ok` to learn the account's name and face from, so whatever
+       this device already knows is left where `offlineGameServer` reads it.
+       The profile when it is loaded; otherwise the Firebase name, and only
+       when nothing is stored for this account yet. Declared BEFORE the auth
+       effect so it has run by the time a connection is opened. */
+    const profile = useMyProfile().data
+    const firebaseName = user?.displayName ?? null
+    useEffect(() => {
+        if (!uid) return
+        try {
+            const key = "bela:game:lastMe:v1"
+            if (profile) {
+                const name = (profile.gameName || profile.displayName || firebaseName || "").trim()
+                if (name) localStorage.setItem(key, JSON.stringify({
+                    uid, name: name.slice(0, LIMITS.playerNameMax), avatarPreset: profile.avatarPreset ?? null,
+                }))
+                return
+            }
+            const stored = JSON.parse(localStorage.getItem(key) ?? "null") as { uid?: string } | null
+            if (stored?.uid === uid || !firebaseName) return
+            localStorage.setItem(key, JSON.stringify({
+                uid, name: firebaseName.trim().slice(0, LIMITS.playerNameMax), avatarPreset: null,
+            }))
+        } catch {
+            // Storage blocked: the offline table uses a plain name.
+        }
+    }, [uid, profile, firebaseName])
 
     useEffect(() => {
         setAuth(uid, async () => userRef.current?.getIdToken())

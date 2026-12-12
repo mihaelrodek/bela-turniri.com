@@ -255,6 +255,29 @@ export async function buyExtraLife(tournamentUuid: string, pairId: number): Prom
     return data
 }
 
+/**
+ * "Izbaci par": take a pair that left out of a running tournament. The bare
+ * 409 codes are mapped by the caller, so the interceptor stays quiet on 409.
+ */
+export async function withdrawPair(uuid: string, pairId: number): Promise<PairShort> {
+    const { data } = await http.post<PairShort>(
+        `/tournaments/${uuid}/pairs/${pairId}/withdraw`,
+        undefined,
+        { successMessage: t("tournament.pairs.withdraw.done"), silentErrorStatuses: [409] },
+    )
+    return data
+}
+
+/** "Vrati u turnir": put a withdrawn pair back (until the next round is drawn). */
+export async function reinstatePair(uuid: string, pairId: number): Promise<PairShort> {
+    const { data } = await http.post<PairShort>(
+        `/tournaments/${uuid}/pairs/${pairId}/reinstate`,
+        undefined,
+        { successMessage: t("tournament.pairs.withdraw.reinstated"), silentErrorStatuses: [409] },
+    )
+    return data
+}
+
 export async function finishTournament(uuid: string): Promise<TournamentDetails> {
     // 409 means the backend refused on a business rule (a round still open,
     // more than one pair still active, the tournament already finished). The

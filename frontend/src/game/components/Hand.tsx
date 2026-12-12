@@ -4,7 +4,10 @@ import { keyframes } from "@emotion/react"
 import type { Card } from "@bela/protocol"
 import type { Phase } from "@bela/engine"
 import { useTranslation } from "../../i18n"
-import { CARD_METRICS, MADJARICA_HEIGHT, isHungarianDeck, sortHandForDisplay } from "../util/cards"
+import { FaSnowflake } from "react-icons/fa"
+import { CARD_METRICS, MADJARICA_HEIGHT, SUITS, isHungarianDeck, sortHandForDisplay } from "../util/cards"
+import { useWinterMode } from "../../winter/winterMode"
+import SuitGlyph from "./SuitGlyph"
 import { useGamePrefs } from "../hooks/useGamePrefs"
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion"
 import PlayingCard, { CardBack } from "./PlayingCard"
@@ -191,6 +194,10 @@ function writeStoredLayout(layoutKey: string, order: readonly Card[]): void {
     }
 }
 
+/** Frost blue of the winter marks — the same seasonal constant the avatar
+ *  picker's holiday ring uses; deliberately not a theme token. */
+const FROST = "#8CC4E8"
+
 export default function Hand({
     cards,
     legal,
@@ -229,6 +236,7 @@ export default function Hand({
     const { t } = useTranslation()
     const [prefs] = useGamePrefs()
     const reducedMotion = usePrefersReducedMotion() || prefs.reduceMotion
+    const winter = useWinterMode().on
     const fan = layout === "fan"
     const breakpointSize: HandCardSize = useBreakpointValue<HandCardSize>(HAND_CARD_SIZE) ?? "sm"
     // The fan is drawn at `sm` and zoomed (`--hand-k`), whatever the width.
@@ -574,13 +582,31 @@ export default function Hand({
                                     rounded={CARD_METRICS[cardSize].radius}
                                     borderWidth="1.5px"
                                     borderColor="border.emphasized"
-                                    bg="transparent"
+                                    // No longer a bare outline (2026-12-12,
+                                    // owner: "da nije ovako prazno"): a faint
+                                    // fill and one suit mark per slot, the four
+                                    // suits in turn. With "Zimski ugođaj" on
+                                    // the mark is a snowflake on an icy tint.
+                                    bg={winter ? undefined : "bg.muted"}
+                                    display="grid"
+                                    placeItems="center"
+                                    css={winter ? { background: `${FROST}14`, borderColor: `${FROST}99` } : undefined}
                                     // An empty slot in the fan is invisible: a
                                     // row of outlines under a held hand reads
                                     // as cards that are missing, not as room.
                                     visibility={fan ? "hidden" : undefined}
                                     aria-hidden="true"
-                                />
+                                >
+                                    {winter ? (
+                                        <Box color={FROST} opacity={0.55} lineHeight="0">
+                                            <FaSnowflake size={Math.round(cardWidth * 0.42)} />
+                                        </Box>
+                                    ) : (
+                                        <Box opacity={0.22} lineHeight="0" css={{ filter: "saturate(0.6)" }}>
+                                            <SuitGlyph suit={SUITS[index % SUITS.length]} size={Math.round(cardWidth * 0.42)} />
+                                        </Box>
+                                    )}
+                                </Box>
                             )}
                         </Box>
                         {/* The card is out (2026-10-13, owner): its slot

@@ -229,7 +229,13 @@ public class RoundService {
                 Matches fin = newMatch(t, round, 1, everyone.get(fr.fin().pair1Id()), everyone.get(fr.fin().pair2Id()));
                 fin.setKind(MatchKind.FINAL);
                 rows.add(fin);
-                if (fr.thirdPlace() != null) {
+                // No third-place table for a pair that left ("Izbaci par"):
+                // the match could never be played, and 3rd stays for the
+                // organiser's podium editor.
+                boolean thirdPlayable = fr.thirdPlace() != null
+                        && everyone.get(fr.thirdPlace().pair1Id()).getWithdrawnAt() == null
+                        && everyone.get(fr.thirdPlace().pair2Id()).getWithdrawnAt() == null;
+                if (thirdPlayable) {
                     // Both semifinal losers are eliminated and stay so: this
                     // match never touches the pairs (see MatchKind).
                     Matches third = newMatch(t, round, 2,
@@ -1075,6 +1081,17 @@ public class RoundService {
         round.setNumber(number);
         round.setStatus(RoundStatus.IN_PROGRESS);
         roundsRepo.save(round);
+        // This round is drawn without the withdrawn pairs, so none of them may
+        // be put back into it. "Vrati u turnir" compares round NUMBERS, and a
+        // round reset and drawn again reuses its number — without this a pair
+        // withdrawn in round N could return into a redrawn round N it has no
+        // table in.
+        for (Pairs p : pairsRepo.findByTournament_Id(t.getId())) {
+            if (p.getWithdrawnAt() != null
+                    && (p.getWithdrawnRound() == null || p.getWithdrawnRound() >= number)) {
+                p.setWithdrawnRound(number - 1);
+            }
+        }
         return round;
     }
 
@@ -1195,8 +1212,12 @@ public class RoundService {
         for (Long id : inLeague) {
             Pairs p = byId.get(id);
             if (p == null) continue;
-            if (o.complete() && o.first() != null) {
-                p.setEliminated(!Objects.equals(id, o.first()));
+            Pairs leader = o.first() == null ? null : byId.get(o.first());
+            // A leader that was withdrawn decides nothing: the other two keep
+            // what their own losses give them and play on, instead of all
+            // three going out and leaving nobody in play.
+            if (o.complete() && leader != null && leader.getWithdrawnAt() == null) {
+                p.setEliminated(p.getWithdrawnAt() != null || !Objects.equals(id, o.first()));
             } else {
                 int losses = p.getLosses();
                 p.setEliminated(p.outWith(losses));

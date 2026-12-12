@@ -13,7 +13,7 @@ import { useGameSocket } from "../hooks/useGameSocket"
 import { readGuest, saveGuest } from "../hooks/guestIdentity"
 import PlayingCard from "./PlayingCard"
 import GameOption from "./GameOption"
-import { FiBookOpen, FiFileText, FiInfo, FiLogOut } from "react-icons/fi"
+import { FiBookOpen, FiCoffee, FiFileText, FiFlag, FiInfo, FiLogOut } from "react-icons/fi"
 import { Link } from "react-router-dom"
 import { gameLearnPath, gameLobbyPath, gameRulesPath } from "../../site"
 import { DIALOG_SHORT_LANDSCAPE } from "./dialogFit"
@@ -25,6 +25,9 @@ import ThemeChoice from "../../components/ThemeChoice"
 import LanguagePicker from "../../components/LanguagePicker"
 import { TABLET } from "../../utils/tablet"
 import { useWinterMode } from "../../winter/winterMode"
+import CheatSheet from "./CheatSheet"
+import ReportProblemSheet from "./ReportProblemSheet"
+import { donateAvailable, openDonatePage } from "../../donate"
 
 /**
  * "Ime za igru" — the name this player wears at the card table, which is a
@@ -347,12 +350,15 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
        the NavBar's links took. */
     const showLeave = DESIGN.hideNavInRoom && room != null && room.status === "PLAYING"
     /* Two tabs (2026-10-30, owner): who I am (name, face, language, theme,
-       blocked players) and how the game plays. Opens on the profile tab; a
-       host in a waiting room opens on the game tab, where the room's own
-       settings sit. */
+       blocked players) and how the game plays. In a room — waiting or
+       playing — it opens on the game tab (2026-12-12, owner: at the table the
+       game's settings are what the gear is pressed for); from the lobby on
+       the profile tab. */
     const [tab, setTab] = useState<SettingsTab>("profile")
+    const [cheatOpen, setCheatOpen] = useState(false)
+    const [reportOpen, setReportOpen] = useState(false)
     useEffect(() => {
-        if (open) setTab(canEditRoom ? "game" : "profile")
+        if (open) setTab(room != null ? "game" : "profile")
         // Only on opening: a host who switches tabs must not be thrown back.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open])
@@ -450,6 +456,32 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
                                         </Button>
                                     </HStack>
                                 )}
+                                {/* "Podsjetnik" (the cheat sheet), "Prijavi problem" and, on the web only, "Doniraj" (2026-12-12, owner). */}
+                                <HStack gap="2" align="stretch" wrap="wrap">
+                                    <Button variant="outline" flex="1" minW="0" h="auto" minH="44px" px="3" py="2" rounded="lg"
+                                        justifyContent="flex-start" onClick={() => setCheatOpen(true)}>
+                                        <FiBookOpen />
+                                        <Text fontSize="sm" fontWeight="semibold" whiteSpace="normal" textAlign="start" lineHeight="1.2">
+                                            {t("game.cheat.title")}
+                                        </Text>
+                                    </Button>
+                                    <Button variant="outline" flex="1" minW="0" h="auto" minH="44px" px="3" py="2" rounded="lg"
+                                        justifyContent="flex-start" onClick={() => setReportOpen(true)}>
+                                        <FiFlag />
+                                        <Text fontSize="sm" fontWeight="semibold" whiteSpace="normal" textAlign="start" lineHeight="1.2">
+                                            {t("game.report.title")}
+                                        </Text>
+                                    </Button>
+                                    {donateAvailable() && (
+                                        <Button variant="outline" flex="1" minW="0" h="auto" minH="44px" px="3" py="2" rounded="lg"
+                                            justifyContent="flex-start" title={t("common.donate.settingsRowHint")} onClick={() => openDonatePage()}>
+                                            <FiCoffee />
+                                            <Text fontSize="sm" fontWeight="semibold" whiteSpace="normal" textAlign="start" lineHeight="1.2">
+                                                {t("common.donate.settingsRow")}
+                                            </Text>
+                                        </Button>
+                                    )}
+                                </HStack>
                                 <GameOption label={t("game.settings.alwaysReady")} hint={t("game.settings.alwaysReadyHint")}
                                     checked={prefs.alwaysReady} onChange={(alwaysReady) => setPrefs({ alwaysReady })} />
                                 <GameOption label={t("game.settings.sound")} checked={prefs.sound} onChange={(sound) => setPrefs({ sound })} />
@@ -513,8 +545,18 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
                     </>
     )
 
+    // Once for both the phone sheet and the dialog, outside their frames, so
+    // they stay mounted (and visible) whichever tab is showing.
+    const helperSheets = (
+        <>
+            <CheatSheet open={cheatOpen} onClose={() => setCheatOpen(false)} room={room} />
+            <ReportProblemSheet open={reportOpen} onClose={() => setReportOpen(false)} room={room} />
+        </>
+    )
+
     if (phoneSheet) {
         return (
+            <>
             <BottomSheet open={open} onOpenChange={(next) => { if (!next) onClose() }}
                 // No snap points and no drag on the content (2026-10-28,
                 // owner: "čudno je scrollanje"): resting at 55 % left the
@@ -522,13 +564,23 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
                 // every swipe was both a scroll and a sheet drag. The sheet
                 // now opens at its content's height (capped below the status
                 // bar), the body scrolls on its own, the grabber drags.
-                contentDraggable={false}>
+                //
+                // The whole sheet drags again (2026-12-12, owner: only the
+                // grabber "nije prirodno"). What was wrong in October was the
+                // snap point, not the drag: the drawer only takes a downward
+                // pull when the list under the finger is already at its top
+                // (zag `preventDragOnScroll`, on by default) — anywhere else
+                // the same gesture scrolls.
+                >
                 {parts}
             </BottomSheet>
+            {helperSheets}
+            </>
         )
     }
 
     return (
+        <>
         <Dialog.Root open={open} onOpenChange={(e) => { if (!e.open) onClose() }} placement="center" scrollBehavior="inside">
             <Portal>
                 <Dialog.Backdrop backdropFilter="blur(6px)" />
@@ -541,5 +593,7 @@ export default function GameSettingsSheet({ open, onClose, room, isHost = false,
                 </Dialog.Positioner>
             </Portal>
         </Dialog.Root>
+        {helperSheets}
+        </>
     )
 }

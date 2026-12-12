@@ -947,6 +947,37 @@ public class TournamentController {
     }
 
     /**
+     * Organiser/admin: "Izbaci par" — take a pair that left out of a running
+     * tournament. 409 TOURNAMENT_NOT_STARTED / PAIR_ALREADY_ELIMINATED.
+     */
+    @POST
+    @Path("/{uuid}/pairs/{pairId}/withdraw")
+    @Authenticated
+    @Transactional
+    public PairDto withdrawPair(
+            @PathParam("uuid") String uuid,
+            @PathParam("pairId") Long pairId
+    ) {
+        return pairService.withdraw(access.loadForEdit(uuid), pairId);
+    }
+
+    /**
+     * Organiser/admin: "Vrati u turnir" — put a withdrawn pair back, only
+     * until the next round is drawn. 409 TOURNAMENT_NOT_STARTED /
+     * PAIR_NOT_WITHDRAWN / NEXT_ROUND_STARTED.
+     */
+    @POST
+    @Path("/{uuid}/pairs/{pairId}/reinstate")
+    @Authenticated
+    @Transactional
+    public PairDto reinstatePair(
+            @PathParam("uuid") String uuid,
+            @PathParam("pairId") Long pairId
+    ) {
+        return pairService.reinstate(access.loadForEdit(uuid), pairId);
+    }
+
+    /**
      * Soft-delete a tournament. Admin-only — non-admins (even the creator)
      * can't trigger this because deleting a tournament wipes it from every
      * other user's history view, which is a heavier action than editing.

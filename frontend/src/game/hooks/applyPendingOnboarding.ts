@@ -2,6 +2,7 @@ import { loadFirebaseAuth } from "../../firebase"
 import { getProfile, syncProfile, updateProfile } from "../../api/userMe"
 import { learnIdentity, saveLearnAnswer, type LearnAnswer } from "../learn/learnStorage"
 import { clearPendingOnboarding, readPendingOnboarding, savePendingOnboarding } from "./onboardingPending"
+import { send as sendToGame } from "../gameConnection"
 
 /**
  * How far apart Firebase may stamp an account's creation and its latest
@@ -42,8 +43,9 @@ let inFlight: Promise<LearnAnswer | null> | null = null
  * Carry the first-run choices over to the account that just signed in
  * (2026-10-28).
  *
- * The name fills a GAP only: it is used when the provider gave none (Apple's
- * "hide my name", a bare e-mail sign-up). The face is applied when the
+ * The name becomes the account's display name only where the provider gave
+ * none (Apple's "hide my name", a bare e-mail sign-up); where it did, a NEW
+ * account still gets the typed name as its game name (see below). The face is applied when the
  * account has neither a photo nor a preset, OR when the account was created
  * by this very sign-in (2026-11-10, review). The second case is the common
  * one: the backend hands every new profile row a default face
@@ -85,9 +87,20 @@ async function run(uid: string): Promise<LearnAnswer | null> {
             // belongs to nobody we can see, keep it for the next sign-in.
             return pending.learn
         }
-        if (!current.displayName?.trim() && pending.name.trim()) {
-            await fb.updateProfile(current, { displayName: pending.name.trim() })
-            await syncProfile(pending.name.trim())
+        const typed = pending.name.trim()
+        if (!current.displayName?.trim() && typed) {
+            await fb.updateProfile(current, { displayName: typed })
+            await syncProfile(typed)
+        } else if (typed && typed !== current.displayName?.trim() && isFreshAccount(current.metadata)) {
+            /* The provider DID give a name (Google's "Ime Prezime"), but the
+               player typed a nickname for the table a minute ago (2026-12-12,
+               owner: they sat down under their full Google name instead). An
+               account created by this sign-in gets the typed one as its game
+               name — the same `profile.setName` the settings sheet sends; the
+               account's own display name stays the provider's. An existing
+               account keeps whatever it already plays under. Queued until the
+               socket has greeted as this user (`send`). */
+            sendToGame({ t: "profile.setName", name: typed })
         }
         const profile = await getProfile()
         const unset = !profile.avatarUrl && !profile.avatarPreset

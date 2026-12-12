@@ -62,6 +62,12 @@ public class RepassageService {
                 .filter(x -> Objects.equals(x.getTournament().getId(), t.getId()))
                 .orElseThrow(() -> new NoSuchElementException(messages.t("pair.notFound")));
 
+        // A pair that left ("Izbaci par") is brought back with "Vrati u
+        // turnir", never by a bought life. The SPA hides the button.
+        if (p.getWithdrawnAt() != null) {
+            throw hr.mrodek.apps.bela_turniri.errors.ApiCodes.conflict("PAIR_WITHDRAWN");
+        }
+
         // One life always; a second only when the organiser priced one
         // ("Drugi repasaž" filled in on the tournament form).
         int lives = p.getExtraLives();

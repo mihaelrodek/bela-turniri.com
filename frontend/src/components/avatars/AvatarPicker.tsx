@@ -1,5 +1,7 @@
-import { Box, SimpleGrid } from "@chakra-ui/react"
+import { useState } from "react"
+import { Box, Button, SimpleGrid, VStack } from "@chakra-ui/react"
 import { FaSnowflake } from "react-icons/fa"
+import { FiChevronDown, FiChevronUp } from "react-icons/fi"
 import { useTranslation } from "../../i18n"
 import { isWinterSeason } from "../../winter/winterMode"
 import { HOLIDAY_AVATAR_IDS, pickableAvatarIds, type AvatarId } from "./avatarArt"
@@ -34,15 +36,31 @@ export default function AvatarPicker({ value, onChange, size = "56px", label }: 
     const { t } = useTranslation()
     const groupLabel = label ?? t("profile.avatar.pickerLabel")
 
+    /* Three rows, then "Vidi više" (2026-12-12, owner). The grid has 4 / 6 / 8
+       columns by breakpoint, so "three rows" is 12 / 18 / 24 faces: a face
+       past the cut is hidden per breakpoint in CSS, and the button shows only
+       where something is actually cut. Opens expanded when the current pick
+       would otherwise be hidden. */
+    const ids = pickableAvatarIds(isWinterSeason(), value)
+    const ROWS = 3
+    const COLS = { base: 4, sm: 6, md: 8 } as const
+    const [expanded, setExpanded] = useState(() => {
+        const at = value ? ids.indexOf(value as AvatarId) : -1
+        return at >= ROWS * COLS.base
+    })
+    const cut = (i: number, cols: number) => !expanded && i >= ROWS * cols
+    const hasMore = (cols: number) => ids.length > ROWS * cols
+
     return (
+        <VStack align="stretch" gap="2">
         <SimpleGrid
             role="radiogroup"
             aria-label={groupLabel}
-            columns={{ base: 4, sm: 6, md: 8 }}
+            columns={COLS}
             gap="2"
         >
             {/* Holiday faces join the grid in the winter season only. */}
-            {pickableAvatarIds(isWinterSeason(), value).map((id) => {
+            {ids.map((id, i) => {
                 const selected = value === id
                 const holiday = HOLIDAY_AVATAR_IDS.includes(id)
                 return (
@@ -65,7 +83,11 @@ export default function AvatarPicker({ value, onChange, size = "56px", label }: 
                            face at every picker size. */
                         boxSize={`calc(${size} + 14px)`}
                         justifySelf="center"
-                        display="grid"
+                        display={{
+                            base: cut(i, COLS.base) ? "none" : "grid",
+                            sm: cut(i, COLS.sm) ? "none" : "grid",
+                            md: cut(i, COLS.md) ? "none" : "grid",
+                        }}
                         placeItems="center"
                         rounded="full"
                         lineHeight="0"
@@ -119,5 +141,21 @@ export default function AvatarPicker({ value, onChange, size = "56px", label }: 
                 )
             })}
         </SimpleGrid>
+        <Button
+            size="xs"
+            variant="ghost"
+            alignSelf="center"
+            aria-expanded={expanded}
+            display={{
+                base: hasMore(COLS.base) ? "inline-flex" : "none",
+                sm: hasMore(COLS.sm) ? "inline-flex" : "none",
+                md: hasMore(COLS.md) ? "inline-flex" : "none",
+            }}
+            onClick={() => setExpanded((v) => !v)}
+        >
+            {expanded ? <FiChevronUp /> : <FiChevronDown />}
+            {t(expanded ? "profile.avatar.showLess" : "profile.avatar.showMore")}
+        </Button>
+        </VStack>
     )
 }

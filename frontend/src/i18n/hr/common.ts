@@ -393,6 +393,13 @@ export const common = {
     "cover.them": "ONI",
     "winter.toggle": "Zimski ugođaj",
     "winter.toggleHint": "Snijeg i zimske karte. Vrijedi na ovom uređaju.",
+    "donate.title": "Sviđa ti se igra?",
+    "donate.body": "{site} je besplatan i bez reklama. Ako želiš, možeš nas počastiti kavom i pomoći da tako ostane.",
+    "donate.action": "Doniraj",
+    "donate.later": "Možda kasnije",
+    "donate.never": "Ne prikazuj više",
+    "donate.settingsRow": "Podrži nas donacijom",
+    "donate.settingsRowHint": "Počasti nas kavom. Otvara se Ko-fi stranica.",
     // --- Holiday greetings (holiday/HolidayOverlay.tsx, 2026-12-02) -------
     "holiday.christmas.title": "Sretan Božić!",
     "holiday.christmas.body": "{site} želi svim pripadnicima katoličke vjeroispovijesti sretan i blagoslovljen Božić.",

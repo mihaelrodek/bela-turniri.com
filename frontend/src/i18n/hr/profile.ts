@@ -110,6 +110,8 @@ export const profile = {
     "edit.phonePublicHint": "Isključeno: broj vide samo ti. Uključeno: vide ga prijavljeni korisnici koji otvore tvoj profil.",
     /* ─── Avatari (likovi umjesto fotografije) ──────────────── */
     "avatar.pickerLabel": "Izaberi lik",
+    "avatar.showMore": "Vidi više",
+    "avatar.showLess": "Vidi manje",
     "avatar.dialogTitle": "Profilna slika",
     "avatar.usePhotoAgain": "Koristi ovu fotografiju",
     "avatar.photoHint": "Uploadaj vlastitu sliku i izreži je u krug.",

@@ -104,8 +104,15 @@ export default function TurnProgressBar({
                 h={large ? "8px" : "6px"}
                 rounded="full"
                 borderWidth="1px"
-                borderColor={active ? (countdown.urgent ? "danger" : "brand.300") : "border.subtle"}
-                bg={active ? (countdown.urgent ? "red.subtle" : "brand.subtle") : "transparent"}
+                // Readable in both themes (2026-12-12, owner: the outline was
+                // all but invisible on the dark table and weak on the light
+                // one). The running clock's edge is the pair's own ink
+                // (`brand.fg`, which has a light and a dark value) instead of
+                // the fixed `brand.300`; the idle track is a filled groove
+                // with an emphasised edge instead of a bare `border.subtle`
+                // hairline on nothing.
+                borderColor={active ? (countdown.urgent ? "danger" : TEAM.us) : "border.emphasized"}
+                bg={active ? (countdown.urgent ? "red.subtle" : "brand.subtle") : "bg.muted"}
                 overflow="hidden"
                 transition={reducedMotion ? "none" : "border-color 150ms ease, background-color 150ms ease"}
                 animation={active && countdown.urgent && !reducedMotion ? `${URGENT_BLINK} 0.8s ease-in-out infinite` : undefined}

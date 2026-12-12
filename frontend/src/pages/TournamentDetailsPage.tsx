@@ -49,6 +49,8 @@ import ThreePairsDialog from "./tournament/dialogs/ThreePairsDialog"
 import DrawRevealDialog from "./tournament/dialogs/DrawRevealDialog"
 import { lastLossRoundByPair as lastLossRounds, roundBlocksTournamentFinish, stageAllowsLife } from "../utils/bracketStage"
 import BracketSection from "./tournament/sections/BracketSection"
+import ConnectionBanner from "../components/ConnectionBanner"
+import { demoOfferPending, markDemoOfferDone } from "../utils/demoOffer"
 import DetailsSection from "./tournament/sections/DetailsSection"
 import PairsSectionContainer from "./tournament/sections/PairsSectionContainer"
 import RulesSection from "./tournament/sections/RulesSection"
@@ -303,6 +305,21 @@ export default function TournamentDetailsPage() {
         return () => window.cancelAnimationFrame(id)
     }, [targetMatchId, rounds, setTab, setCollapsedRounds])
 
+    /* ---------- "Proći demo?" — asked once (2026-12-12, owner) ----------
+       An organiser new to the app gets the question the first time they open
+       Parovi on a tournament that has not started, or press "Startaj turnir".
+       "start" remembers that the start dialog must open if they decline. */
+    const [demoOffer, setDemoOffer] = useState<null | "pairs" | "start">(null)
+    const notStartedYet = !!t && t.status !== "STARTED" && t.status !== "FINISHED"
+    useEffect(() => {
+        if (!canEditTournament) return
+        // The guided tour switches tabs itself; never ask on top of it.
+        if (tourForceRun) return
+        // Found the demo by themselves: nothing left to offer.
+        if (tab === "demo") markDemoOfferDone()
+        else if (tab === "pairs" && notStartedYet && demoOfferPending()) setDemoOffer("pairs")
+    }, [tab, canEditTournament, notStartedYet, tourForceRun])
+
     /* ---------- Derivations that need pairs AND rounds ---------- */
 
     /**
@@ -313,7 +330,16 @@ export default function TournamentDetailsPage() {
      */
     const pairsView = useMemo(() => {
         const activePairs = pairs.filter((p) => !p.isEliminated)
-        const eliminatedPairs = pairs.filter((p) => p.isEliminated)
+        // Most recently out first (2026-12-12, owner). Rows cached before
+        // `eliminatedAt` existed sort last, by id.
+        const outAt = (p: PairShort) => (p.eliminatedAt ? Date.parse(p.eliminatedAt) || 0 : 0)
+        const eliminatedPairs = pairs
+            .filter((p) => p.isEliminated)
+            // Withdrawn pairs ("Izbačen") lead the list, ahead of the eliminated.
+            .sort((a, b) =>
+                Number(!!b.withdrawnAt) - Number(!!a.withdrawnAt)
+                || outAt(b) - outAt(a)
+                || b.id - a.id)
         const finished = t?.status === "FINISHED"
         const secondName = t?.secondPlaceName ?? null
         const thirdName = t?.thirdPlaceName ?? null
@@ -379,6 +405,8 @@ export default function TournamentDetailsPage() {
     const isLifeEligible = useCallback((p: PairShort) =>
         typeof p.id === "number"
         && p.id > 0
+        // A pair that left comes back through "Vrati u turnir", not a life.
+        && !p.withdrawnAt
         // A life answers the loss that knocked the pair out: the first
         // after one loss, the second (if the tournament sells one) after two.
         && livesOf(p) < maxLives
@@ -386,6 +414,24 @@ export default function TournamentDetailsPage() {
         && !nextRoundAlreadyStarted(p.id)
         && stageAllowsLife(repassageUntil, p.id, rounds, activeIds),
     [nextRoundAlreadyStarted, repassageUntil, rounds, activeIds, maxLives])
+
+    /** Pairs the organiser can sell a life to right now — the Ždrijeb tab
+     *  points at the Parovi tab while there are any (2026-12-12, owner). */
+    const lifeEligiblePairs = useMemo(
+        () => (canEditTournament && t?.status === "STARTED"
+            ? pairs.filter((p) => p.isEliminated && !p.pendingApproval && isLifeEligible(p))
+            : []),
+        [canEditTournament, t?.status, pairs, isLifeEligible],
+    )
+
+    /** "Vrati u turnir": only while the tournament runs and no round newer
+     *  than the one the pair left in exists (same rule as the backend). */
+    const tournamentStatus = t?.status
+    const canReinstatePair = useCallback((p: PairShort) =>
+        tournamentStatus === "STARTED"
+        && !!p.withdrawnAt
+        && !rounds.some((r) => r.number > (p.withdrawnRound ?? 0)),
+    [tournamentStatus, rounds])
 
     /**
      * "Završi turnir" is only offered when:
@@ -597,6 +643,9 @@ export default function TournamentDetailsPage() {
                 )}
 
                 <Box flex="1" minW="0">
+                    {/* No connection / unsaved results, in red, above every
+                        section (2026-12-12, owner). Organiser only. */}
+                    {!loading && t && canEditTournament && <ConnectionBanner tournamentUuid={uuid} alias={t.uuid} rounds={rounds} pairById={pairById} />}
                     {/* Phone / tablet twin of the sidebar's results card. Only
                         on Detalji: repeated above every section it would push a
                         screenful of podium in front of the actual content. */}
@@ -685,6 +734,9 @@ export default function TournamentDetailsPage() {
                             onTogglePaid={pairsEd.onTogglePaid}
                             onStagePaid={pairsEd.stageTempPairPaid}
                             isLifeEligible={isLifeEligible}
+                            canReinstatePair={canReinstatePair}
+                            withdrawingPairId={pairsEd.withdrawingPairId}
+                            onSetPairWithdrawn={pairsEd.setPairWithdrawn}
                             onOpenPairInfo={setInfoPairId}
                             onSelfRegisterClick={() => {
                                 // Anonymous visitors are no longer bounced to
@@ -780,9 +832,10 @@ export default function TournamentDetailsPage() {
                             t={t}
                             rounds={rounds}
                             collapsedRounds={collapsedRounds}
-                            setCollapsedRounds={setCollapsedRounds}
                             sortedMatchesByRound={roundsCtl.sortedMatchesByRound}
                             pairById={pairById}
+                            lifeEligiblePairs={lifeEligiblePairs}
+                            onOpenPairs={() => setTab("pairs")}
                             canEditTournament={canEditTournament}
                             viewerUid={user?.uid}
                             autoOpenBillId={billMatchIdFromUrl}
@@ -795,7 +848,10 @@ export default function TournamentDetailsPage() {
                             canStart={canStart}
                             startBlockedReason={startBlockedReason}
                             startingTournament={roundsCtl.startingTournament}
-                            onStartTournament={roundsCtl.onAskStartTournament}
+                            onStartTournament={() => {
+                                if (demoOfferPending()) setDemoOffer("start")
+                                else roundsCtl.onAskStartTournament()
+                            }}
                             canFinishTournament={canFinishTournament}
                             finishingTournament={roundsCtl.finishingTournament}
                             onFinishTournament={roundsCtl.onFinishTournament}
@@ -943,6 +999,24 @@ export default function TournamentDetailsPage() {
                 </Suspense>
             )}
 
+            <ConfirmDialog
+                open={demoOffer != null}
+                title={tr("tournament.demoOffer.title")}
+                description={tr("tournament.demoOffer.description")}
+                confirmLabel={tr("tournament.demoOffer.yes")}
+                cancelLabel={tr(demoOffer === "start" ? "tournament.demoOffer.noStart" : "tournament.demoOffer.no")}
+                onConfirm={() => {
+                    markDemoOfferDone()
+                    setDemoOffer(null)
+                    setTab("demo")
+                }}
+                onCancel={() => {
+                    const from = demoOffer
+                    markDemoOfferDone()
+                    setDemoOffer(null)
+                    if (from === "start") roundsCtl.onAskStartTournament()
+                }}
+            />
             {/* Detail-page tour. Runs in exactly two situations:
                   - as a continuation when the user arrives from the list tour
                     (TOUR_RESUME_DETAIL_KEY in sessionStorage, read into

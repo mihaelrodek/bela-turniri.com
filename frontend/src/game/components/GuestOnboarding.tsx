@@ -552,7 +552,10 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                                 <Button colorPalette="brand" size="xl" onClick={() => go(1)}>
                                     {t("game.onboarding.start")}
                                 </Button>
-                                <Button asChild variant="ghost" size="lg">
+                                {/* Asked up front, as a real button (2026-12-12,
+                                    owner): a returning player must not walk the
+                                    whole setup to find the sign-in at its end. */}
+                                <Button asChild variant="outline" size="xl">
                                     <Link to="/prijava" state={{ from: location }}>{t("game.onboarding.haveAccount")}</Link>
                                 </Button>
                             </VStack>

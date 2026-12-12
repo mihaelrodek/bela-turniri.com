@@ -13,6 +13,7 @@ import {
     Menu,
     Portal,
     Slider,
+    Spinner,
     Stack,
     Text,
     VStack,
@@ -728,6 +729,23 @@ export default function TournamentsPage() {
     }
 
     const finishedHasMore = finished.length < finishedTotal
+
+    /* Infinite scroll for the finished list: a sentinel under the grid asks
+       for the next page while it is still ~800 px below the viewport. The
+       observer is rebuilt whenever a page lands, so a sentinel that is still
+       in range after the new cards arrive fires again. */
+    const finishedSentinelRef = useRef<HTMLDivElement | null>(null)
+    const loadMoreFinishedRef = useRef(loadMoreFinished)
+    loadMoreFinishedRef.current = loadMoreFinished
+    useEffect(() => {
+        const node = finishedSentinelRef.current
+        if (!node || !finishedHasMore || typeof IntersectionObserver === "undefined") return
+        const observer = new IntersectionObserver((entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) loadMoreFinishedRef.current()
+        }, { rootMargin: "800px 0px" })
+        observer.observe(node)
+        return () => observer.disconnect()
+    }, [finishedHasMore, finished.length, loadingMoreFinished])
 
     /* Idle-prefetch the next "Učitaj više" page: once the current page has
        settled, quietly fetch the next-bigger page and warm its poster
@@ -1830,25 +1848,13 @@ export default function TournamentsPage() {
                             poster images are already warmed in the background
                             (see the idle-prefetch effect above finishedHasMore),
                             so this click rarely shows its own loading spinner. */}
+                        {/* No button any more (2026-12-12, owner): the next
+                            page loads by itself well before the end of the
+                            list scrolls into view. The sentinel keeps a little
+                            height so the spinner does not move the footer. */}
                         {finishedHasMore && (
-                            <HStack justify="center" mt="5">
-                                <Button
-                                    size="md"
-                                    variant="outline"
-                                    colorPalette="brand"
-                                    rounded="full"
-                                    px="6"
-                                    borderWidth="1.5px"
-                                    bg="bg.panel"
-                                    shadow="xs"
-                                    _hover={{ bg: "brand.subtle", shadow: "sm" }}
-                                    css={{ "& svg": { transition: "transform 0.15s ease" }, "&:hover svg": { transform: "translateY(1px)" } }}
-                                    onClick={loadMoreFinished}
-                                    loading={loadingMoreFinished}
-                                >
-                                    {tt("pages.tournaments.loadMore", { count: finishedTotal - finished.length })}
-                                    <FiChevronDown />
-                                </Button>
+                            <HStack ref={finishedSentinelRef} justify="center" mt="5" minH="32px" aria-busy={loadingMoreFinished}>
+                                {loadingMoreFinished && <Spinner size="sm" color="fg.muted" />}
                             </HStack>
                         )}
                     </>

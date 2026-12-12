@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref } from "react"
+import { useRef, useState, type ReactNode, type Ref } from "react"
 import { Box, Flex, HStack, Text, VStack, chakra } from "@chakra-ui/react"
 import { FiList } from "react-icons/fi"
 import type { PlayerView, RoomState, Seat } from "@bela/protocol"
@@ -6,7 +6,7 @@ import type { Team } from "@bela/engine"
 import { useTranslation } from "../../i18n"
 import { teamOf } from "../util/seats"
 import { useSettledScore } from "../hooks/useSettledScore"
-import SuitGlyph from "./SuitGlyph"
+import DealHistoryCard from "./DealHistoryCard"
 import TrumpBadge, { type TrumpGlyphState } from "./TrumpBadge"
 import { INK, INK_MUTED, SHORT, TEAM, type TeamSide } from "./tableStyles"
 
@@ -69,6 +69,9 @@ function seatName(seats: RoomState["seats"], seat: Seat, fallback: string): stri
     return occupant.kind === "BOT" ? occupant.name : occupant.user.name
 }
 
+/** The header row's height, where a tap is never "this pair's side". */
+const HEADER_BAND_PX = 34
+
 export default function ScoreBoard({
     view,
     seats,
@@ -78,6 +81,8 @@ export default function ScoreBoard({
     noDeclarations = false,
     allowBela = true,
     onBackgroundClick,
+    onTeamClick,
+    historyAt = "start",
     trumpGlyph,
     trumpGlyphRef,
 }: {
@@ -104,33 +109,38 @@ export default function ScoreBoard({
      *  the page uses it to open the declarations (2026-09-21, user request).
      *  Undefined while there is nothing to open. */
     onBackgroundClick?: () => void
+    /** A tap on one PAIR's side of the panel — its left or right third
+     *  (2026-12-12, owner): the page unfolds that pair's declarations out of
+     *  that corner (`TeamDeclarations`). The middle third, and everything
+     *  when this is absent, stays `onBackgroundClick`. */
+    onTeamClick?: (team: Team, side: "us" | "them", panel: DOMRect) => void
+    /** Where the deal-history pill sits in the header row: the panel's
+     *  top-left corner, or the middle — the place "Pregled zvanja" had on the
+     *  room's table until 2026-12-12 (owner). The practice game keeps the
+     *  corner: its header has a title in the middle. */
+    historyAt?: "start" | "center"
 }) {
     const { t } = useTranslation()
     const [open, setOpen] = useState(false)
-    const panelRef = useRef<HTMLDivElement | null>(null)
+    const rootRef = useRef<HTMLDivElement | null>(null)
+    /* Where the score panel is on screen when the history opens: the history
+       is a card OVER it now (2026-12-12, owner — like `TeamDeclarations`),
+       portalled so it can dim the whole table. */
+    const [historyAnchor, setHistoryAnchor] = useState({ top: 0, left: 0, right: 0, height: 0 })
+    const toggleHistory = () => {
+        const rect = rootRef.current?.getBoundingClientRect()
+        if (rect) {
+            setHistoryAnchor({
+                top: rect.top,
+                left: rect.left,
+                right: Math.max(0, window.innerWidth - rect.right),
+                height: rect.height,
+            })
+        }
+        setOpen((v) => !v)
+    }
     const toggleRef = useRef<HTMLButtonElement | null>(null)
 
-    // The history is a popover, so it behaves like one (2026-09-21, "gumb za
-    // povijest ne radi dobro"): a tap anywhere else, or Escape, closes it. It
-    // used to stay open until the chevron was found again — over the table,
-    // on a phone, where the chevron is the smallest thing on the screen.
-    useEffect(() => {
-        if (!open) return
-        const onPointerDown = (event: PointerEvent) => {
-            const target = event.target as Node | null
-            if (target && (panelRef.current?.contains(target) || toggleRef.current?.contains(target))) return
-            setOpen(false)
-        }
-        const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape") setOpen(false)
-        }
-        document.addEventListener("pointerdown", onPointerDown, true)
-        document.addEventListener("keydown", onKeyDown)
-        return () => {
-            document.removeEventListener("pointerdown", onPointerDown, true)
-            document.removeEventListener("keydown", onKeyDown)
-        }
-    }, [open])
 
     const spectator = view.seat === null
     const myTeam: Team = spectator ? "A" : teamOf(view.seat as Seat)
@@ -148,6 +158,7 @@ export default function ScoreBoard({
 
     return (
         <Box
+            ref={rootRef}
             // NO PANEL AT ALL (2026-09-18, user request, third pass): not
             // `{...GLASS}`, no background, no rounded corners, no shadow, no
             // backdrop blur. Every one of those reads as a "box around the
@@ -168,13 +179,26 @@ export default function ScoreBoard({
             // a tap on a control, or inside the history popover, is left to
             // that control; everything else — the numbers, the trump, the
             // empty gaps — opens the declarations.
-            onClick={onBackgroundClick ? (event) => {
+            onClick={onBackgroundClick || onTeamClick ? (event) => {
                 const target = event.target as HTMLElement | null
                 if (target?.closest("button, a, input, [role='dialog']")) return
-                onBackgroundClick()
+                if (onTeamClick) {
+                    const panel = event.currentTarget.getBoundingClientRect()
+                    // The header row belongs to its own controls (history,
+                    // settings): a near miss there must not open the
+                    // declarations (2026-12-12, owner).
+                    if (event.clientY - panel.top < HEADER_BAND_PX) return
+                    const at = panel.width > 0 ? (event.clientX - panel.left) / panel.width : 0.5
+                    // With no background action the two halves are the two
+                    // pairs; with one, the middle third is left to it.
+                    const edge = onBackgroundClick ? 0.36 : 0.5
+                    if (at < edge) { onTeamClick(myTeam, "us", panel); return }
+                    if (at >= 1 - edge) { onTeamClick(theirTeam, "them", panel); return }
+                }
+                onBackgroundClick?.()
             } : undefined}
-            cursor={onBackgroundClick ? "pointer" : undefined}
-            userSelect={onBackgroundClick ? "none" : undefined}
+            cursor={onBackgroundClick || onTeamClick ? "pointer" : undefined}
+            userSelect={onBackgroundClick || onTeamClick ? "none" : undefined}
             px="3"
             // Trimmed on a phone (2026-09-20): the panel was ~135 px of a
             // 796 px column, and every pixel it gives back is a pixel of
@@ -206,8 +230,17 @@ export default function ScoreBoard({
                     ref={toggleRef}
                     type="button"
                     position="absolute"
-                    insetStart="0"
-                    top="0"
+                    {...(historyAt === "center"
+                        ? { insetStart: "50%", transform: "translateX(-50%)" }
+                        : { insetStart: "0" })}
+                    // In the middle it sat flush against the panel's top edge
+                    // (2026-12-12, owner: "previše dira gornji dio"); lowered
+                    // onto the gear's line.
+                    top={historyAt === "center" ? "8px" : "0"}
+                    // Above the header row, which is positioned and comes
+                    // later in the DOM: in the middle it used to lie over this
+                    // pill and swallow the tap.
+                    zIndex={2}
                     display="inline-flex"
                     alignItems="center"
                     gap="1"
@@ -233,10 +266,15 @@ export default function ScoreBoard({
                     aria-label={`${t("game.score.historyTitle")} (${view.history.length})`}
                     title={t("game.score.historyTitle")}
                     aria-expanded={open}
-                    onClick={() => setOpen((v) => !v)}
+                    onClick={toggleHistory}
                 >
                     <FiList aria-hidden="true" />
-                    <Box as="span" fontVariantNumeric="tabular-nums">{view.history.length}</Box>
+                    {/* "Povijest podjela", no count (2026-12-12, owner, third
+                        pass). The practice game's corner pill keeps the
+                        bare number — it has no room for the words. */}
+                    <Box as="span" textTransform="uppercase" letterSpacing="wider" fontVariantNumeric="tabular-nums" whiteSpace="nowrap">
+                        {historyAt === "center" ? t("game.score.historyTitle") : view.history.length}
+                    </Box>
                 </chakra.button>
             )}
             {header}
@@ -328,70 +366,15 @@ export default function ScoreBoard({
                 same edges as the glass panel around it, `left="0" right="0"`,
                 instead of stopping at the inner padding, and its rows carry
                 more type and breathing room to match. */}
-            {open && hasHistory && (
-                <Box
-                    ref={panelRef}
-                    role="dialog"
-                    aria-label={t("game.score.historyTitle")}
-                    position="absolute"
-                    // Exactly from the panel's bottom hairline (2026-10-08,
-                    // owner): the pills moved up into the header row, so
-                    // there is nothing left at the foot to cover and the
-                    // score row above stays whole.
-                    top="100%"
-                    left="0"
-                    right="0"
-                    zIndex={20}
-                    px="3"
-                    py="2.5"
-                    rounded="l2"
-                    bg="bg.opaque"
-                    borderWidth="1px"
-                    borderColor="border"
-                    boxShadow="0 12px 30px rgba(0,0,0,0.28)"
-                    maxH="220px"
-                    overflowY="auto"
-                >
-                    {/* Two unlabeled columns of numbers were guesswork: which
-                        one is mine? The header names them, in the same words
-                        the score row above uses. */}
-                    <HStack gap="2" justify="space-between" pb="1" fontSize="11px" /* was 2xs (10px) — 2026-10-14, HIG review: ≥ 11 pt */ fontWeight="bold" textTransform="uppercase" letterSpacing="wider" color={INK_MUTED}>
-                        <Text>{t("game.score.historyTitle")}</Text>
-                        <HStack gap="2" flexShrink={0}>
-                            <Text minW="34px" textAlign="end" fontFamily="mono">{usLabel}</Text>
-                            <Text minW="34px" textAlign="end" fontFamily="mono">{themLabel}</Text>
-                        </HStack>
-                    </HStack>
-                    {view.history.map((deal) => (
-                        <HStack
-                            key={deal.dealNo}
-                            gap="2"
-                            justify="space-between"
-                            py="1"
-                            fontSize="xs"
-                            color={INK}
-                        >
-                            <HStack gap="1.5" minW="0">
-                                <Text color={INK_MUTED} minW="16px" fontFamily="mono" fontVariantNumeric="tabular-nums">{deal.dealNo}.</Text>
-                                <SuitGlyph suit={deal.trump} size={13} />
-                                <Text color={INK_MUTED} lineClamp={1}>
-                                    {seatName(seats, deal.caller, t("game.seat.empty"))}
-                                </Text>
-                                <Text color={deal.passed ? "brand.fg" : "fg.error"} fontWeight="bold">
-                                    {deal.passed ? t("game.deal.passed") : t("game.deal.fell")}
-                                </Text>
-                            </HStack>
-                            <HStack gap="2" fontFamily="mono" fontVariantNumeric="tabular-nums" flexShrink={0}>
-                                <Text minW="34px" textAlign="end" fontWeight="bold">
-                                    {deal.total[myTeam]}
-                                </Text>
-                                <Text minW="34px" textAlign="end" color={INK_MUTED}>
-                                    {deal.total[theirTeam]}
-                                </Text>
-                            </HStack>
-                        </HStack>
-                    ))}
-                </Box>
+            {hasHistory && (
+                <DealHistoryCard
+                    open={open}
+                    onClose={() => setOpen(false)}
+                    anchor={historyAnchor}
+                    origin={historyAt === "center" ? "top center" : "top left"}
+                    view={view}
+                    seats={seats}
+                />
             )}
         </Box>
     )

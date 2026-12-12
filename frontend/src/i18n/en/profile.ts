@@ -90,6 +90,8 @@ export const profile: ProfileDict = {
     "edit.phonePublicHint": "Off: only you can see the number. On: signed-in users who open your profile can see it.",
     /* ─── Avatars (characters instead of a photo) ─────────────── */
     "avatar.pickerLabel": "Choose a character",
+    "avatar.showMore": "Show more",
+    "avatar.showLess": "Show less",
     "avatar.dialogTitle": "Profile picture",
     "avatar.usePhotoAgain": "Use this photo",
     "avatar.photoHint": "Upload your own picture and crop it to a circle.",

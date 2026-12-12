@@ -86,9 +86,23 @@ public abstract class PairMapper {
             // Soft-delete state is owned by TournamentPairService only; a
             // client payload must never delete or resurrect a row.
             @Mapping(target = "deletedAt",           ignore = true),
-            @Mapping(target = "deletedByUid",        ignore = true)
+            @Mapping(target = "deletedByUid",        ignore = true),
+            // Withdrawal is owned by TournamentPairService (withdraw /
+            // reinstate); eliminatedAt has no setter at all.
+            @Mapping(target = "withdrawnAt",         ignore = true),
+            @Mapping(target = "withdrawnRound",      ignore = true)
     })
     public abstract void updateEntity(@MappingTarget Pairs entity, PairDto dto);
+
+    /**
+     * A withdrawn pair is out whatever the client sent: the bulk save still
+     * maps {@code eliminated} from the payload, and a stale tab's
+     * {@code isEliminated:false} must not put a pair that left back into play.
+     */
+    @AfterMapping
+    protected void keepWithdrawnOut(@MappingTarget Pairs entity) {
+        if (entity.getWithdrawnAt() != null) entity.setEliminated(true);
+    }
 
     /**
      * Enrich an entity into a DTO that also carries submitter + co-owner
@@ -146,7 +160,10 @@ public abstract class PairMapper {
                 includeContactPhone ? e.getContactPhone() : null,
                 null,
                 e.getDeletedAt(),
-                e.getExtraLives()
+                e.getExtraLives(),
+                e.getEliminatedAt(),
+                e.getWithdrawnAt(),
+                e.getWithdrawnRound()
         );
     }
 

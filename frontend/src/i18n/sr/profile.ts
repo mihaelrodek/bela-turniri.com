@@ -88,6 +88,8 @@ export const profile: ProfileDict = {
     "edit.phonePublic": "Prikaži broj na javnom profilu",
     "edit.phonePublicHint": "Isključeno: broj vidiš samo ti. Uključeno: vide ga prijavljeni korisnici koji otvore tvoj profil.",
     "avatar.pickerLabel": "Izaberi lik",
+    "avatar.showMore": "Vidi više",
+    "avatar.showLess": "Vidi manje",
     "avatar.dialogTitle": "Profilna slika",
     "avatar.usePhotoAgain": "Koristi ovu fotografiju",
     "avatar.photoHint": "Otpremi sopstvenu sliku i iseci je u krug.",

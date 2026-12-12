@@ -99,6 +99,10 @@ const GAME_ROUTE_MODULES = [
     // "Nauči kartati belu" (2026-09-29): lessons + the practice game. It needs
     // no server, so with its chunk in the tier it also works offline.
     "src/game/learn/GameLearnPage.tsx",
+    // Offline bela against bots (2026-12-12): reached through a dynamic
+    // import in `gameConnection.ts`, so it is a root of its own — without it
+    // the one thing meant for "no signal" would be missing with no signal.
+    "src/game/offline/offlineGameServer.ts",
     "src/i18n/hr/game.ts",
 ]
 

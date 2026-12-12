@@ -247,4 +247,7 @@
     <!-- 2026-12-07: pairs.extra_lives (second repassage). Append-only. -->
     <include file="db/changelog/pairs_extra_lives.xml" relativeToChangelogFile="false"/>
 
+    <!-- 2026-12-12: pairs.withdrawn_at / withdrawn_round / eliminated_at ("Izbaci par"). Append-only. -->
+    <include file="db/changelog/pairs_withdrawn.xml" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

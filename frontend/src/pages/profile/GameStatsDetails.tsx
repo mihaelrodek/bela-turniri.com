@@ -67,62 +67,76 @@ function Tile({ icon, label, value, sub }: { icon: React.ReactNode; label: strin
     )
 }
 
+/** Places in a form run; the backend sends at most this many. */
+const FORM_SLOTS = 10
+
 /** One run of recent results: oldest on the left, newest on the right — the
  *  way a run is read. A letter in every dot, so the result is never
  *  colour-only; a win green, a loss red (owner, 2026-10-28). The ten dots
  *  share the card's width, so they grow with it instead of sitting in a
  *  corner, and still fit one row on a 360 px phone. */
-function FormRun({ title, empty, games }: {
+function FormRun({ title, games }: {
     title: string
-    empty: string
     games: GameStatsDetailsDto["recentForm"]
 }) {
     const { t } = useTranslation()
     const plural = usePlural()
+    // Always ten places (2026-12-10, owner): the games not played yet are
+    // empty rings on the LEFT, so the newest result stays at the right edge
+    // whether there are three games or ten.
+    const shown = [...games].slice(0, FORM_SLOTS).reverse()
+    const empty = Math.max(0, FORM_SLOTS - shown.length)
     return (
         <Box bg="bg.subtle" rounded="l2" p="3" borderWidth="1px" borderColor="border.subtle" minW="0">
             <Text fontSize="xs" fontWeight="semibold" color="fg.muted" textTransform="uppercase" letterSpacing="wide">{title}</Text>
-            {games.length === 0 ? (
-                <Text fontSize="xs" color="fg.muted" mt="2">{empty}</Text>
-            ) : (
-                <>
+            <Box
+                display="grid"
+                gridTemplateColumns={`repeat(${FORM_SLOTS}, minmax(0, 1fr))`}
+                gap={{ base: "1", sm: "1.5" }}
+                mt="2.5"
+                role="list"
+                aria-label={title}
+            >
+                {Array.from({ length: empty }, (_, i) => (
                     <Box
-                        display="grid"
-                        gridTemplateColumns="repeat(10, minmax(0, 1fr))"
-                        gap={{ base: "1", sm: "1.5" }}
-                        mt="2.5"
-                        role="list"
-                        aria-label={title}
-                    >
-                        {[...games].reverse().map((g) => {
-                            const label = `${g.won ? t("profile.gameStats.formWin") : t("profile.gameStats.formLoss")} · ${formatDate(g.playedAt)} · ${g.targetScore}`
-                            return (
-                                <Flex
-                                    key={g.playedAt}
-                                    role="listitem"
-                                    aria-label={label}
-                                    title={label}
-                                    aspectRatio="1"
-                                    maxW="44px"
-                                    w="full"
-                                    rounded="full"
-                                    align="center"
-                                    justify="center"
-                                    fontSize={{ base: "xs", sm: "sm" }}
-                                    fontWeight="bold"
-                                    bg={g.won ? "brand.solid" : "red.solid"}
-                                    color={g.won ? "brand.contrast" : "red.contrast"}
-                                >
-                                    {g.won ? t("profile.gameStats.formWinShort") : t("profile.gameStats.formLossShort")}
-                                </Flex>
-                            )
-                        })}
-                    </Box>
-                    <Text fontSize="xs" color="fg.muted" mt="2">
-                        {t("profile.gameStats.recentFormHint", { games: plural("profile.gameStats.games", games.length) })}
-                    </Text>
-                </>
-            )}
+                        key={`empty-${i}`}
+                        aria-hidden="true"
+                        aspectRatio="1"
+                        maxW="44px"
+                        w="full"
+                        rounded="full"
+                        borderWidth="1.5px"
+                        borderStyle="dashed"
+                        borderColor="border.emphasized"
+                    />
+                ))}
+                {shown.map((g) => {
+                    const label = `${g.won ? t("profile.gameStats.formWin") : t("profile.gameStats.formLoss")} · ${formatDate(g.playedAt)} · ${g.targetScore}`
+                    return (
+                        <Flex
+                            key={g.playedAt}
+                            role="listitem"
+                            aria-label={label}
+                            title={label}
+                            aspectRatio="1"
+                            maxW="44px"
+                            w="full"
+                            rounded="full"
+                            align="center"
+                            justify="center"
+                            fontSize={{ base: "xs", sm: "sm" }}
+                            fontWeight="bold"
+                            bg={g.won ? "brand.solid" : "red.solid"}
+                            color={g.won ? "brand.contrast" : "red.contrast"}
+                        >
+                            {g.won ? t("profile.gameStats.formWinShort") : t("profile.gameStats.formLossShort")}
+                        </Flex>
+                    )
+                })}
+            </Box>
+            <Text fontSize="xs" color="fg.muted" mt="2">
+                {t("profile.gameStats.recentFormHint", { games: plural("profile.gameStats.games", FORM_SLOTS) })}
+            </Text>
         </Box>
     )
 }
@@ -156,8 +170,8 @@ export default function GameStatsDetails({ details, aside }: { details: GameStat
                 people on the left, bots on the right, stacked on a phone. */}
             {(details.recentForm.length > 0 || botForm.length > 0) && (
                 <SimpleGrid columns={{ base: 1, md: 2 }} gap="3" css={{ [TABLET]: { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" } }}>
-                    <FormRun title={t("profile.gameStats.recentForm")} empty={t("profile.gameStats.vsHumansHint")} games={details.recentForm} />
-                    <FormRun title={t("profile.gameStats.recentFormBots")} empty={t("profile.gameStats.vsBotsHint")} games={botForm} />
+                    <FormRun title={t("profile.gameStats.recentForm")} games={details.recentForm} />
+                    <FormRun title={t("profile.gameStats.recentFormBots")} games={botForm} />
                 </SimpleGrid>
             )}
 

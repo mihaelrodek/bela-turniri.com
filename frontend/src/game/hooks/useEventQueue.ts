@@ -55,13 +55,13 @@ export const EVENT_DWELL_MS: Record<GameEvent["type"], number> = {
     /** Belot ends the game; let the full-hand celebration finish first
      *  (`BelotShowcase` times its fade-out off this number). */
     BELOT: 7600,
-    /** 1500 ms holding the four cards (TRICK_HOLD_MS in GameRoomPage) plus the
+    /** 1250 ms holding the four cards (TRICK_HOLD_MS in GameRoomPage) plus the
      *  500 ms they take to slide to the winner and fade, and a little slack.
      *  Shorter than the sum and the next card is dealt over a trick still
      *  leaving the table. The fourth card got its own landing beat before this
      *  event ever became active, so the full read is: card lands → beat →
      *  four cards held → winner sweeps them up. */
-    TRICK_WON: 2100,
+    TRICK_WON: 1850,
     /** The declarations overlay before the first card — 4 s, or until it is
      *  closed explicitly (game/DESIGN.md §2.7). Sized so the overlay ends
      *  WITH the server's own 8 s no-play window (`declarationsMs`), not 1.2 s
@@ -75,18 +75,24 @@ export const EVENT_DWELL_MS: Record<GameEvent["type"], number> = {
 }
 
 /** Reduced motion shortens movement, not reading. Informational moments keep
- * enough time to understand what happened; only dealing, card flight and the
- * trick sweep become nearly immediate. */
+ * enough time to understand what happened; only dealing and the movement
+ * itself (card flight, the trick sweep) become nearly immediate.
+ *
+ * CARD_PLAYED and TRICK_WON keep the full pace's reading time (2026-12-12,
+ * owner): at 260 / 600 ms the fourth card left the table at once and bots
+ * seemed to throw their cards on top of each other. A played card keeps its
+ * 800 ms beat; a won trick is held for TRICK_HOLD_MS (1250, GameRoomPage) and
+ * then fades in REDUCED_COLLECT_MS (120) instead of the 500 ms sweep. */
 const REDUCED_DWELL_MS: Record<GameEvent["type"], number> = {
     DEALT: 0,
     BID: 500,
     PASS: 500,
     TRUMP_SET: 1200,
     HAND_COMPLETED: 1200,
-    CARD_PLAYED: 260,
+    CARD_PLAYED: 800,
     BELA: 1200,
     BELOT: 3000,
-    TRICK_WON: 600,
+    TRICK_WON: 1450,
     // 500 + 1200 + 1200 + this = the same 8000 as above.
     DECLARATIONS_REVEALED: 5100,
     DEAL_SCORED: 0,

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { Dispatch, SetStateAction } from "react"
 import {
     Badge,
     Box,
@@ -18,23 +17,24 @@ import {
     VStack,
 } from "@chakra-ui/react"
 import {
+    FiAlertTriangle,
     FiAward,
     FiCheck,
     FiCheckCircle,
+    FiCheckSquare,
     FiChevronDown,
     FiChevronRight,
-    FiAlertTriangle,
-    FiChevronUp,
     FiFlag,
+    FiHeart,
     FiLayers,
     FiMaximize2,
     FiMinimize2,
     FiPlay,
     FiRefreshCw,
     FiRotateCcw,
-    FiCheckSquare,
-    FiShuffle,
     FiSearch,
+    FiShuffle,
+    FiUsers,
     FiX,
 } from "react-icons/fi"
 
@@ -63,9 +63,12 @@ export type BracketSectionProps = {
     t: TournamentDetails
     rounds: RoundLocal[]
     collapsedRounds: Record<number, boolean>
-    setCollapsedRounds: Dispatch<SetStateAction<Record<number, boolean>>>
     sortedMatchesByRound: Map<number, MatchLocal[]>
     pairById: Map<number, PairShort>
+    /** Eliminated pairs that may still buy a life right now (organiser only,
+     *  empty otherwise) — drives the "Kupi život" pointer to the Parovi tab. */
+    lifeEligiblePairs: PairShort[]
+    onOpenPairs: () => void
     canEditTournament: boolean
     viewerUid?: string | null
     autoOpenBillId: number | null
@@ -144,10 +147,11 @@ export default function BracketSection(props: BracketSectionProps) {
     const {
         t,
         rounds,
-        setCollapsedRounds,
         collapsedRounds,
         sortedMatchesByRound,
         pairById,
+        lifeEligiblePairs,
+        onOpenPairs,
         canEditTournament,
         viewerUid,
         autoOpenBillId,
@@ -260,7 +264,6 @@ export default function BracketSection(props: BracketSectionProps) {
         setFsShow(undefined)
     }, [])
 
-    const allCollapsed = rounds.length > 0 && rounds.every((r) => collapsedRounds[r.id])
     const activeRoundId = rounds.find((r) => r.status !== "COMPLETED")?.id
     const tournamentFinished = t.status === "FINISHED"
     const lastRoundId = rounds.reduce<RoundLocal | null>((top, r) => (top == null || r.number > top.number ? r : top), null)?.id ?? null
@@ -377,7 +380,9 @@ export default function BracketSection(props: BracketSectionProps) {
        finished) the Sažmi sve button stands alone in a slim flex row without
        the heavy card frame. */
     const ownerToolbar = canEditTournament && !tournamentFinished
-    const showToolbar = ownerToolbar || rounds.length > 0
+    // "Proširi sve / Sažmi sve" is gone (2026-12-12, owner), so a visitor has
+    // no toolbar at all — every remaining action is the organiser's.
+    const showToolbar = ownerToolbar
     const showRepeatsSetting = ownerToolbar
     const toolbarTwoColumn = showRepeatsSetting
     /* The demoted half of the toolbar. `ownerToolbar` carries the canEdit +
@@ -450,24 +455,6 @@ export default function BracketSection(props: BracketSectionProps) {
             {/* Actions */}
             {/* One row on lg+ (2026-12-07, owner): `xs` buttons, no wrapping there. */}
             <HStack gap="1.5" flexWrap={{ base: "wrap", lg: "nowrap" }} justify={{ base: "flex-start", lg: "flex-end" }}>
-                {rounds.length > 0 && (
-                    <Button
-                        size="xs"
-                        variant="ghost"
-                        onClick={() =>
-                            setCollapsedRounds((prev) => {
-                                const target = !(rounds.length > 0 && rounds.every((r) => prev[r.id]))
-                                const next: Record<number, boolean> = {}
-                                rounds.forEach((r) => { next[r.id] = target })
-                                return next
-                            })
-                        }
-                    >
-                        {allCollapsed
-                            ? <><FiChevronDown /> {tr("tournament.expandAll")}</>
-                            : <><FiChevronUp /> {tr("tournament.collapseAll")}</>}
-                    </Button>
-                )}
                 {!tournamentStarted && canEditTournament && (
                     <Button
                         size="xs"
@@ -589,6 +576,40 @@ export default function BracketSection(props: BracketSectionProps) {
                             </Box>
                         </Box>
                     )
+                )}
+
+                {/* ===== Where a life is bought (2026-12-12, owner) =====
+                    Organisers did not know the next step after a pair lost:
+                    the life is sold on the Parovi tab, not here. Shown while
+                    any pair may still buy one — i.e. until the next draw. */}
+                {lifeEligiblePairs.length > 0 && (
+                    <HStack
+                        role="status"
+                        borderWidth="1px"
+                        borderColor="green.muted"
+                        bg="green.subtle"
+                        rounded="l3"
+                        p={{ base: "3", md: "4" }}
+                        gap="3"
+                        align="center"
+                        wrap="wrap"
+                    >
+                        <Box color="green.fg" flexShrink={0}><FiHeart size={20} /></Box>
+                        <Box flex="1" minW="14rem">
+                            <Text fontSize="sm" fontWeight="semibold">
+                                {tr("tournament.lifeHint.title")}
+                            </Text>
+                            <Text fontSize="sm" color="fg.muted">
+                                {tr("tournament.lifeHint.description")}
+                            </Text>
+                            <Text fontSize="sm" mt="1" fontWeight="medium">
+                                {lifeEligiblePairs.map((p) => p.name).join(" · ")}
+                            </Text>
+                        </Box>
+                        <Button size="sm" variant="solid" colorPalette="green" flexShrink={0} onClick={onOpenPairs}>
+                            <FiUsers /> {tr("tournament.lifeHint.open")}
+                        </Button>
+                    </HStack>
                 )}
 
                 {/* ===== "Poveži blok sa stolom" — pending requests =====

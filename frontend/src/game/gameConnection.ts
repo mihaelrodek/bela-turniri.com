@@ -792,6 +792,32 @@ function socketUrl(): string {
     return `${wsOrigin}/ws/game`
 }
 
+/** Is the real game server answering right now? One throwaway socket, closed
+ *  the moment it opens. The lobby asks this while it is on the offline table
+ *  (2026-12-12), where the connection itself is local and cannot tell. */
+export function probeGameServer(timeoutMs = 4000): Promise<boolean> {
+    return new Promise((resolve) => {
+        let done = false
+        let socket: WebSocket | null = null
+        const finish = (ok: boolean) => {
+            if (done) return
+            done = true
+            clearTimeout(timer)
+            try { socket?.close() } catch { /* already gone */ }
+            resolve(ok)
+        }
+        const timer = setTimeout(() => finish(false), timeoutMs)
+        try {
+            socket = new WebSocket(socketUrl())
+            socket.onopen = () => finish(true)
+            socket.onerror = () => finish(false)
+            socket.onclose = () => finish(false)
+        } catch {
+            finish(false)
+        }
+    })
+}
+
 /** The production transport: a plain WebSocket that parses frames for us. */
 function createWebSocketTransport(handlers: GameTransportHandlers): GameTransport {
     const socket = new WebSocket(socketUrl())
@@ -834,10 +860,14 @@ function createWebSocketTransport(handlers: GameTransportHandlers): GameTranspor
  *  GAME_DEV_ALLOW_ANON still greets us. */
 async function greet(mine: GameTransport): Promise<void> {
     let token: string | undefined
-    try {
-        token = await getToken()
-    } catch {
-        token = undefined
+    // A local table (offline / dev mock) verifies nothing, and with no network
+    // a token refresh can hang for a long time before it fails.
+    if (!connectedMock) {
+        try {
+            token = await getToken()
+        } catch {
+            token = undefined
+        }
     }
     if (transport !== mine) return
     const guest = authUid ? null : readGuest()
@@ -926,6 +956,28 @@ function finishLeave(): void {
     if (reopened) applyDesired()
 }
 
+/** `?mock=1` in dev is the scripted fake; every other local transport is the
+ *  offline table. Both ride the retainers' one `mock` flag. */
+function devMockRequested(): boolean {
+    return new URLSearchParams(window.location.search).get("mock") === "1"
+}
+
+/** Who this device last was on the real server, for the offline table: a
+ *  signed-in player has no name on the wire, and offline there is nobody to
+ *  ask. Guests are skipped — their identity is already stored locally. */
+function rememberMe(user: UserInfo): void {
+    if (user.guest) return
+    try {
+        localStorage.setItem("bela:game:lastMe:v1", JSON.stringify({
+            uid: user.uid,
+            name: user.name,
+            avatarPreset: user.avatarPreset ?? null,
+        }))
+    } catch {
+        // Storage blocked: the offline table falls back to a plain name.
+    }
+}
+
 async function connect(): Promise<void> {
     const d = desired()
     if (!d.active || transport !== null) return
@@ -950,7 +1002,10 @@ async function connect(): Promise<void> {
             lastFrameAt = Date.now()
             // Any frame, not only a pong, proves the socket alive.
             if (probe !== null) clearPongDeadline()
-            if (msg.t === "hello.ok") afterHello()
+            if (msg.t === "hello.ok") {
+                if (!connectedMock) rememberMe(msg.user)
+                afterHello()
+            }
             settleModeration(msg)
             set(applyMessage(state, msg))
             reconcileSticky(msg)
@@ -977,10 +1032,16 @@ async function connect(): Promise<void> {
     }
 
     try {
-        if (d.mock && import.meta.env.DEV) {
+        if (d.mock && import.meta.env.DEV && devMockRequested()) {
             const { createMockTransport } = await import("./mock/mockGameServer")
             if (!desired().active) return
             transport = createMockTransport(handlers)
+        } else if (d.mock) {
+            // A local table with no network behind it (`?offline=1`,
+            // 2026-12-12): the real engine and bots, in this tab.
+            const { createOfflineTransport } = await import("./offline/offlineGameServer")
+            if (!desired().active) return
+            transport = createOfflineTransport(handlers)
         } else {
             transport = createWebSocketTransport(handlers)
         }
@@ -1056,6 +1117,14 @@ function sync(): void {
     // Identity or transport kind changed under us — rebuild rather than patch.
     if (transport !== null && (connectedUid !== authUid || connectedMock !== d.mock)) {
         teardown()
+    } else if (transport === null && reconnectTimer !== null && connectedMock !== d.mock) {
+        // The transport KIND changed while the old one was between attempts
+        // (2026-12-12): the lobby going offline after the server stopped
+        // answering used to sit out the dead socket's reconnect backoff before
+        // the local table was even tried. A different transport owes the old
+        // one's schedule nothing.
+        clearReconnect()
+        attempt = 0
     }
 
     if (transport === null && reconnectTimer === null) {

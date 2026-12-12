@@ -62,8 +62,35 @@ public record PairDto(
 
         // Lives bought: 0, 1 or 2 (2026-12-07). Read-only for clients — the
         // update mapping ignores it; `extraLife` stays as `extraLives > 0`.
-        Integer extraLives
+        Integer extraLives,
+
+        // When the pair went out (2026-12-12); null while it is in play. The
+        // SPA orders "Eliminirani" by it. Read-only for clients.
+        java.time.OffsetDateTime eliminatedAt,
+
+        // Withdrawal ("Izbaci par", 2026-12-12): set while the organiser has
+        // the pair taken out of a running tournament. withdrawnRound is the
+        // newest round's number at that moment — "Vrati u turnir" is offered
+        // only while no newer round exists. Read-only for clients.
+        java.time.OffsetDateTime withdrawnAt,
+        Integer withdrawnRound
 ) {
+    /** The 19-arg shape that predates eliminatedAt / withdrawnAt. */
+    public PairDto(
+            Integer id, String name, Boolean isEliminated, Boolean extraLife,
+            Integer wins, Integer losses, Boolean paid,
+            String submittedByUid, Boolean pendingApproval,
+            String submittedBySlug, String submittedByName,
+            String coSubmittedByUid, String coSubmittedBySlug, String coSubmittedByName,
+            String claimToken, String contactPhone, String claimUrl,
+            java.time.OffsetDateTime deletedAt, Integer extraLives
+    ) {
+        this(id, name, isEliminated, extraLife, wins, losses, paid,
+                submittedByUid, pendingApproval, submittedBySlug, submittedByName,
+                coSubmittedByUid, coSubmittedBySlug, coSubmittedByName, claimToken,
+                contactPhone, claimUrl, deletedAt, extraLives, null, null, null);
+    }
+
     /** The 18-arg shape that predates extraLives. */
     public PairDto(
             Integer id, String name, Boolean isEliminated, Boolean extraLife,
@@ -77,7 +104,7 @@ public record PairDto(
         this(id, name, isEliminated, extraLife, wins, losses, paid,
                 submittedByUid, pendingApproval, submittedBySlug, submittedByName,
                 coSubmittedByUid, coSubmittedBySlug, coSubmittedByName, claimToken,
-                contactPhone, claimUrl, deletedAt, null);
+                contactPhone, claimUrl, deletedAt, (Integer) null);
     }
 
     /** The 17-arg shape that predates deletedAt. */
@@ -138,6 +165,7 @@ public record PairDto(
         return new PairDto(id, name, isEliminated, extraLife, wins, losses, paid,
                 submittedByUid, pendingApproval, submittedBySlug, submittedByName,
                 coSubmittedByUid, coSubmittedBySlug, coSubmittedByName, claimToken,
-                contactPhone, claimUrl, deletedAt, extraLives);
+                contactPhone, claimUrl, deletedAt, extraLives,
+                eliminatedAt, withdrawnAt, withdrawnRound);
     }
 }

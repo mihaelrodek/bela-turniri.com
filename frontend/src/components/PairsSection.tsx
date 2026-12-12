@@ -28,6 +28,7 @@ import {
     FiSearch,
     FiTrash2,
     FiUser,
+    FiUserMinus,
     FiUserPlus,
     FiX,
 } from "react-icons/fi"
@@ -534,6 +535,11 @@ export type PairsSectionProps = {
     onStagePaid: (pairId: number, nextPaid: boolean) => void
     /** May this pair still buy a repasaž life right now? */
     isLifeEligible: (p: PairShort) => boolean
+    /** May this withdrawn pair still be put back ("Vrati u turnir")? */
+    canReinstatePair: (p: PairShort) => boolean
+    /** The pair whose withdraw / reinstate request is in flight. */
+    withdrawingPairId: number | null
+    onReinstatePair: (p: PairShort) => void
     onOpenPairInfo: (id: number) => void
     onSelfRegisterClick: () => void
     /** PodiumEditor, rendered by the page only when it applies. */
@@ -583,6 +589,9 @@ export default function PairsSection(props: PairsSectionProps) {
         onTogglePaid,
         onStagePaid,
         isLifeEligible,
+        canReinstatePair,
+        withdrawingPairId,
+        onReinstatePair,
         onOpenPairInfo,
         onSelfRegisterClick,
         podiumSlot,
@@ -794,12 +803,36 @@ export default function PairsSection(props: PairsSectionProps) {
     const lastLifeInUse = (p: PairShort) => livesOf(p) > 0 && livesOf(p) >= maxLives
 
     /* Search and the visibility switch share one row; with too few pairs for a
-       search the switch sits alone at the row's end. */
+       search the switch sits alone at the row's end. On phones the organiser's
+       buttons (cash box, podium, "Izbaci par") drop to a row of their own
+       under the search (2026-12-12, owner), where they have room for labels. */
     const toolbar = searchBox || visibilitySlot || leadingSlot ? (
-        <HStack gap="2" align="center">
-            {leadingSlot}
-            <Box flex="1" minW="0">{searchBox}</Box>
-            {visibilitySlot}
+        <HStack gap="2" align="center" wrap={{ base: "wrap", md: "nowrap" }}>
+            {leadingSlot && (
+                <HStack
+                    gap="2"
+                    order={{ base: 1, md: 0 }}
+                    w={{ base: "full", md: "auto" }}
+                    flexShrink={0}
+                    // Zero basis: equal halves whatever the labels' lengths.
+                    css={{ "& > *": { flex: { base: "1 1 0", md: "initial" }, minWidth: { base: "0", md: "auto" } } }}
+                >
+                    {leadingSlot}
+                </HStack>
+            )}
+            {/* Phones: search and the switch split the row in two, lining up
+                with the buttons under them (2026-12-12, owner). */}
+            <Box flex={{ base: "1 1 0", md: "1" }} minW="0">{searchBox}</Box>
+            {visibilitySlot && (
+                <Box
+                    flex={{ base: "1 1 0", md: "initial" }}
+                    minW="0"
+                    flexShrink={{ md: 0 }}
+                    css={{ "& > *": { width: { base: "100%", md: "auto" } } }}
+                >
+                    {visibilitySlot}
+                </Box>
+            )}
         </HStack>
     ) : null
 
@@ -852,7 +885,12 @@ export default function PairsSection(props: PairsSectionProps) {
         // Out for good (2026-12-05, owner): eliminated and no life can be
         // bought any more — a second loss, the next round already drawn, or
         // the tournament over. The others on the right can still come back.
-        const outForGood = board && eliminated && !isPodium && !isPending
+        const withdrawn = !!p.withdrawnAt
+        const reinstatable = board && canEdit && !tournamentLocked && eliminated
+            && withdrawn && hasServerId && canReinstatePair(p)
+        // A withdrawn pair that can still be put back is not "out for good":
+        // its row must not be dimmed under the "Vrati u turnir" button.
+        const outForGood = board && eliminated && !isPodium && !isPending && !reinstatable
             && (tournamentLocked || !isLifeEligible(p))
         const reviving = p.id === reviveId && !eliminated
         // Same gate as the panel's "Život" button, but only offered when it
@@ -931,7 +969,7 @@ export default function PairsSection(props: PairsSectionProps) {
                         : "bg.panel"
                 }
                 className={reviving ? "bela-revive" : undefined}
-                opacity={outForGood ? 0.55 : !isPodium && eliminated ? 0.85 : 1}
+                opacity={outForGood ? 0.55 : reinstatable ? 1 : !isPodium && eliminated ? 0.85 : 1}
                 transition={flashing ? "border-color 0.12s, background 0.12s" : "border-color 0.6s, background 0.6s"}
                 css={{ "@media (prefers-reduced-motion: reduce)": { transition: "none" } }}
             >
@@ -1026,7 +1064,32 @@ export default function PairsSection(props: PairsSectionProps) {
                                         <FiHeart size={10} /> {tr("tournament.pairs.noLife")}
                                     </Badge>
                                 )}
-                                {eliminated && !isPodium && (outForGood ? (
+                                {/* Left the tournament ("Izbaci par", 2026-12-12): its
+                                    own chip, and the way back while the round lasts. */}
+                                {eliminated && !isPodium && withdrawn && (
+                                    <Badge size="sm" variant="solid" colorPalette="gray">
+                                        <FiUserMinus size={10} /> {tr("tournament.pairs.withdraw.badge")}
+                                    </Badge>
+                                )}
+                                {reinstatable && (
+                                    <Button
+                                        size="xs"
+                                        h="6"
+                                        px="2"
+                                        variant="solid"
+                                        colorPalette="green"
+                                        loading={withdrawingPairId === p.id}
+                                        disabled={withdrawingPairId != null}
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            setReviveId(p.id)
+                                            onReinstatePair(p)
+                                        }}
+                                    >
+                                        <FiRotateCcw /> {tr("tournament.pairs.withdraw.reinstate")}
+                                    </Button>
+                                )}
+                                {eliminated && !isPodium && !withdrawn && (outForGood ? (
                                     <Badge size="sm" variant="solid" colorPalette="gray">
                                         <FiX size={10} /> {tr("tournament.pairs.eliminatedFinal")}
                                     </Badge>

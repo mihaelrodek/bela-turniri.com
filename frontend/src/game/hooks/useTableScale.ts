@@ -44,10 +44,15 @@ const FIXED_ROWS = 106 + 32 + 56
 const HOME_INDICATOR = 34
 /** The hand's own vertical padding around the grid. */
 const HAND_PAD = 12
-/** My avatar docked left of the hand: inset 12 + 40 px avatar + the dealer
- *  badge's overhang. The grid is centred on the page, so it has to leave
- *  this much free on BOTH sides. */
-const AVATAR_RESERVE = 62
+/** The page's own margin either side of the two-row hand. My avatar sat here
+ *  (62 px a side) until 2026-12-12; it lives in the bottom row now (owner
+ *  request), so the hand has the whole width. */
+const HAND_SIDE = 8
+/** How much of its width-capped size the trick keeps when the hand grows
+ *  past the old "hand a touch smaller than the trick" rule (2026-12-12,
+ *  owner: "neka budu karte veće"). The hand takes whatever height is left
+ *  after a trick of that size. */
+const PILE_KEEP = 0.9
 /** The ring that does not scale with the trick: the partner's seat block and
  *  its offset (`SEAT_BLOCK` + 14 in tableStyles.ts). */
 const RING_FIXED = 116
@@ -221,7 +226,7 @@ export function computeScale(
 ): ScaleResult {
     if (width <= 0 || height <= 0) return { hand: 1, pile: 1, lift: 0 }
     if (viewport.w >= PHONE_MAX_W) return computeWideScale(width, height, seated, felt, viewport, tablet)
-    const reserve = seated ? AVATAR_RESERVE : 8
+    const reserve = HAND_SIDE
     const avail = height - FIXED_ROWS - (standalone ? HOME_INDICATOR : 0)
     // 1 on every phone, more on an unfolded Fold / portrait tablet.
     const pileMax = clamp(PILE_MAX, PILE_MAX + (width - PILE_GROW_FROM) / PILE_GROW_SPAN, PILE_MAX_BIG)
@@ -245,7 +250,13 @@ export function computeScale(
     // Floor 0.95 (≈53 px cards): the `xs` experiment showed that below this
     // the hand stops being readable, so on a short screen the trick gives way
     // first. Only the row's real width may push the hand under it.
-    const hand = clamp(Math.min(0.95, byWidth), Math.min(balanced, byWidth, byPile), handMax)
+    const followsPile = clamp(Math.min(0.95, byWidth), Math.min(balanced, byWidth, byPile), handMax)
+    // Bigger than that when the screen is tall enough (2026-12-12, owner):
+    // the hand may take the height a trick at `PILE_KEEP` of its cap does
+    // not need. Never smaller than the old rule gave, so a short phone keeps
+    // exactly what it had.
+    const byTrickKept = (avail - HAND_PAD - RING_FIXED - RING_SCALED * PILE_KEEP * pileCap) / PHONE_GRID_H
+    const hand = Math.min(handMax, Math.max(followsPile, Math.min(byWidth, byTrickKept)))
     const left = avail - (PHONE_GRID_H * hand + HAND_PAD) - RING_FIXED
     // The felt row as MEASURED (2026-10-12): the estimate above leans
     // generous, so this only ever binds where it was wrong — and for a
@@ -482,7 +493,7 @@ export function computeTabletopScale(
         const pile = clamp(WIDE_PILE_MIN, byFelt, tablet ? TABLET_PILE_MAX : PILE_MAX)
         return { hand, pile, lift: 0 }
     }
-    const reserve = seated ? AVATAR_RESERVE : 8
+    const reserve = HAND_SIDE
     const pileMax = clamp(PILE_MAX, PILE_MAX + (width - PILE_GROW_FROM) / PILE_GROW_SPAN, PILE_MAX_BIG)
     const handMax = Math.max(HAND_MAX, (pileMax / PILE_PER_HAND) * HAND_VS_PILE)
     const byHeight = (bottom - TT_FIXED - HAND_PAD) / PHONE_GRID_H

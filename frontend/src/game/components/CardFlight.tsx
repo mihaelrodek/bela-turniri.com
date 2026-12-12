@@ -70,8 +70,7 @@ const LIFT_SCALE = 1.06
 const HOLD_MS = 160
 /** Beat (c): onto the slot, with the wobble and the settle. */
 const THROW_MS = 280
-const WOBBLE_DEG = 6
-const THROW_EASING = "cubic-bezier(0.22, 1.2, 0.36, 1)"
+const WOBBLE_DEG = 4
 /** The whole throw, take-off to landing, for one card. */
 export const CARD_THROW_MS = LIFT_MS + HOLD_MS + THROW_MS
 /** The way back into the hand — one plain move. */
@@ -146,28 +145,26 @@ export default function CardFlight({
         const dy = to.top + to.height / 2 - (from.top + from.height / 2)
         const at = (x: number, y: number, scale: number, deg = 0) =>
             `translate(${x}px, ${y}px) rotate(${deg}deg) scale(${scale})`
+        /* ONE continuous move out (2026-12-12, owner: the three beats —
+           rise, hold, throw — "štekaju", the hold read as a stall and the
+           two overshoot segments met with a jolt). The same 620 ms, so my
+           cards still land with the other seats', but as a single spring
+           from the hand to the slot; the rise away from the centre, the
+           swell and the lean are now a sine arc ON that move — zero at both
+           ends, greatest mid-flight — instead of stops along it. */
         const keyframes: Keyframe[] = throwIn
-            ? [
-                  { offset: 0, transform: at(0, 0, fromScale), easing: "ease-out" },
-                  {
-                      offset: LIFT_MS / total,
-                      transform: at(direction.x * LIFT_PX, direction.y * LIFT_PX, fromScale * LIFT_SCALE),
+            ? springForDuration(total).map((p) => {
+                  const arc = Math.sin(Math.PI * p)
+                  return {
+                      transform: at(
+                          mix(0, dx, p) + direction.x * LIFT_PX * arc,
+                          mix(0, dy, p) + direction.y * LIFT_PX * arc,
+                          mix(fromScale, toScale, p) * (1 + (LIFT_SCALE - 1) * arc),
+                          WOBBLE_DEG * arc,
+                      ),
                       easing: "linear",
-                  },
-                  {
-                      offset: (LIFT_MS + HOLD_MS) / total,
-                      transform: at(direction.x * LIFT_PX, direction.y * LIFT_PX, fromScale * LIFT_SCALE, WOBBLE_DEG),
-                      easing: THROW_EASING,
-                  },
-                  // Most of the way there, leaning the other way, so the
-                  // overshoot curve settles the last few px AND the angle.
-                  {
-                      offset: (LIFT_MS + HOLD_MS + THROW_MS * 0.7) / total,
-                      transform: at(dx * 0.92, dy * 0.92, toScale * 1.03, -WOBBLE_DEG),
-                      easing: THROW_EASING,
-                  },
-                  { offset: 1, transform: at(dx, dy, toScale) },
-              ]
+                  }
+              })
             : MOTION.springs
               // The way home as a critically damped spring at the same
               // 320 ms (2026-10-14, motion review F9): sampled keyframes,

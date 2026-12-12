@@ -94,6 +94,8 @@ export const profile: ProfileDict = {
     "edit.phonePublicHint": "Izklopljeno: številko vidiš samo ti. Vklopljeno: vidijo jo prijavljeni uporabniki, ki odprejo tvoj profil.",
     /* ─── Avatarji (liki namesto fotografije) ───────────────── */
     "avatar.pickerLabel": "Izberi lik",
+    "avatar.showMore": "Pokaži več",
+    "avatar.showLess": "Pokaži manj",
     "avatar.dialogTitle": "Profilna slika",
     "avatar.usePhotoAgain": "Uporabi to fotografijo",
     "avatar.photoHint": "Naloži svojo sliko in jo izreži v krog.",

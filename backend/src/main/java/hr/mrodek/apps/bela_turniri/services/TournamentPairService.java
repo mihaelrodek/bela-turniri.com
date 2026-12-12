@@ -41,6 +41,8 @@ import java.util.stream.Collectors;
 public class TournamentPairService {
 
     @Inject PairsRepository pairRepo;
+    @Inject hr.mrodek.apps.bela_turniri.repository.RoundsRepository roundsRepo;
+    @Inject hr.mrodek.apps.bela_turniri.repository.MatchesRepository matchesRepo;
     @Inject UserProfileRepository userProfileRepo;
     @Inject PairMapper pairMapper;
     @Inject PushService pushService;
@@ -172,6 +174,11 @@ public class TournamentPairService {
                 var entity = byId.get(pid);
                 PairState before = PairState.of(entity);
                 pairMapper.updateEntity(entity, in);
+                // Once the tournament runs, who is out is decided by results,
+                // lives and withdrawals only — never by this payload, which
+                // may come from a tab that has not seen the latest change
+                // (it would knock a reinstated pair out again, or the reverse).
+                if (!draft) entity.setEliminated(before.eliminated());
                 clampCounters(entity);
                 PairState after = PairState.of(entity);
                 if (renamePodium(tournament, before.name(), after.name())) podiumRenamed = true;
@@ -319,6 +326,109 @@ public class TournamentPairService {
                 TournamentAuditService.putPair(d, "pair", pair));
         broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_PAIRS);
         return toDto(pair);
+    }
+
+    /**
+     * "Izbaci par" (2026-12-12): take a pair that left out of a RUNNING
+     * tournament. It is marked eliminated — and stays so whatever its losses
+     * ({@code Pairs#outWith}) — so no later draw includes it. Its matches are
+     * untouched: a table it was still playing at needs its result entered as
+     * usual. 409 {@code TOURNAMENT_NOT_STARTED} outside STARTED, 409
+     * {@code PAIR_ALREADY_ELIMINATED} for a pair that is already out, 409
+     * {@code LAST_ACTIVE_PAIR} for the only pair still in play — with nobody
+     * left the tournament could neither draw nor finish.
+     */
+    public PairDto withdraw(Tournaments t, Long pairId) {
+        // Same row lock as a round draw (RoundService#lockAndAssertDrawable):
+        // the two are served one after the other, so a draw never runs
+        // against a pair set this call is in the middle of changing.
+        pairRepo.getEntityManager().lock(t, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (t.getStatus() != TournamentStatus.STARTED) {
+            throw ApiCodes.conflict("TOURNAMENT_NOT_STARTED");
+        }
+        Pairs pair = requirePairOfTournament(t, pairId);
+        if (pair.isEliminated()) {
+            throw ApiCodes.conflict("PAIR_ALREADY_ELIMINATED");
+        }
+        boolean othersInPlay = pairRepo.findByTournament_Id(t.getId()).stream()
+                .anyMatch(x -> !x.isEliminated() && !Objects.equals(x.getId(), pair.getId()));
+        if (!othersInPlay) {
+            throw ApiCodes.conflict("LAST_ACTIVE_PAIR");
+        }
+        int round = currentRoundNumber(t);
+        pair.setWithdrawnAt(OffsetDateTime.now());
+        pair.setWithdrawnRound(round);
+        pair.setEliminated(true);
+        audit.log(t, TournamentAuditActions.PAIR_WITHDRAWN, d -> {
+            TournamentAuditService.putPair(d, "pair", pair);
+            d.put("roundNumber", round);
+            d.put("wins", pair.getWins());
+            d.put("losses", pair.getLosses());
+        });
+        broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_PAIRS);
+        return toDto(pair);
+    }
+
+    /**
+     * "Vrati u turnir": put a withdrawn pair back. Only in the round it left
+     * in — once a newer round exists it was drawn without the pair (409
+     * {@code NEXT_ROUND_STARTED}); resetting that round opens the way again.
+     * The pair returns with the elimination its own losses give it, so one
+     * that also lost its match meanwhile stays out (and may buy a life as
+     * anyone else). 409 {@code PAIR_NOT_WITHDRAWN} when it is not withdrawn.
+     */
+    public PairDto reinstate(Tournaments t, Long pairId) {
+        // Same row lock as a round draw (RoundService#lockAndAssertDrawable):
+        // the two are served one after the other, so a draw never runs
+        // against a pair set this call is in the middle of changing.
+        pairRepo.getEntityManager().lock(t, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (t.getStatus() != TournamentStatus.STARTED) {
+            throw ApiCodes.conflict("TOURNAMENT_NOT_STARTED");
+        }
+        Pairs pair = requirePairOfTournament(t, pairId);
+        if (pair.getWithdrawnAt() == null) {
+            throw ApiCodes.conflict("PAIR_NOT_WITHDRAWN");
+        }
+        int withdrawnRound = pair.getWithdrawnRound() == null ? 0 : pair.getWithdrawnRound();
+        if (currentRoundNumber(t) > withdrawnRound) {
+            throw ApiCodes.conflict("NEXT_ROUND_STARTED");
+        }
+        pair.setWithdrawnAt(null);
+        pair.setWithdrawnRound(null);
+        pair.setEliminated(pair.outWith(pair.getLosses()) || outByLeague(t, pair));
+        audit.log(t, TournamentAuditActions.PAIR_REINSTATED, d -> {
+            TournamentAuditService.putPair(d, "pair", pair);
+            d.put("roundNumber", withdrawnRound);
+            d.put("eliminated", pair.isEliminated());
+        });
+        broadcast(t, hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster.SCOPE_PAIRS);
+        return toDto(pair);
+    }
+
+    /**
+     * A three-pair league eliminates on its table, not through losses
+     * (RoundService#overlayLeague): once the newest round is a decided league
+     * with a clear leader, everyone else in it is out — a reinstated pair too.
+     */
+    private boolean outByLeague(Tournaments t, Pairs pair) {
+        var newest = roundsRepo.findTopByTournamentOrderByNumberDesc(t).orElse(null);
+        if (newest == null) return false;
+        var rows = matchesRepo.findByRound(newest).stream()
+                .filter(m -> m.getKind() == hr.mrodek.apps.bela_turniri.enums.MatchKind.ROUND_ROBIN)
+                .toList();
+        boolean inLeague = rows.stream().anyMatch(m ->
+                (m.getPair1() != null && Objects.equals(m.getPair1().getId(), pair.getId()))
+                        || (m.getPair2() != null && Objects.equals(m.getPair2().getId(), pair.getId())));
+        if (!inLeague) return false;
+        BracketStage.LeagueOutcome o = BracketStage.league(rows.stream().map(RoundService::toM).toList());
+        return o.complete() && o.first() != null && !Objects.equals(o.first(), pair.getId());
+    }
+
+    /** Number of the newest round, 0 when none has been drawn. */
+    private int currentRoundNumber(Tournaments t) {
+        return roundsRepo.findTopByTournamentOrderByNumberDesc(t)
+                .map(hr.mrodek.apps.bela_turniri.model.Rounds::getNumber)
+                .orElse(0);
     }
 
     private static boolean isDraft(Tournaments t) {

@@ -525,15 +525,15 @@ export const BASE_AVATAR_IDS: readonly AvatarId[] =
     AVATAR_IDS.filter((id) => !HOLIDAY_AVATAR_IDS.includes(id))
 
 /**
- * What the picker shows: the base set, plus the holiday set while it is in
- * season. Out of season a holiday face is still listed if it is the current
+ * What the picker shows: the holiday set FIRST while it is in season
+ * (2026-12-12, owner: the snowy ones lead), then the base set. Out of season a holiday face is still listed if it is the current
  * pick, so the picker never shows "nothing selected" for someone wearing one.
  */
 export function pickableAvatarIds(inSeason: boolean, current?: string | null): AvatarId[] {
     const holiday = inSeason
         ? HOLIDAY_AVATAR_IDS
         : HOLIDAY_AVATAR_IDS.filter((id) => id === current)
-    return [...BASE_AVATAR_IDS, ...holiday]
+    return [...holiday, ...BASE_AVATAR_IDS]
 }
 
 /** Is this string one of ours? Anything stored on a profile has to survive a

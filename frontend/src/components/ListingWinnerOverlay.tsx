@@ -1,5 +1,5 @@
 import { Box, Flex, Text } from "@chakra-ui/react"
-import { FiAward } from "react-icons/fi"
+import { FaTrophy } from "react-icons/fa"
 
 /* ──────────────────────────────────────────────────────────────────────────
    The winner of a finished tournament, written across the middle of its
@@ -24,9 +24,10 @@ export default function ListingWinnerOverlay({ winner, size }: { winner: string;
     return (
         <Flex position="absolute" inset="0" align="center" justify="center" px={tile ? "2" : "4"} pointerEvents="none">
             <Flex
-                direction="column"
+                // One row (2026-12-12, owner: the mark on a line of its own
+                // above the name "ne izgleda dobro"), and a cup, not a medal.
                 align="center"
-                gap={tile ? "0.5" : "1"}
+                gap={tile ? "1" : "2"}
                 maxW="100%"
                 px={tile ? "2" : "3.5"}
                 py={tile ? "1.5" : "2"}
@@ -34,10 +35,10 @@ export default function ListingWinnerOverlay({ winner, size }: { winner: string;
                 bg="rgba(42,33,26,0.80)" // THEME --ink (light) as a scrim
                 color="#FFFCF7" // THEME --on-brand
                 boxShadow="0 2px 10px rgba(0,0,0,0.35)"
-                textAlign="center"
+                textAlign="start"
             >
-                <Box color="#E5B82E" display="inline-flex">
-                    <FiAward size={tile ? 14 : 18} />
+                <Box color="#E5B82E" display="inline-flex" flexShrink={0}>
+                    <FaTrophy size={tile ? 12 : 16} />
                 </Box>
                 <Text
                     fontFamily="heading"

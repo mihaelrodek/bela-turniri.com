@@ -107,6 +107,9 @@ export const gameLobbyPath: string = isGamesSite ? "/" : "/igra"
 /** "Nauči kartati belu" — the tutorial and its practice game (2026-09-29).
  *  Under /igra on every site, like the rooms, so `isGameRoute` covers it. */
 export const gameLearnPath = "/igra/ucenje"
+/** The lobby and a table played with NO network: one person against three
+ *  bots, served by `game/offline/offlineGameServer.ts` (2026-12-12). */
+export const OFFLINE_QUERY = "?offline=1"
 /** "Pravila igre" — the one-page reference (2026-10-28). */
 export const gameRulesPath = "/igra/pravila"
 /** True on any online-game page (lobby or room), on either kind of site. */

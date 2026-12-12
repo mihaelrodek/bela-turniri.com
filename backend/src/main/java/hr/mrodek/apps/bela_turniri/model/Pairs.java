@@ -1,6 +1,7 @@
 package hr.mrodek.apps.bela_turniri.model;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -47,10 +48,60 @@ public class Pairs {
         this.extraLife = this.extraLives > 0;
     }
 
-    /** The elimination rule: out once the losses exceed the lives bought. */
+    /**
+     * The elimination rule: out once the losses exceed the lives bought — and
+     * always while the pair is withdrawn ({@link #withdrawnAt}), whatever its
+     * record, so no recomputation can put a pair that left back into play.
+     */
     public boolean outWith(int lossCount) {
-        return lossCount > extraLives;
+        return withdrawnAt != null || lossCount > extraLives;
     }
+
+    /**
+     * When the pair went out (2026-12-12) — the "Eliminirani" list is ordered
+     * by it. Maintained by {@link #setEliminated} only: stamped when the flag
+     * turns on, cleared when it turns off.
+     */
+    @Column(name = "eliminated_at")
+    @Setter(AccessLevel.NONE)
+    private OffsetDateTime eliminatedAt;
+
+    /**
+     * The stamp this instance held before the flag was last cleared. Several
+     * write paths clear the flag and set it again within one request (a
+     * corrected score, the full recompute after a round reset); a pair that
+     * ends up out again must keep its original time, not "now". Lives only as
+     * long as the managed instance, i.e. one request.
+     */
+    @Transient
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private OffsetDateTime previousEliminatedAt;
+
+    /** Replaces Lombok's setter: keeps {@link #eliminatedAt} in step. */
+    public void setEliminated(boolean eliminated) {
+        if (eliminated && !this.eliminated) {
+            this.eliminatedAt = previousEliminatedAt != null ? previousEliminatedAt : OffsetDateTime.now();
+        } else if (!eliminated && this.eliminated) {
+            this.previousEliminatedAt = this.eliminatedAt;
+            this.eliminatedAt = null;
+        }
+        this.eliminated = eliminated;
+    }
+
+    /**
+     * Withdrawal ("Izbaci par", 2026-12-12). Non-null = the organiser took the
+     * pair out of a running tournament because it left; the pair counts as
+     * eliminated regardless of its losses (see {@link #outWith}). It can be
+     * put back ("Vrati u turnir") only until a round newer than
+     * {@link #withdrawnRound} exists.
+     */
+    @Column(name = "withdrawn_at")
+    private OffsetDateTime withdrawnAt;
+
+    /** Number of the newest round when the pair was withdrawn (0 = none drawn yet). */
+    @Column(name = "withdrawn_round")
+    private Integer withdrawnRound;
 
     @Column(name = "wins", nullable = false)
     private int wins = 0;

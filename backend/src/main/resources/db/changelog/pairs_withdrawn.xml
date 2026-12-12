@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      2026-12-12: WITHDRAWN PAIRS ("Izbaci par") + elimination time.
+
+      pairs.withdrawn_at / withdrawn_round: the organiser took a pair out of a
+      running tournament because it left. Such a pair is eliminated whatever
+      its losses, and can be put back only until a round newer than
+      withdrawn_round is drawn.
+
+      pairs.eliminated_at: when the pair went out; the "Eliminirani" list is
+      ordered by it. Backfill for pairs already out: the end (or, for a round
+      still open, the start) of the latest round they lost a match in, else
+      the row's own updated_at. Matches carry no timestamp of their own.
+    -->
+    <changeSet id="2026-12-12-pairs-withdrawn" author="mrodek">
+        <addColumn tableName="pairs">
+            <column name="withdrawn_at" type="timestamptz"/>
+            <column name="withdrawn_round" type="int"/>
+            <column name="eliminated_at" type="timestamptz"/>
+        </addColumn>
+        <sql>
+            update pairs p
+               set eliminated_at = coalesce(
+                       (select max(coalesce(r.completed_at, r.created_at))
+                          from matches m
+                          join rounds r on r.id = m.round_id
+                         where (m.pair1_id = p.id or m.pair2_id = p.id)
+                           and m.pair1_id is not null
+                           and m.pair2_id is not null
+                           and m.winner_pair_id is not null
+                           and m.winner_pair_id &lt;&gt; p.id),
+                       p.updated_at,
+                       now())
+             where p.is_eliminated = true
+        </sql>
+        <rollback>
+            <dropColumn tableName="pairs" columnName="withdrawn_at"/>
+            <dropColumn tableName="pairs" columnName="withdrawn_round"/>
+            <dropColumn tableName="pairs" columnName="eliminated_at"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

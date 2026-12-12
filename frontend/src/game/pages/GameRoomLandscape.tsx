@@ -14,6 +14,7 @@ import type { SeatBubble } from "../components/reactionBubbles"
 import { ReactionBubble, type SeatBid } from "../components/Seat"
 import SpectatorPromo from "../components/SpectatorPromo"
 import Table from "../components/Table"
+import DealHistoryCard, { type DealHistoryAnchor } from "../components/DealHistoryCard"
 import { PillButton, StatusChip } from "../components/TableHeader"
 import TrumpBadge, { type TrumpGlyphState } from "../components/TrumpBadge"
 import TurnPill, { type TurnTone } from "../components/TurnPill"
@@ -164,7 +165,10 @@ export interface GameRoomLandscapeProps {
          *  room without declarations has nothing to review until a bela is
          *  called, and none at all when bela is off too. */
         declarationsShown: boolean
-        onDeclarations: () => void
+        /** A tap on one half of the score: that pair's declarations card
+         *  (2026-12-12, owner — the same as the upright table; the old
+         *  "Zvanja" popup is not opened from here any more). */
+        onTeamDeclarations: (side: "us" | "them", anchor: DealHistoryAnchor) => void
         /** Null hides the tab (no trick yet, or the room forbids review). */
         tricksPlayed: number | null
         onTricks: () => void
@@ -256,6 +260,23 @@ export default function GameRoomLandscape({
     const smileSize = tablet ? TABLET_BUTTON : SMILE_SIZE
     const buttonSize = tablet ? TABLET_BUTTON : 36
     const [reactionsOpen, setReactionsOpen] = useState(false)
+    /* The deal history, on the pill the declarations had (2026-12-12, owner).
+       Both cards hang from the score block's corner; the block itself is
+       narrow, so they get a readable width of their own. */
+    const scoreBlockRef = useRef<HTMLDivElement | null>(null)
+    const [historyOpen, setHistoryOpen] = useState(false)
+    const [cardAnchor, setCardAnchor] = useState<DealHistoryAnchor>({ top: 0, left: 0, right: 0, height: 0 })
+    const measureCardAnchor = (): DealHistoryAnchor => {
+        const rect = scoreBlockRef.current?.getBoundingClientRect()
+        if (!rect) return cardAnchor
+        const width = Math.min(440, window.innerWidth - rect.left - 16)
+        return {
+            top: rect.top,
+            left: Math.max(0, rect.left - 8),
+            right: Math.max(0, window.innerWidth - rect.left - width),
+            height: rect.height,
+        }
+    }
     const reactionsRef = useRef<HTMLDivElement | null>(null)
     // The popover never outlives the offer: a reveal or a disconnect that
     // withdraws the reactions closes it, and so does a new deal.
@@ -330,19 +351,23 @@ export default function GameRoomLandscape({
                 align="center"
                 gap="1"
                 zIndex={20}
+                ref={scoreBlockRef}
             >
-                <ScoreLine tablet={tablet} view={view} myTeam={myTeam} targetScore={room.targetScore} onOpen={actions.declarationsEnabled && actions.declarationsShown ? actions.onDeclarations : undefined} />
+                <ScoreLine tablet={tablet} view={view} myTeam={myTeam} targetScore={room.targetScore} onOpen={actions.declarationsEnabled && actions.declarationsShown ? (side) => actions.onTeamDeclarations(side, measureCardAnchor()) : undefined} />
                 <HStack gap="1" justify="center"
                     // Tablet: the pills one step up with the score above them.
                     css={tablet ? { "& button": { fontSize: "14px", minHeight: "36px", height: "36px", paddingInline: "14px" } } : undefined}>
-                    {actions.declarationsShown && (
+                    {view.history.length > 0 && (
                         <PillButton
-                            label={t("game.declarations.title")}
-                            title={t("game.table.declarationsPill")}
+                            label={t("game.score.historyTitle")}
+                            title={t("game.score.historyTitle")}
                             badge={null}
-                            badgeLabel={t("game.score.declarationBonus")}
-                            disabled={!actions.declarationsEnabled}
-                            onClick={actions.onDeclarations}
+                            badgeLabel={t("game.score.historyTitle")}
+                            ariaLabel={`${t("game.score.historyTitle")} (${view.history.length})`}
+                            onClick={() => {
+                                setCardAnchor(measureCardAnchor())
+                                setHistoryOpen(true)
+                            }}
                         />
                     )}
                     {actions.tricksPlayed !== null && actions.tricksPlayed > 0 && (
@@ -357,6 +382,17 @@ export default function GameRoomLandscape({
                     )}
                 </HStack>
             </VStack>
+
+            {view.history.length > 0 && (
+                <DealHistoryCard
+                    open={historyOpen}
+                    onClose={() => setHistoryOpen(false)}
+                    anchor={cardAnchor}
+                    origin="top left"
+                    view={view}
+                    seats={room.seats}
+                />
+            )}
 
             {/* ── bottom-left: the turn and its clock ────────────────── */}
             {/* In the corner, as wide as the gap to the fan's leftmost card
@@ -456,7 +492,6 @@ export default function GameRoomLandscape({
                         <Box position="absolute" right="-1px" bottom="calc(100% + 6px)">
                             <ReactionsBar
                                 vertical
-                                showToggle={false}
                                 disabled={reactions.disabled}
                                 onReact={(reaction) => {
                                     reactions.onReact(reaction)
@@ -652,7 +687,7 @@ export default function GameRoomLandscape({
  * reveal. ONE tap target: it opens the declarations read-back while there
  * is one to open.
  */
-function ScoreLine({ view, myTeam, targetScore, onOpen, tablet = false }: { view: PlayerView; myTeam: ReturnType<typeof teamOf>; targetScore: number; onOpen?: () => void; tablet?: boolean }) {
+function ScoreLine({ view, myTeam, targetScore, onOpen, tablet = false }: { view: PlayerView; myTeam: ReturnType<typeof teamOf>; targetScore: number; onOpen?: (side: "us" | "them") => void; tablet?: boolean }) {
     const { t } = useTranslation()
     // One size up on a tablet (2026-10-29, owner); the phone's sizes as before.
     // Tablet: big enough to read from an arm's length across a table
@@ -746,7 +781,11 @@ function ScoreLine({ view, myTeam, targetScore, onOpen, tablet = false }: { view
             _focusVisible={{ outline: "2px solid", outlineColor: "brand.300", outlineOffset: "2px" }}
             aria-label={`${usLabel} ${view.currentDealPoints[myTeam]} · ${view.score[myTeam]}, ${themLabel} ${view.currentDealPoints[them]} · ${view.score[them]}`}
             title={onOpen ? t("game.table.declarationsPill") : undefined}
-            onClick={onOpen}
+            // Left of the rule is my pair, right of it the other one.
+            onClick={onOpen ? (event) => {
+                const rect = event.currentTarget.getBoundingClientRect()
+                onOpen(event.clientX - rect.left < rect.width / 2 ? "us" : "them")
+            } : undefined}
         >
             {/* Equal side columns with a floor: centred 3-digit deal points
                 leave ~28 px each side, enough for "+150" plus the gap, so a

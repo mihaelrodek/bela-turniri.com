@@ -110,6 +110,14 @@ export type QueueState = {
      * so and offers a manual retry.
      */
     stuck: boolean
+    /**
+     * The last send got no answer at all (2026-12-12): Wi-Fi without internet,
+     * a captive portal that drops the request, a dead route. `navigator.onLine`
+     * stays true through all of those, so `online` alone cannot say it. Set by
+     * a failed send without a response, cleared by any answer from the server
+     * and by the `online` event. Display only — the retry loop never reads it.
+     */
+    unreachable: boolean
 }
 
 /**
@@ -380,6 +388,7 @@ let ops: QueuedOp[] = []
 let loaded = false
 let syncing = false
 let stuck = false
+let unreachable = false
 let online = true
 let draining = false
 /** A flush was asked for while one was running — run one more pass after. */
@@ -392,7 +401,7 @@ const stateListeners = new Set<StateListener>()
 const outcomeListeners = new Set<OutcomeListener>()
 
 function snapshot(): QueueState {
-    return { ops, syncing, online, stuck }
+    return { ops, syncing, online, stuck, unreachable }
 }
 
 function emit() {
@@ -534,8 +543,11 @@ async function flush(): Promise<void> {
             try {
                 const data = await send(op)
                 consecutiveFailures = 0
+                unreachable = false
                 settle(op, { status: "ok", op, data })
             } catch (err) {
+                // No status = the request never got an answer.
+                unreachable = statusOf(err) === null
                 if (isPermanentFailure(err)) {
                     // The server rejected it on the merits — a match that no
                     // longer exists, a bill already locked. Retrying can only
@@ -650,6 +662,7 @@ function reconcileFromStorage() {
 
 function onOnline() {
     online = true
+    unreachable = false
     consecutiveFailures = 0
     stuck = false
     clearRetry()
@@ -753,6 +766,7 @@ function discardAll() {
     clearRetry()
     consecutiveFailures = 0
     stuck = false
+    unreachable = false
     persist([])
 }
 
@@ -789,6 +803,7 @@ function sameState(a: QueueState, b: QueueState): boolean {
         && a.syncing === b.syncing
         && a.online === b.online
         && a.stuck === b.stuck
+        && a.unreachable === b.unreachable
 }
 
 /**
@@ -851,8 +866,9 @@ export function useOfflineQueue(tournamentUuid: string | undefined) {
         syncing: state.syncing,
         online: state.online,
         stuck: state.stuck,
+        unreachable: state.unreachable,
         enqueue,
         retryNow,
         discardAll,
-    }), [mine, state.ops, state.syncing, state.online, state.stuck, enqueue])
+    }), [mine, state.ops, state.syncing, state.online, state.stuck, state.unreachable, enqueue])
 }
