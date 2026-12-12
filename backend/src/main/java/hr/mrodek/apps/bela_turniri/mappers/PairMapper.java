@@ -90,7 +90,10 @@ public abstract class PairMapper {
             // Withdrawal is owned by TournamentPairService (withdraw /
             // reinstate); eliminatedAt has no setter at all.
             @Mapping(target = "withdrawnAt",         ignore = true),
-            @Mapping(target = "withdrawnRound",      ignore = true)
+            @Mapping(target = "withdrawnRound",      ignore = true),
+            // The groups are owned by the draw (RoundService / lifecycle).
+            @Mapping(target = "groupNo",             ignore = true),
+            @Mapping(target = "groupOut",            ignore = true)
     })
     public abstract void updateEntity(@MappingTarget Pairs entity, PairDto dto);
 
@@ -101,7 +104,7 @@ public abstract class PairMapper {
      */
     @AfterMapping
     protected void keepWithdrawnOut(@MappingTarget Pairs entity) {
-        if (entity.getWithdrawnAt() != null) entity.setEliminated(true);
+        if (entity.getWithdrawnAt() != null || entity.isGroupOut()) entity.setEliminated(true);
     }
 
     /**
@@ -163,7 +166,9 @@ public abstract class PairMapper {
                 e.getExtraLives(),
                 e.getEliminatedAt(),
                 e.getWithdrawnAt(),
-                e.getWithdrawnRound()
+                e.getWithdrawnRound(),
+                e.getGroupNo(),
+                e.isGroupOut()
         );
     }
 

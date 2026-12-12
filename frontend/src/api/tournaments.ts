@@ -4,6 +4,7 @@ import type {
     CreateTournamentPayload,
     TournamentCard,
     ScoreEntryMode,
+    StartChoice,
     TournamentDetails,
 } from "../types/tournaments";
 import type { PairDraft, PairShort } from "../types/pairs";
@@ -296,14 +297,20 @@ export async function finishTournament(uuid: string): Promise<TournamentDetails>
 
 export async function startTournament(
     uuid: string,
-    scoreEntry?: ScoreEntryMode,
+    choice?: StartChoice,
 ): Promise<TournamentDetails> {
     // 409 statuses (UNPAID_REQUIRED, INSUFFICIENT_PAIRS, ALREADY_FINISHED)
     // are handled by the caller with bespoke modals/alerts — suppress the
     // generic red toast so the user doesn't see two error messages stacked.
     const { data } = await http.put<TournamentDetails>(
         `/tournaments/${uuid}/start`,
-        scoreEntry ? { scoreEntry } : undefined,
+        // The counts only mean something with GROUPS; the server ignores
+        // the format once a round exists.
+        choice
+            ? choice.format === "GROUPS"
+                ? choice
+                : { scoreEntry: choice.scoreEntry, format: choice.format }
+            : undefined,
         {
             successMessage: t("common.toast.tournamentStarted"),
             silentErrorStatuses: [409],

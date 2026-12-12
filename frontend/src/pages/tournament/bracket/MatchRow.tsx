@@ -22,6 +22,7 @@ import type { OrganiserBlokLink } from "../../../api/blokLink"
 import type { PairShort } from "../../../types/pairs"
 import { useTablet } from "../../../utils/tablet"
 import { MATCH_KIND_KEY } from "../../../utils/bracketStage"
+import { groupLabel } from "../../../utils/groupStage"
 
 /** Motif 1 on the phone layout: the score column sits behind one vertical
  *  rule shared by both rows, like the paper blok's MI | ONI line. */
@@ -39,6 +40,9 @@ export type MatchRowProps = {
     roundCompleted: boolean
     m: MatchLocal
     pairById: Map<number, PairShort>
+    /** The row sits under a heading that already says what it is played for
+     *  (a group's block in a group round): no kind badge on the row. */
+    hideKind?: boolean
     /** `uuid ?? slug ?? ""` — what the bill endpoints are addressed by. */
     tournamentRef: string
     tournamentFinished: boolean
@@ -81,6 +85,7 @@ function MatchRow({
     roundCompleted,
     m,
     pairById,
+    hideKind = false,
     tournamentRef,
     tournamentFinished,
     canEdit,
@@ -106,6 +111,8 @@ function MatchRow({
     const tablet = useTablet()
 
     const a = m.pair1Name ?? (m.pair1Id ? pairById.get(m.pair1Id)?.name : undefined) ?? "—"
+    const groupNo = m.kind !== "GROUP" ? null
+        : m.groupNo ?? (m.pair1Id ? pairById.get(m.pair1Id)?.groupNo : null)
     const b = m.pair2Name ?? (m.pair2Id ? pairById.get(m.pair2Id)?.name : undefined) ?? (m.pair2Id ? "—" : "-")
     const isFinished = m.status === "FINISHED"
     const editing = !!m._editing
@@ -633,7 +640,7 @@ function MatchRow({
         >
             {/* What the match is played for — "Finale", "Za 3. mjesto", … —
                 above both layouts (2026-12-06). Ordinary matches have none. */}
-            {m.kind && (
+            {m.kind && !hideKind && (
                 <Badge
                     variant="subtle"
                     colorPalette={m.kind === "FINAL" ? "brand" : "gray"}
@@ -641,7 +648,10 @@ function MatchRow({
                     mb="1.5"
                 >
                     {m.kind === "FINAL" && <FiAward size={11} />}
-                    {tr(MATCH_KIND_KEY[m.kind])}
+                    {/* A group match names its group ("Grupa B") when the pair's is known. */}
+                    {m.kind === "GROUP" && groupNo != null
+                        ? tr("tournament.groups.groupName", { name: groupLabel(groupNo) })
+                        : tr(MATCH_KIND_KEY[m.kind])}
                 </Badge>
             )}
             {/* Phone layout — scoreboard style. One pair per line with its own

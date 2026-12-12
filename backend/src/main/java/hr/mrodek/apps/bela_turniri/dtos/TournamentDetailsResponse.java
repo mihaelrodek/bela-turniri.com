@@ -82,5 +82,13 @@ public record TournamentDetailsResponse(
          * How results are entered: {@code "WINNER"} (only who won; matches
          * carry null scores) or {@code "SCORE"} (exact result). Never null.
          */
-        String scoreEntry
+        String scoreEntry,
+        /**
+         * {@code "ROUNDS"} (po kolima) or {@code "GROUPS"} (groups, then
+         * knockout; 2026-12-12). Never null. {@code groupCount} and
+         * {@code advancePerGroup} are set with GROUPS only.
+         */
+        String format,
+        Integer groupCount,
+        Integer advancePerGroup
 ) {}

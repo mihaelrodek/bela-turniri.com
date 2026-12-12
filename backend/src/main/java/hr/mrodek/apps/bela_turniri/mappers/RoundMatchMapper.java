@@ -18,7 +18,8 @@ public interface RoundMatchMapper {
             @Mapping(target = "pair2Name", source = "pair2.name"),
             @Mapping(target = "winnerPairId", source = "winnerPair.id"),
             @Mapping(target = "status", expression = "java(m.getStatus() == null ? null : m.getStatus().name())"),
-            @Mapping(target = "kind", expression = "java(m.getKind() == null ? null : m.getKind().name())")
+            @Mapping(target = "kind", expression = "java(m.getKind() == null ? null : m.getKind().name())"),
+            @Mapping(target = "groupNo", expression = "java(m.getKind() == hr.mrodek.apps.bela_turniri.enums.MatchKind.GROUP && m.getPair1() != null ? m.getPair1().getGroupNo() : null)")
     })
     MatchDto toMatchDto(Matches m);
 

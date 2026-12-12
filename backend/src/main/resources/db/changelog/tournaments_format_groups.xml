@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+          http://www.liquibase.org/xml/ns/dbchangelog
+          https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.23.xsd">
+
+    <!--
+      2026-12-12: TOURNAMENT FORMAT "po grupama" (groups, then knockout).
+
+      tournaments.format: ROUNDS (the format every tournament had so far:
+      rounds drawn one at a time) or GROUPS. Chosen in the dialog before
+      "Startaj turnir". group_count / advance_per_group are set with GROUPS
+      only.
+
+      pairs.group_no: 0-based group of the pair (A = 0), null outside the
+      format or before the groups are drawn.
+      pairs.group_out: the pair did not go through from its group; it counts
+      as eliminated whatever its losses (Pairs#outWith).
+
+      Group matches are matches.kind = 'GROUP' (the column is varchar(16),
+      nothing to change there).
+    -->
+    <changeSet id="2026-12-12-tournaments-format-groups" author="mrodek">
+        <addColumn tableName="tournaments">
+            <column name="format" type="varchar(16)" defaultValue="ROUNDS">
+                <constraints nullable="false"/>
+            </column>
+            <column name="group_count" type="int"/>
+            <column name="advance_per_group" type="int"/>
+        </addColumn>
+        <addColumn tableName="pairs">
+            <column name="group_no" type="int"/>
+            <column name="group_out" type="boolean" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <rollback>
+            <dropColumn tableName="tournaments" columnName="format"/>
+            <dropColumn tableName="tournaments" columnName="group_count"/>
+            <dropColumn tableName="tournaments" columnName="advance_per_group"/>
+            <dropColumn tableName="pairs" columnName="group_no"/>
+            <dropColumn tableName="pairs" columnName="group_out"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

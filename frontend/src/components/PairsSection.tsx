@@ -40,6 +40,7 @@ import EmptyState from "./EmptyState"
 import SyncIndicator from "./SyncIndicator"
 import { CONTENT_STICKY_TOP, NAVBAR_TOP } from "./navChrome"
 import { usePlural, useTranslation } from "../i18n"
+import { groupLabel } from "../utils/groupStage"
 import { formatDateTime } from "../utils/format"
 import { livesOf } from "../utils/pairLives"
 import { matchesQuery } from "../utils/search"
@@ -535,6 +536,9 @@ export type PairsSectionProps = {
     onStagePaid: (pairId: number, nextPaid: boolean) => void
     /** May this pair still buy a repasaž life right now? */
     isLifeEligible: (p: PairShort) => boolean
+    /** "Po grupama" (2026-12-12): rows carry the pair's group instead of the
+     *  "ima život" chip — the format sells no lives. */
+    groupsFormat?: boolean
     /** May this withdrawn pair still be put back ("Vrati u turnir")? */
     canReinstatePair: (p: PairShort) => boolean
     /** The pair whose withdraw / reinstate request is in flight. */
@@ -589,6 +593,7 @@ export default function PairsSection(props: PairsSectionProps) {
         onTogglePaid,
         onStagePaid,
         isLifeEligible,
+        groupsFormat = false,
         canReinstatePair,
         withdrawingPairId,
         onReinstatePair,
@@ -1052,7 +1057,12 @@ export default function PairsSection(props: PairsSectionProps) {
                                 </Badge>
                                 {/* Same three states as the old panel: still on
                                     the first life, the bought life in use, out. */}
-                                {!eliminated && (p.losses ?? 0) === 0 && (
+                                {groupsFormat && p.groupNo != null && (
+                                    <Badge size="sm" variant="subtle" colorPalette="brand">
+                                        {tr("tournament.groups.groupName", { name: groupLabel(p.groupNo) })}
+                                    </Badge>
+                                )}
+                                {!groupsFormat && !eliminated && (p.losses ?? 0) === 0 && (
                                     <Badge size="sm" variant="subtle" colorPalette="green">
                                         <FiHeart size={10} /> {tr("tournament.pairs.hasLife")}
                                     </Badge>

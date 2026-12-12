@@ -20,11 +20,12 @@ export const MATCH_KIND_KEY: Record<MatchKind, string> = {
     THIRD_PLACE: "tournament.bracket.kind.THIRD_PLACE",
     PLAYOFF: "tournament.bracket.kind.PLAYOFF",
     ROUND_ROBIN: "tournament.bracket.kind.ROUND_ROBIN",
+    GROUP: "tournament.bracket.kind.GROUP",
 }
 
-/** Third-place and round-robin results are never a win or loss on the pair. */
+/** Third-place, round-robin and group-stage results are never a win or loss on the pair. */
 export function skipsPairStats(kind: MatchKind | null | undefined): boolean {
-    return kind === "THIRD_PLACE" || kind === "ROUND_ROBIN"
+    return kind === "THIRD_PLACE" || kind === "ROUND_ROBIN" || kind === "GROUP"
 }
 
 /** A round holding the final is headed "Finale" instead of "Runda N". */

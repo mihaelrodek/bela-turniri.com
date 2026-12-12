@@ -17,14 +17,17 @@ package hr.mrodek.apps.bela_turniri.enums;
  *       everyone": one of the three matches of the mini-league. No wins or
  *       losses; elimination is decided by the league table once all three
  *       are played.</li>
+ *   <li>{@code GROUP} — a group-stage match of the "po grupama" format
+ *       (2026-12-12). No wins or losses on the pair; who goes through is
+ *       decided by the group tables ({@code GroupStage}).</li>
  * </ul>
  */
 public enum MatchKind {
-    FINAL, THIRD_PLACE, PLAYOFF, ROUND_ROBIN;
+    FINAL, THIRD_PLACE, PLAYOFF, ROUND_ROBIN, GROUP;
 
     /** Kinds whose result never counts as a win/loss on the pair. */
     public boolean skipsPairStats() {
-        return this == THIRD_PLACE || this == ROUND_ROBIN;
+        return this == THIRD_PLACE || this == ROUND_ROBIN || this == GROUP;
     }
 
     /** True for a kind (possibly null) whose result never counts on the pair. */

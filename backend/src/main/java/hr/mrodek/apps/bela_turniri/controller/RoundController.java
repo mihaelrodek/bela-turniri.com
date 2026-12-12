@@ -1,6 +1,8 @@
 package hr.mrodek.apps.bela_turniri.controller;
 
 import hr.mrodek.apps.bela_turniri.dtos.DrawRoundRequest;
+import hr.mrodek.apps.bela_turniri.dtos.GroupDrawRequest;
+import hr.mrodek.apps.bela_turniri.dtos.KnockoutPreviewDto;
 import hr.mrodek.apps.bela_turniri.dtos.ManualRoundRequest;
 import hr.mrodek.apps.bela_turniri.dtos.MatchDto;
 import hr.mrodek.apps.bela_turniri.dtos.RoundDto;
@@ -58,6 +60,30 @@ public class RoundController {
         // choice for three active pairs. See RoundService#drawNextRound.
         assertCanEdit(uuid);
         return roundService.drawNextRound(uuid, req);
+    }
+
+    /** "Po grupama": who goes through and the proposed round one, for the bracket board. */
+    @GET
+    @Path("/knockout-preview")
+    @Authenticated
+    @Transactional
+    public KnockoutPreviewDto knockoutPreview(@PathParam("uuid") String uuid) {
+        assertCanEdit(uuid);
+        return roundService.knockoutPreview(uuid);
+    }
+
+    /**
+     * "Po grupama": the organiser confirms who plays in which group, and the
+     * first matchday is drawn. See {@code RoundService#confirmGroups}.
+     */
+    @POST
+    @Path("/groups")
+    @Authenticated
+    @Transactional
+    public RoundDto confirmGroups(@PathParam("uuid") String uuid,
+                                  @Valid GroupDrawRequest req) {
+        assertCanEdit(uuid);
+        return roundService.confirmGroups(uuid, req);
     }
 
     /**

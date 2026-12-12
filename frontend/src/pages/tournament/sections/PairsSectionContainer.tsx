@@ -92,6 +92,8 @@ export type PairsSectionContainerProps = {
     onTogglePaid: (pairId: number, nextPaid: boolean) => void
     onStagePaid: (pairId: number, nextPaid: boolean) => void
     isLifeEligible: (p: PairShort) => boolean
+    /** "Po grupama": passed through to the rows (group chip, no life chip). */
+    groupsFormat?: boolean
     /** May this withdrawn pair still be put back ("Vrati u turnir")? */
     canReinstatePair: (p: PairShort) => boolean
     withdrawingPairId: number | null
@@ -160,6 +162,7 @@ export default function PairsSectionContainer({
     onTogglePaid,
     onStagePaid,
     isLifeEligible,
+    groupsFormat,
     canReinstatePair,
     withdrawingPairId,
     onSetPairWithdrawn,
@@ -323,6 +326,7 @@ export default function PairsSectionContainer({
                 onTogglePaid={onTogglePaid}
                 onStagePaid={onStagePaid}
                 isLifeEligible={isLifeEligible}
+                groupsFormat={groupsFormat}
                 canReinstatePair={canReinstatePair}
                 withdrawingPairId={withdrawingPairId}
                 onReinstatePair={(p) => void onSetPairWithdrawn(p, false)}

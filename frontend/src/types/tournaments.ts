@@ -42,6 +42,19 @@ export type TournamentCard = {
 /** How the organiser records a match: only who won, or the exact score. */
 export type ScoreEntryMode = "WINNER" | "SCORE"
 
+/** How the tournament is played (2026-12-12): "ROUNDS" = po kolima (the
+ *  default), "GROUPS" = groups, then a knockout bracket. */
+export type TournamentFormat = "ROUNDS" | "GROUPS"
+
+/** What the organiser picks in the dialog before "Startaj turnir". */
+export type StartChoice = {
+    scoreEntry: ScoreEntryMode
+    format: TournamentFormat
+    /** GROUPS only. */
+    groupCount?: number
+    advancePerGroup?: number
+}
+
 export type TournamentDetails = {
     id: string; // UUID
     uuid: string;
@@ -97,6 +110,11 @@ export type TournamentDetails = {
      * /tournaments/{uuid}/score-entry. Absent (old cached payload) = "SCORE".
      */
     scoreEntry?: ScoreEntryMode | null;
+
+    /** Absent (old cached payload) = "ROUNDS". The two counts come with "GROUPS" only. */
+    format?: TournamentFormat | null;
+    groupCount?: number | null;
+    advancePerGroup?: number | null;
 
     additionalOptions?: string[];
     winnerName?: string | null;

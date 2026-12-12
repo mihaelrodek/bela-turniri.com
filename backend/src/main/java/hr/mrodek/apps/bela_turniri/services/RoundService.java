@@ -2,6 +2,8 @@
 package hr.mrodek.apps.bela_turniri.services;
 
 import hr.mrodek.apps.bela_turniri.dtos.DrawRoundRequest;
+import hr.mrodek.apps.bela_turniri.dtos.GroupDrawRequest;
+import hr.mrodek.apps.bela_turniri.dtos.KnockoutPreviewDto;
 import hr.mrodek.apps.bela_turniri.dtos.ManualRoundRequest;
 import hr.mrodek.apps.bela_turniri.dtos.MatchDto;
 import hr.mrodek.apps.bela_turniri.dtos.RoundDto;
@@ -10,6 +12,7 @@ import hr.mrodek.apps.bela_turniri.enums.MatchKind;
 import hr.mrodek.apps.bela_turniri.enums.MatchStatus;
 import hr.mrodek.apps.bela_turniri.enums.RoundStatus;
 import hr.mrodek.apps.bela_turniri.enums.ThreePairsMode;
+import hr.mrodek.apps.bela_turniri.enums.TournamentFormat;
 import hr.mrodek.apps.bela_turniri.enums.TournamentStatus;
 import hr.mrodek.apps.bela_turniri.errors.ApiCodes;
 import hr.mrodek.apps.bela_turniri.mappers.RoundMatchMapper;
@@ -192,6 +195,8 @@ public class RoundService {
     public RoundDto drawNextRound(String uuid, DrawRoundRequest req) {
         Tournaments t = requireTournament(uuid);
         lockAndAssertDrawable(t);
+        // Before the active pairs are read: see the method's doc.
+        sweepKnockoutStrays(t);
 
         // The previous round, read before the new one exists: its BYE pair
         // may not sit out again and plays at table 1 (owner, 2026-12-05).
@@ -245,6 +250,11 @@ public class RoundService {
                 }
                 return persistDrawn(t, round, rows, "FINAL", null);
             }
+        }
+        // ===== "Po grupama" (2026-12-12): nothing below is a random draw =====
+        if (t.getFormat() == TournamentFormat.GROUPS) {
+            return drawGroupsFormat(t, nextNumber, active, history, previousRoundId,
+                    req == null ? null : req.knockout());
         }
         if (active.size() == 3) {
             ThreePairsMode mode = (req == null || req.threePairs() == null)
@@ -301,6 +311,347 @@ public class RoundService {
         }
 
         return persistDrawn(t, round, toSave, "RANDOM", null);
+    }
+
+    /**
+     * "Generiraj rundu" in the "po grupama" format (2026-12-12; rules in
+     * {@link GroupStage}). One of three things, decided by what was played:
+     * <ol>
+     *   <li>a group still has matches to play → the next matchday: one round
+     *       with every group's tables, all {@link MatchKind#GROUP};</li>
+     *   <li>the groups are played out and no knockout round exists → the
+     *       group tables decide who goes through, everyone else is marked
+     *       {@code groupOut} (eliminated), and round one of the bracket is
+     *       drawn;</li>
+     *   <li>the knockout is running → the next bracket round from the
+     *       previous one's winners. (After a semifinal the final + third
+     *       place round was already made by {@link BracketStage#autoFinal}
+     *       above.)</li>
+     * </ol>
+     */
+    private RoundDto drawGroupsFormat(Tournaments t, int nextNumber, List<Pairs> active,
+                                      List<Matches> history, Long previousRoundId,
+                                      List<DrawRoundRequest.KnockoutSeat> manual) {
+        List<Pairs> everyone = pairsRepo.findByTournament_Id(t.getId());
+        Map<Long, Pairs> byId = new HashMap<>();
+        for (Pairs p : everyone) byId.put(p.getId(), p);
+        boolean knockoutRunning = history.stream().anyMatch(m -> m.getKind() != MatchKind.GROUP);
+
+        if (!knockoutRunning) {
+            RoundDto matchday = drawGroupMatchday(t, nextNumber, everyone, history);
+            if (matchday != null) return matchday;
+
+            // The groups are played out: who goes through.
+            int advance = t.getAdvancePerGroup() == null ? 2 : t.getAdvancePerGroup();
+            List<GroupStage.Qualifier> through = groupQualifiers(t, everyone, history);
+            if (through.size() < 2) {
+                throw new IllegalStateException(messages.t("round.draw.notEnoughPairs"));
+            }
+            // The organiser's own bracket ("A1 – D2 …"), or the system's.
+            List<Long[]> roundOne = manual == null || manual.isEmpty()
+                    ? GroupStage.knockoutRoundOne(through, advance)
+                    : manualRoundOne(through, manual);
+
+            Set<Long> throughIds = through.stream().map(GroupStage.Qualifier::pairId).collect(Collectors.toSet());
+            for (Pairs p : everyone) {
+                if (throughIds.contains(p.getId())) continue;
+                p.setGroupOut(true);
+                p.setEliminated(true);
+            }
+            pairsRepo.saveAll(everyone);
+            broadcast(t, LiveBroadcaster.SCOPE_PAIRS);
+
+            Rounds round = newRound(t, nextNumber);
+            List<Matches> toSave = knockoutRows(t, round, roundOne, byId, through.size() == 2);
+            return persistDrawn(t, round, toSave, manual == null || manual.isEmpty() ? "KNOCKOUT" : "KNOCKOUT_MANUAL", null);
+        }
+
+        List<BracketStage.M> prev = history.stream()
+                .filter(m -> m.getRound() != null && Objects.equals(m.getRound().getId(), previousRoundId))
+                .map(RoundService::toM)
+                .toList();
+        Set<Long> activeIds = active.stream().map(Pairs::getId).collect(Collectors.toSet());
+        List<Long[]> next = GroupStage.nextKnockoutRound(prev, activeIds);
+        if (next.stream().noneMatch(ab -> ab[1] != null)) {
+            throw new IllegalStateException(messages.t("round.draw.notEnoughPairs"));
+        }
+        Rounds round = newRound(t, nextNumber);
+        return persistDrawn(t, round, knockoutRows(t, round, next, byId, active.size() == 2), "KNOCKOUT", null);
+    }
+
+    /**
+     * The next group matchday as a new round, or null when every group has
+     * played everyone. {@code everyone} = every pair of the tournament,
+     * {@code history} = every match drawn so far.
+     */
+    private RoundDto drawGroupMatchday(Tournaments t, int nextNumber, List<Pairs> everyone, List<Matches> history) {
+        // A pair added after the start has no group yet.
+        assignGroups(t, everyone);
+
+        Map<Long, Pairs> byId = new HashMap<>();
+        Map<Integer, List<Long>> members = new TreeMap<>();
+        for (Pairs p : everyone) {
+            byId.put(p.getId(), p);
+            if (!p.isEliminated() && p.getGroupNo() != null) {
+                members.computeIfAbsent(p.getGroupNo(), g -> new ArrayList<>()).add(p.getId());
+            }
+        }
+        Set<String> played = new HashSet<>();
+        for (Matches m : history) {
+            if (m.getPair1() != null && m.getPair2() != null) {
+                played.add(GroupStage.key(m.getPair1().getId(), m.getPair2().getId()));
+            }
+        }
+        List<GroupStage.GroupSeat> seats = GroupStage.nextMatchday(members, played);
+        if (seats.isEmpty()) return null;
+
+        Rounds round = newRound(t, nextNumber);
+        List<Matches> rows = new ArrayList<>();
+        int tableNo = 1;
+        for (GroupStage.GroupSeat s : seats) {
+            Matches m = newMatch(t, round, tableNo++, byId.get(s.pair1Id()), byId.get(s.pair2Id()));
+            m.setKind(MatchKind.GROUP);
+            rows.add(m);
+        }
+        return persistDrawn(t, round, rows, "GROUP", null);
+    }
+
+    /**
+     * "Potvrdi grupe" (2026-12-12, owner): the organiser's own distribution
+     * of the pairs into groups — the board starts from the random draw made
+     * at start and lets every pair be moved — and, with it, the first
+     * matchday. Only while no round exists. A pair in play that the body
+     * does not list keeps the group it has.
+     *
+     * <p>Refusals (bare codes): 409 {@code NOT_GROUPS_FORMAT}, 409
+     * {@code GROUPS_ALREADY_DRAWN}, 400 {@code GROUPS_INVALID} (unknown pair,
+     * a pair twice, a group that does not exist), 409
+     * {@code GROUPS_TOO_FEW_PAIRS} (a group with fewer than two pairs), 409
+     * {@code GROUPS_ADVANCE_TOO_MANY} (a group smaller than the number that
+     * goes through).
+     */
+    @Transactional
+    public RoundDto confirmGroups(String uuid, GroupDrawRequest req) {
+        Tournaments t = requireTournament(uuid);
+        if (t.getFormat() != TournamentFormat.GROUPS) throw ApiCodes.conflict("NOT_GROUPS_FORMAT");
+        lockAndAssertDrawable(t);
+        if (!roundsRepo.findByTournament_Id(t.getId()).isEmpty()) throw ApiCodes.conflict("GROUPS_ALREADY_DRAWN");
+
+        int groupCount = t.getGroupCount() == null ? 2 : t.getGroupCount();
+        int advance = t.getAdvancePerGroup() == null ? 2 : t.getAdvancePerGroup();
+        List<Pairs> everyone = pairsRepo.findByTournament_Id(t.getId());
+        Map<Long, Pairs> inPlay = new HashMap<>();
+        for (Pairs p : everyone) if (!p.isEliminated()) inPlay.put(p.getId(), p);
+
+        Set<Long> seen = new HashSet<>();
+        if (req != null && req.assignments() != null) {
+            for (GroupDrawRequest.Assignment a : req.assignments()) {
+                Pairs p = inPlay.get(a.pairId());
+                if (p == null || !seen.add(a.pairId()) || a.groupNo() >= groupCount) {
+                    throw ApiCodes.badRequest("GROUPS_INVALID");
+                }
+                p.setGroupNo(a.groupNo());
+            }
+        }
+        // Whoever is still without a group (not listed, added meanwhile).
+        assignGroups(t, everyone);
+
+        int[] size = new int[groupCount];
+        for (Pairs p : inPlay.values()) size[p.getGroupNo()]++;
+        for (int n : size) {
+            if (n < 2) throw ApiCodes.conflict("GROUPS_TOO_FEW_PAIRS");
+            if (n < advance) throw ApiCodes.conflict("GROUPS_ADVANCE_TOO_MANY");
+        }
+        pairsRepo.saveAll(everyone);
+        broadcast(t, LiveBroadcaster.SCOPE_PAIRS);
+
+        RoundDto first = drawGroupMatchday(t, nextRoundNumber(t), everyone, List.of());
+        if (first == null) throw new IllegalStateException(messages.t("round.draw.notEnoughPairs"));
+        return first;
+    }
+
+    /**
+     * "Po grupama": the next matchday draws itself (2026-12-12, owner — no
+     * "Generiraj rundu" in the group stage). Called whenever a round has
+     * just become COMPLETED: when it is the newest round, a group round, no
+     * other round is open and a group still has matches to play, the next
+     * matchday is created (and announced like any drawn round). The step
+     * into the knockout stays the organiser's click: it puts pairs out.
+     */
+    private void autoNextGroupMatchday(Tournaments t, Rounds completed) {
+        if (t.getFormat() != TournamentFormat.GROUPS || t.getStatus() != TournamentStatus.STARTED) return;
+        // Same lock as a draw: two last results saved at once make one round.
+        tournamentsRepo.getEntityManager().lock(t, LockModeType.PESSIMISTIC_WRITE);
+        List<Rounds> rounds = roundsRepo.findByTournament_Id(t.getId());
+        int newest = rounds.stream().mapToInt(Rounds::getNumber).max().orElse(0);
+        if (completed.getNumber() != newest) return;
+        if (rounds.stream().anyMatch(x -> x.getStatus() != RoundStatus.COMPLETED)) return;
+        List<Matches> history = matchesRepo.findByTournament_Id(t.getId());
+        if (history.stream().anyMatch(m -> m.getKind() != MatchKind.GROUP)) {
+            // The knockout is running: nothing to draw, but a pair without a
+            // place in the bracket must not keep the tournament open.
+            sweepKnockoutStrays(t);
+            return;
+        }
+        drawGroupMatchday(t, newest + 1, pairsRepo.findByTournament_Id(t.getId()), history);
+    }
+
+    /**
+     * Who goes through from the groups, in seed order ({@link GroupStage#qualifiers}):
+     * every group is ranked with everyone it played, then without the pairs
+     * that left the tournament.
+     */
+    private List<GroupStage.Qualifier> groupQualifiers(Tournaments t, List<Pairs> everyone, List<Matches> history) {
+        List<BracketStage.M> rows = history.stream().map(RoundService::toM).toList();
+        Map<Long, Pairs> byId = new HashMap<>();
+        Map<Integer, List<Long>> members = new TreeMap<>();
+        for (Pairs p : everyone) {
+            byId.put(p.getId(), p);
+            if (p.getGroupNo() != null) {
+                members.computeIfAbsent(p.getGroupNo(), g -> new ArrayList<>()).add(p.getId());
+            }
+        }
+        Map<Integer, List<GroupStage.Row>> tables = new TreeMap<>();
+        for (var e : members.entrySet()) {
+            tables.put(e.getKey(), GroupStage.standings(e.getValue(), rows).stream()
+                    .filter(r -> byId.get(r.pairId()).getWithdrawnAt() == null)
+                    .toList());
+        }
+        return GroupStage.qualifiers(tables, t.getAdvancePerGroup() == null ? 2 : t.getAdvancePerGroup());
+    }
+
+    /**
+     * The organiser's own round one of the knockout, checked: as many tables
+     * as the bracket has ({@code nextPowerOfTwo(qualifiers) / 2}), every
+     * qualifier exactly once, nobody else, no table without a pair. A table
+     * with one pair is a BYE. Table order is bracket order (tables 1+2 feed
+     * one match of the next round). 400 {@code KNOCKOUT_INVALID} otherwise.
+     */
+    private static List<Long[]> manualRoundOne(List<GroupStage.Qualifier> through,
+                                               List<DrawRoundRequest.KnockoutSeat> manual) {
+        Set<Long> expected = through.stream().map(GroupStage.Qualifier::pairId).collect(Collectors.toSet());
+        if (manual.size() != GroupStage.nextPowerOfTwo(through.size()) / 2) throw ApiCodes.badRequest("KNOCKOUT_INVALID");
+        Set<Long> seen = new HashSet<>();
+        List<Long[]> out = new ArrayList<>();
+        for (DrawRoundRequest.KnockoutSeat seat : manual) {
+            Long a = seat == null ? null : seat.pair1Id();
+            Long b = seat == null ? null : seat.pair2Id();
+            if (a == null && b == null) throw ApiCodes.badRequest("KNOCKOUT_INVALID");
+            for (Long id : new Long[]{a, b}) {
+                if (id != null && (!expected.contains(id) || !seen.add(id))) throw ApiCodes.badRequest("KNOCKOUT_INVALID");
+            }
+            out.add(a != null ? new Long[]{a, b} : new Long[]{b, null});
+        }
+        if (seen.size() != expected.size()) throw ApiCodes.badRequest("KNOCKOUT_INVALID");
+        return out;
+    }
+
+    /**
+     * "Započni eliminaciju", before anything is drawn: who goes through and
+     * the round one the system would draw, for the organiser's bracket board.
+     * 409 {@code NOT_GROUPS_FORMAT}; 409 {@code GROUP_STAGE_NOT_COMPLETE}
+     * while a round is open, a group still has matches to play, or the
+     * knockout already runs.
+     */
+    @Transactional
+    public KnockoutPreviewDto knockoutPreview(String uuid) {
+        Tournaments t = requireTournament(uuid);
+        if (t.getFormat() != TournamentFormat.GROUPS) throw ApiCodes.conflict("NOT_GROUPS_FORMAT");
+        List<Matches> history = matchesRepo.findByTournament_Id(t.getId());
+        List<Pairs> everyone = pairsRepo.findByTournament_Id(t.getId());
+        boolean open = roundsRepo.findByTournament_Id(t.getId()).stream()
+                .anyMatch(r -> r.getStatus() != RoundStatus.COMPLETED);
+        Map<Integer, List<Long>> members = new TreeMap<>();
+        for (Pairs p : everyone) {
+            if (!p.isEliminated() && p.getGroupNo() != null) {
+                members.computeIfAbsent(p.getGroupNo(), g -> new ArrayList<>()).add(p.getId());
+            }
+        }
+        Set<String> played = new HashSet<>();
+        for (Matches m : history) {
+            if (m.getPair1() != null && m.getPair2() != null) {
+                played.add(GroupStage.key(m.getPair1().getId(), m.getPair2().getId()));
+            }
+        }
+        if (open || history.isEmpty() || history.stream().anyMatch(m -> m.getKind() != MatchKind.GROUP)
+                || !GroupStage.nextMatchday(members, played).isEmpty()) {
+            throw ApiCodes.conflict("GROUP_STAGE_NOT_COMPLETE");
+        }
+        int advance = t.getAdvancePerGroup() == null ? 2 : t.getAdvancePerGroup();
+        List<GroupStage.Qualifier> through = groupQualifiers(t, everyone, history);
+        if (through.size() < 2) throw new IllegalStateException(messages.t("round.draw.notEnoughPairs"));
+        Map<Long, String> names = everyone.stream().collect(Collectors.toMap(Pairs::getId, Pairs::getName));
+        return new KnockoutPreviewDto(
+                through.stream()
+                        .map(q -> new KnockoutPreviewDto.Qualifier(q.pairId(), names.get(q.pairId()), q.group(), q.place()))
+                        .toList(),
+                GroupStage.knockoutRoundOne(through, advance).stream()
+                        .map(ab -> new DrawRoundRequest.KnockoutSeat(ab[0], ab[1]))
+                        .toList());
+    }
+
+    /**
+     * "Po grupama", knockout running: a pair that has no place in the
+     * bracket (added after the groups were decided) can never be seated, so
+     * it would stay "in play" for ever and block the final and the finish.
+     * Such a pair — active, with no knockout row at all — is marked
+     * {@code groupOut}. Returns true when anything changed.
+     */
+    public boolean sweepKnockoutStrays(Tournaments t) {
+        if (t.getFormat() != TournamentFormat.GROUPS) return false;
+        Set<Long> seated = new HashSet<>();
+        for (Matches m : matchesRepo.findByTournament_Id(t.getId())) {
+            if (m.getKind() == MatchKind.GROUP) continue;
+            if (m.getPair1() != null) seated.add(m.getPair1().getId());
+            if (m.getPair2() != null) seated.add(m.getPair2().getId());
+        }
+        if (seated.isEmpty()) return false; // still the group stage
+        boolean changed = false;
+        for (Pairs p : pairsRepo.findByTournament_Id(t.getId())) {
+            if (p.isEliminated() || seated.contains(p.getId())) continue;
+            p.setGroupOut(true);
+            p.setEliminated(true);
+            changed = true;
+        }
+        if (changed) broadcast(t, LiveBroadcaster.SCOPE_PAIRS);
+        return changed;
+    }
+
+    /** Bracket tables in order; {@code pair2 == null} = BYE. A lone real match of the last two pairs is the final. */
+    private static List<Matches> knockoutRows(Tournaments t, Rounds round, List<Long[]> seats,
+                                              Map<Long, Pairs> byId, boolean lastTwo) {
+        List<Matches> rows = new ArrayList<>();
+        int tableNo = 1;
+        for (Long[] ab : seats) {
+            Matches m = newMatch(t, round, tableNo++, byId.get(ab[0]), ab[1] == null ? null : byId.get(ab[1]));
+            if (lastTwo && ab[1] != null && seats.size() == 1) m.setKind(MatchKind.FINAL);
+            rows.add(m);
+        }
+        return rows;
+    }
+
+    /**
+     * "Po grupama": give every pair in play that has no group one — at
+     * random, always into the smallest group ({@link GroupStage#assign}).
+     * Called at start (so the groups are on the page before the first round)
+     * and again before every group matchday, for pairs added meanwhile.
+     */
+    void assignGroups(Tournaments t, List<Pairs> everyone) {
+        int groupCount = t.getGroupCount() == null ? 2 : t.getGroupCount();
+        Map<Integer, Integer> sizes = new HashMap<>();
+        List<Long> unassigned = new ArrayList<>();
+        Map<Long, Pairs> byId = new HashMap<>();
+        for (Pairs p : everyone) {
+            if (p.isEliminated()) continue;
+            byId.put(p.getId(), p);
+            if (p.getGroupNo() == null || p.getGroupNo() >= groupCount) unassigned.add(p.getId());
+            else sizes.merge(p.getGroupNo(), 1, Integer::sum);
+        }
+        if (unassigned.isEmpty()) return;
+        Collections.sort(unassigned);
+        GroupStage.assign(unassigned, sizes, groupCount, new Random())
+                .forEach((id, g) -> byId.get(id).setGroupNo(g));
+        pairsRepo.saveAll(new ArrayList<>(byId.values()));
     }
 
     /**
@@ -438,6 +789,13 @@ public class RoundService {
             throw new IllegalStateException(messages.t("round.manual.tournamentFinished"));
         }
 
+        // "Po grupama" draws every round from the tables or the bracket; a
+        // hand-made round would count as a knockout round. The SPA hides the
+        // button.
+        if (t.getFormat() == TournamentFormat.GROUPS) {
+            throw ApiCodes.conflict("MANUAL_ROUND_NOT_IN_GROUPS");
+        }
+
         lockAndAssertDrawable(t);
 
         if (req == null || req.matches() == null || req.matches().isEmpty()) {
@@ -562,9 +920,11 @@ public class RoundService {
         boolean allFinished = matchesRepo.findByRound(r).stream()
                 .allMatch(x -> x.getStatus() == MatchStatus.FINISHED);
         if (allFinished) {
+            boolean justCompleted = r.getStatus() != RoundStatus.COMPLETED;
             r.setStatus(RoundStatus.COMPLETED);
             r.setCompletedAt(OffsetDateTime.now());
             roundsRepo.save(r);
+            if (justCompleted) autoNextGroupMatchday(t, r);
         } else if (r.getStatus() == RoundStatus.COMPLETED) {
             // someone changed score back -> reopen round
             r.setStatus(RoundStatus.IN_PROGRESS);
@@ -635,6 +995,15 @@ public class RoundService {
             rp.getPair().changeExtraLives(rp.getPair().getExtraLives() - 1);
             livesRemoved.add(rp.getPair().getName());
             repassageRepo.delete(rp);
+        }
+
+        // 1c) "Po grupama": with the first knockout round gone, nobody is
+        //     "out of the group" any more — the next draw decides it again
+        //     from the tables. Before the recompute, which reads groupOut.
+        if (t.getFormat() == TournamentFormat.GROUPS
+                && matchesRepo.findByTournament_Id(t.getId()).stream()
+                        .allMatch(m -> m.getKind() == MatchKind.GROUP)) {
+            for (Pairs p : pairsRepo.findByTournament_Id(t.getId())) p.setGroupOut(false);
         }
 
         // 2) Recompute ALL pairs' wins/losses/elimination from the remaining
@@ -735,6 +1104,8 @@ public class RoundService {
         roundsRepo.save(r);
 
         applyLeague(r);
+        // "Po grupama": the next matchday follows by itself.
+        if (previousRoundStatus != RoundStatus.COMPLETED) autoNextGroupMatchday(t, r);
 
         audit.log(t, TournamentAuditActions.ROUND_FINISHED, d -> {
             d.put("roundId", r.getId());

@@ -1,6 +1,6 @@
 import {http} from "./http"
 import { t } from "../i18n"
-import type { RoundDto, MatchDto } from "../types/round"
+import type { RoundDto, MatchDto, KnockoutPreview, KnockoutSeat } from "../types/round"
 
 /**
  * `opts.silent` suppresses the interceptor's error toast — used by the
@@ -25,10 +25,43 @@ export type ThreePairsChoice = {
  * to the caller (silent here), which opens the choice dialog — every other
  * 409 the caller must toast itself.
  */
-export async function drawRound(uuid: string, choice?: ThreePairsChoice): Promise<RoundDto> {
+export async function drawRound(
+    uuid: string,
+    choice?: ThreePairsChoice,
+    /** "Po grupama", the draw that starts the knockout: the organiser's own
+     *  round one in bracket order. A 400 `KNOCKOUT_INVALID` (the tables moved
+     *  since the board was opened) is then left to the caller as well. */
+    knockout?: KnockoutSeat[],
+): Promise<RoundDto> {
     const { data } = await http.post<RoundDto>(
         `/tournaments/${uuid}/rounds/draw`,
-        choice ?? {},
+        { ...(choice ?? {}), ...(knockout ? { knockout } : {}) },
+        { silentErrorStatuses: knockout ? [400, 409] : [409] },
+    )
+    return data
+}
+
+/** "Po grupama": who goes through and the round one the system proposes. Organiser only. */
+export async function fetchKnockoutPreview(uuid: string): Promise<KnockoutPreview> {
+    const { data } = await http.get<KnockoutPreview>(
+        `/tournaments/${uuid}/rounds/knockout-preview`,
+        { silentErrorStatuses: true },
+    )
+    return data
+}
+
+/**
+ * "Po grupama": store who plays in which group (0-based) and draw the first
+ * matchday. Allowed only while no round exists; 409s (`GROUPS_ALREADY_DRAWN`,
+ * `GROUPS_TOO_FEW_PAIRS`, `GROUPS_ADVANCE_TOO_MANY`) are left to the caller.
+ */
+export async function confirmGroups(
+    uuid: string,
+    assignments: { pairId: number; groupNo: number }[],
+): Promise<RoundDto> {
+    const { data } = await http.post<RoundDto>(
+        `/tournaments/${uuid}/rounds/groups`,
+        { assignments },
         { silentErrorStatuses: [409] },
     )
     return data

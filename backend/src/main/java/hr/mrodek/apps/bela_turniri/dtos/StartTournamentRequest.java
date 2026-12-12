@@ -1,5 +1,7 @@
 package hr.mrodek.apps.bela_turniri.dtos;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 
 /**
@@ -14,5 +16,19 @@ import jakarta.validation.constraints.Pattern;
 public record StartTournamentRequest(
         // `message` is an i18n bundle key (i18n/messages_*.properties).
         @Pattern(regexp = "WINNER|SCORE", message = "validation.scoreEntry.invalid")
-        String scoreEntry
+        String scoreEntry,
+
+        // 2026-12-12: "ROUNDS" (po kolima) or "GROUPS" (groups, then
+        // knockout). Absent = the stored format. Applied only while no round
+        // exists. groupCount / advancePerGroup are read with GROUPS only
+        // (absent = 2 each); their limits against the pair count are checked
+        // in TournamentLifecycleService.
+        @Pattern(regexp = "ROUNDS|GROUPS", message = "validation.format.invalid")
+        String format,
+        @Min(value = 2, message = "validation.format.invalid")
+        @Max(value = 16, message = "validation.format.invalid")
+        Integer groupCount,
+        @Min(value = 1, message = "validation.format.invalid")
+        @Max(value = 8, message = "validation.format.invalid")
+        Integer advancePerGroup
 ) {}

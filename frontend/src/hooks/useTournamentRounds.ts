@@ -12,6 +12,7 @@ import {
 } from "../api/tournaments"
 import {
     drawRound,
+    confirmGroups,
     fetchRounds,
     finishRound,
     hardResetRound,
@@ -30,9 +31,9 @@ import {
     toRoundLocal,
     winnerOf,
 } from "../utils/tournamentMatch"
-import type { RoundDto } from "../types/round"
+import type { RoundDto, KnockoutSeat } from "../types/round"
 import type { PairShort } from "../types/pairs"
-import type { ScoreEntryMode, TournamentDetails } from "../types/tournaments"
+import type { ScoreEntryMode, StartChoice, TournamentDetails } from "../types/tournaments"
 
 /** The one queue kind this hook pushes — see hooks/useOfflineQueue. */
 type EnqueueMatchScore = (
@@ -464,14 +465,14 @@ export function useTournamentRounds({
         setRounds((rs) => [...rs, toRoundLocal(created)])
     }
 
-    async function onCreateRound(choice?: ThreePairsChoice) {
+    async function onCreateRound(choice?: ThreePairsChoice, knockout?: KnockoutSeat[]) {
         if (!uuid) return
         if (creatingRound) return
         // Structural: the draw decides who plays whom. Never queued.
         if (!requireOnlineFor(tr("tournament.round.notGeneratedTitle"))) return
         setCreatingRound(true)
         try {
-            const created = await drawRound(uuid, choice) // persisted on server
+            const created = await drawRound(uuid, choice, knockout) // persisted on server
             appendRoundLocally(created)
             setThreePairsOpen(false)
             // Show the draw happening (dialogs/DrawRevealDialog) — the round
@@ -486,11 +487,52 @@ export function useTournamentRounds({
                 setThreePairsOpen(true)
                 return
             }
+            if (res?.status === 400 && knockout) {
+                // The group tables moved since the bracket board was opened.
+                showError(tr("tournament.round.notGeneratedTitle"), tr("tournament.knockout.invalid"))
+                return
+            }
             if (res?.status === 409) {
                 showError(tr("tournament.round.notGeneratedTitle"), errorMessage(e))
                 return
             }
             console.warn("Generiranje runde nije uspjelo", e)
+        } finally {
+            setCreatingRound(false)
+        }
+    }
+
+    /** "Potvrdi grupe" (po grupama): stores the groups, draws the first matchday. */
+    async function onConfirmGroups(assignments: { pairId: number; groupNo: number }[]) {
+        if (!uuid) return
+        if (creatingRound) return
+        if (!requireOnlineFor(tr("tournament.round.notGeneratedTitle"))) return
+        setCreatingRound(true)
+        try {
+            const created = await confirmGroups(uuid, assignments)
+            appendRoundLocally(created)
+            setPairs(await fetchTournamentPairs(uuid))
+        } catch (e) {
+            const res = (e as { response?: { status?: number; data?: unknown } })?.response
+            if (res?.status === 409 && res?.data === "GROUPS_ALREADY_DRAWN") {
+                // Someone else confirmed meanwhile: show what is there.
+                try {
+                    setRounds((await fetchRounds(uuid)).map(toRoundLocal))
+                    setPairs(await fetchTournamentPairs(uuid))
+                } catch { /* toaster handles it */ }
+                return
+            }
+            if (res?.status === 409) {
+                const code = res?.data
+                showError(
+                    tr("tournament.round.notGeneratedTitle"),
+                    code === "GROUPS_TOO_FEW_PAIRS" ? tr("tournament.start.groupsTooFewPairs")
+                        : code === "GROUPS_ADVANCE_TOO_MANY" ? tr("tournament.start.groupsAdvanceTooMany")
+                            : errorMessage(e),
+                )
+                return
+            }
+            console.warn("Potvrda grupa nije uspjela", e)
         } finally {
             setCreatingRound(false)
         }
@@ -642,6 +684,11 @@ export function useTournamentRounds({
             // and bumps wins/losses on every pair that played.
             const refreshedPairs = await fetchTournamentPairs(uuid)
             setPairs(refreshedPairs)
+            // "Po grupama": finishing a group matchday makes the server draw
+            // the next one — read it now instead of waiting for the ping.
+            if (updated.matches.some((m) => m.kind === "GROUP")) {
+                setRounds((await fetchRounds(uuid)).map(toRoundLocal))
+            }
         } catch (e) {
             // Scores stay _dirty locally so nothing the organiser typed is
             // lost and "Završi rundu" can simply be pressed again.
@@ -662,7 +709,7 @@ export function useTournamentRounds({
         setScoreEntryDialog("start")
     }
 
-    async function onStartTournament(scoreEntry: ScoreEntryMode) {
+    async function onStartTournament(choice: StartChoice) {
         if (!uuid) return
         if (startingTournament) return
         if (!requireOnlineFor(tr("tournament.start.notStartedTitle"))) {
@@ -671,10 +718,12 @@ export function useTournamentRounds({
         }
         setStartingTournament(true)
         try {
-            const updated = await startTournament(uuid, scoreEntry)
+            const updated = await startTournament(uuid, choice)
             setT(updated)
             setScoreEntryDialog(null)
             invalidateTournamentLists()
+            // "Po grupama" draws the groups at start: they are on the pairs.
+            if (choice.format === "GROUPS") setPairs(await fetchTournamentPairs(uuid))
         } catch (err) {
             setScoreEntryDialog(null)
             // startTournament passes silentErrorStatuses:[409], so the 409
@@ -694,6 +743,16 @@ export function useTournamentRounds({
             }
             if (res?.status === 409 && res?.data === "ALREADY_FINISHED") {
                 showError(tr("tournament.finish.alreadyFinished"))
+                return
+            }
+            // The dialog keeps the two counts inside these limits; they are
+            // reached only when the pairs changed while it was open.
+            if (res?.status === 409 && res?.data === "GROUPS_TOO_FEW_PAIRS") {
+                showError(tr("tournament.start.cannotStartTitle"), tr("tournament.start.groupsTooFewPairs"))
+                return
+            }
+            if (res?.status === 409 && res?.data === "GROUPS_ADVANCE_TOO_MANY") {
+                showError(tr("tournament.start.cannotStartTitle"), tr("tournament.start.groupsAdvanceTooMany"))
                 return
             }
             if (res?.status === 409) {
@@ -860,7 +919,7 @@ export function useTournamentRounds({
         // per-match
         enterEdit, cancelEdit, setLocalMatchScore, pickWinner, saveMatch, saveEditedMatch, patchMatchPaidAt,
         // rounds
-        onCreateRound, onClickManualRound, onConfirmManualRound, onManualRoundCreated,
+        onCreateRound, onConfirmGroups, onClickManualRound, onConfirmManualRound, onManualRoundCreated,
         hardReset, finishWholeRound, toggleRoundCollapsed,
         // tournament
         onAskStartTournament, onStartTournament, onChangeScoreEntry, onFinishTournament, onResetTournament, onToggleAllowRepeats,

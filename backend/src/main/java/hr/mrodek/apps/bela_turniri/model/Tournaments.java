@@ -181,6 +181,25 @@ public class Tournaments {
     private hr.mrodek.apps.bela_turniri.enums.ScoreEntryMode scoreEntry =
             hr.mrodek.apps.bela_turniri.enums.ScoreEntryMode.WINNER;
 
+    /**
+     * How the tournament is played (2026-12-12): {@code ROUNDS} = "po
+     * kolima", {@code GROUPS} = groups, then knockout. Chosen in the dialog
+     * before "Startaj turnir" ({@code PUT …/start} body) and fixed once a
+     * round exists. DB default {@code ROUNDS}.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "format", length = 16, nullable = false)
+    private hr.mrodek.apps.bela_turniri.enums.TournamentFormat format =
+            hr.mrodek.apps.bela_turniri.enums.TournamentFormat.ROUNDS;
+
+    /** {@code GROUPS} only: how many groups. Null otherwise. */
+    @Column(name = "group_count")
+    private Integer groupCount;
+
+    /** {@code GROUPS} only: how many pairs of each group go through. Null otherwise. */
+    @Column(name = "advance_per_group")
+    private Integer advancePerGroup;
+
     /** Whether visitors may see the registered pair roster. Managers always may. */
     @Column(name = "pairs_public", nullable = false)
     private boolean pairsPublic = true;
@@ -225,6 +244,7 @@ public class Tournaments {
         if (uuid == null) uuid = UUID.randomUUID();     // 👈 generate server-side
         if (status == null) status = TournamentStatus.DRAFT;
         if (scoreEntry == null) scoreEntry = hr.mrodek.apps.bela_turniri.enums.ScoreEntryMode.WINNER;
+        if (format == null) format = hr.mrodek.apps.bela_turniri.enums.TournamentFormat.ROUNDS;
         // maxPairs is intentionally NOT defaulted — null is a valid,
         // meaningful value ("no cap on registered pairs").
         if (entryPrice == null) entryPrice = BigDecimal.ZERO;

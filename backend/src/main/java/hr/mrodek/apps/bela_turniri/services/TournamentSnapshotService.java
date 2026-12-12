@@ -61,6 +61,7 @@ public class TournamentSnapshotService {
         tn.put("name", t.getName());
         tn.put("status", str(t.getStatus()));
         tn.put("scoreEntry", str(t.getScoreEntry()));
+        tn.put("format", str(t.getFormat()));
         tn.put("startAt", str(t.getStartAt()));
         tn.put("startedAt", str(t.getStartedAt()));
         tn.put("winnerName", t.getWinnerName());

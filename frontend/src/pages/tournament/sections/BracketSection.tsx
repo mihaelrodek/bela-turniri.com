@@ -49,6 +49,11 @@ import { FS_SIZE_STORAGE_KEY, type FsSize, readStoredFsSize } from "../bracket/f
 import { usePlural, useTranslation } from "../../../i18n"
 import { canFinish, type MatchLocal, type RoundLocal } from "../../../utils/tournamentMatch"
 import { isFinalRound } from "../../../utils/bracketStage"
+import { formatOf, groupLabel, groupStagePlayedOut, isGroupRound } from "../../../utils/groupStage"
+import GroupTables from "../bracket/GroupTables"
+import GroupDrawBoard, { type GroupAssignment } from "../bracket/GroupDrawBoard"
+import KnockoutDrawBoard from "../bracket/KnockoutDrawBoard"
+import type { KnockoutSeat } from "../../../types/round"
 import { matchesQuery } from "../../../utils/search"
 import type { OrganiserBlokLink } from "../../../api/blokLink"
 import type { PairShort } from "../../../types/pairs"
@@ -59,12 +64,37 @@ import { TABLET_DIALOG } from "../tabletCss"
 /** A round shows its pair search from this many tables up. */
 const ROUND_SEARCH_MIN_MATCHES = 4
 
+/** The rows of a round as blocks: one per group (A first) in a group round —
+ *  rows whose group is unknown come last, unlabelled — otherwise one block. */
+function matchSections(
+    matches: MatchLocal[],
+    pairById: Map<number, PairShort>,
+    grouped: boolean,
+): { groupNo: number | null; matches: MatchLocal[] }[] {
+    if (!grouped) return [{ groupNo: null, matches }]
+    const byGroup = new Map<number, MatchLocal[]>()
+    const rest: MatchLocal[] = []
+    for (const m of matches) {
+        const g = m.groupNo ?? (m.pair1Id ? pairById.get(m.pair1Id)?.groupNo : null)
+        if (g == null) rest.push(m)
+        else if (byGroup.has(g)) byGroup.get(g)!.push(m)
+        else byGroup.set(g, [m])
+    }
+    const out: { groupNo: number | null; matches: MatchLocal[] }[] = [...byGroup.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([groupNo, rows]) => ({ groupNo, matches: rows }))
+    if (rest.length > 0) out.push({ groupNo: null, matches: rest })
+    return out
+}
+
 export type BracketSectionProps = {
     t: TournamentDetails
     rounds: RoundLocal[]
     collapsedRounds: Record<number, boolean>
     sortedMatchesByRound: Map<number, MatchLocal[]>
     pairById: Map<number, PairShort>
+    /** Every pair of the tournament — the group tables of "po grupama" read their groups from it. */
+    pairs: PairShort[]
     /** Eliminated pairs that may still buy a life right now (organiser only,
      *  empty otherwise) — drives the "Kupi život" pointer to the Parovi tab. */
     lifeEligiblePairs: PairShort[]
@@ -97,6 +127,10 @@ export type BracketSectionProps = {
     canCreateRound: boolean
     creatingRound: boolean
     onCreateRound: () => void
+    /** "Po grupama": the organiser's groups from the draw board; draws the first matchday. */
+    onConfirmGroups: (assignments: GroupAssignment[]) => void
+    /** "Po grupama": the organiser's round one of the knockout, from the bracket board. */
+    onStartKnockout: (seats: KnockoutSeat[]) => void
     showManualRoundButton: boolean
     onClickManualRound: () => void
     finishingRoundId: number | null
@@ -150,6 +184,7 @@ export default function BracketSection(props: BracketSectionProps) {
         collapsedRounds,
         sortedMatchesByRound,
         pairById,
+        pairs,
         lifeEligiblePairs,
         onOpenPairs,
         canEditTournament,
@@ -174,6 +209,8 @@ export default function BracketSection(props: BracketSectionProps) {
         canCreateRound,
         creatingRound,
         onCreateRound,
+        onConfirmGroups,
+        onStartKnockout,
         showManualRoundButton,
         onClickManualRound,
         finishingRoundId,
@@ -210,6 +247,8 @@ export default function BracketSection(props: BracketSectionProps) {
     const plural = usePlural()
 
     const [fullscreenRound, setFullscreenRound] = useState<number | null>(null)
+    /* "Po grupama": "Započni eliminaciju" opens the bracket board first; the draw is its confirm. */
+    const [knockoutBoardOpen, setKnockoutBoardOpen] = useState(false)
     /** Per-round "Traži par" text, by round id. */
     const [roundQuery, setRoundQuery] = useState<Record<number, string>>({})
     /** Per-round "Pokaži u igri" / "Pokaži završene"; absent = all tables. */
@@ -383,7 +422,26 @@ export default function BracketSection(props: BracketSectionProps) {
     // "Proširi sve / Sažmi sve" is gone (2026-12-12, owner), so a visitor has
     // no toolbar at all — every remaining action is the organiser's.
     const showToolbar = ownerToolbar
-    const showRepeatsSetting = ownerToolbar
+    /* "Po grupama" (2026-12-12): nothing in the group stage is a random
+       draw, so the repeat-opponents switch has nothing to govern, and the
+       matchdays draw themselves — the board confirms the groups (first
+       matchday), each next one follows the last result. The one click left
+       is the step into the knockout, offered once the groups are played out;
+       from there on "Generiraj rundu" is back. */
+    const groupsFormat = formatOf(t) === "GROUPS"
+    const inGroupStage = groupsFormat && rounds.every(isGroupRound)
+    const groupsToConfirm = groupsFormat && rounds.length === 0 && tournamentStarted && !tournamentFinished
+    const knockoutDue = inGroupStage && rounds.length > 0
+        && rounds.every((r) => r.status === "COMPLETED") && groupStagePlayedOut(pairs, rounds)
+    /* Every round done but a group still owes matches: the automatic draw
+       did not fire (the last matchday was reset, or an older round was
+       reopened and finished out of order). The ordinary button draws the
+       missing matchday — the server's draw is the same one. */
+    const matchdayMissing = inGroupStage && rounds.length > 0
+        && rounds.every((r) => r.status === "COMPLETED") && !knockoutDue
+    const showGenerate = !groupsFormat || !inGroupStage || knockoutDue || matchdayMissing
+    const showKnockoutBoard = knockoutDue && knockoutBoardOpen && canEditTournament && !tournamentFinished
+    const showRepeatsSetting = ownerToolbar && !groupsFormat
     const toolbarTwoColumn = showRepeatsSetting
     /* The demoted half of the toolbar. `ownerToolbar` carries the canEdit +
        not-finished gates; `tournamentStarted` is guaranteed by the early
@@ -468,20 +526,22 @@ export default function BracketSection(props: BracketSectionProps) {
                         <FiPlay /> {tr("tournament.start.button")}
                     </Button>
                 )}
-                {tournamentStarted && !tournamentFinished && canEditTournament && (
+                {tournamentStarted && !tournamentFinished && canEditTournament && showGenerate && (
                     <Button
                         size="xs"
                         variant="solid"
                         colorPalette="blue"
-                        onClick={() => onCreateRound()}
+                        onClick={() => (knockoutDue ? setKnockoutBoardOpen(true) : onCreateRound())}
                         loading={creatingRound}
-                        disabled={!canCreateRound || creatingRound}
+                        disabled={!canCreateRound || creatingRound || showKnockoutBoard}
                         title={canCreateRound ? tr("tournament.round.generateNextTitle") : tr("tournament.round.generateBlockedTitle")}
                     >
                         <Icon as={FiShuffle} />{" "}
-                        {rounds.length === 0
-                            ? tr("tournament.round.generateFirst")
-                            : tr("tournament.round.generate")}
+                        {knockoutDue
+                            ? tr("tournament.groups.startKnockout")
+                            : rounds.length === 0
+                                ? tr("tournament.round.generateFirst")
+                                : tr("tournament.round.generate")}
                     </Button>
                 )}
                 {canFinishTournament && (
@@ -695,8 +755,34 @@ export default function BracketSection(props: BracketSectionProps) {
                     </Box>
                 )}
 
+                {/* ===== Group tables ("po grupama", 2026-12-12) ===== */}
+                {/* Before the first matchday the organiser sees the draw board
+                    instead; everyone else sees nothing yet — the groups are
+                    not final until confirmed. */}
+                {groupsFormat && rounds.length > 0 && (
+                    <GroupTables pairs={pairs} rounds={rounds} advance={t.advancePerGroup ?? 2} />
+                )}
+                {groupsToConfirm && canEditTournament && (
+                    <GroupDrawBoard
+                        pairs={pairs}
+                        groupCount={t.groupCount ?? 2}
+                        advance={t.advancePerGroup ?? 2}
+                        busy={creatingRound}
+                        onConfirm={onConfirmGroups}
+                    />
+                )}
+
+                {showKnockoutBoard && (
+                    <KnockoutDrawBoard
+                        tournamentRef={tournamentRef}
+                        busy={creatingRound}
+                        onCancel={() => setKnockoutBoardOpen(false)}
+                        onConfirm={onStartKnockout}
+                    />
+                )}
+
                 {/* ===== Rounds ===== */}
-                {rounds.length === 0 ? (
+                {groupsToConfirm && canEditTournament ? null : rounds.length === 0 ? (
                     <Box
                         borderWidth="1px"
                         borderColor="border.emphasized"
@@ -794,6 +880,12 @@ export default function BracketSection(props: BracketSectionProps) {
                                                 {isFinalRound(r) && (
                                                     <Badge variant="solid" colorPalette="yellow" size="sm">
                                                         {tr("tournament.bracket.finalRoundTitle")}
+                                                    </Badge>
+                                                )}
+                                                {/* "Po grupama": which stage the round belongs to. */}
+                                                {formatOf(t) === "GROUPS" && !isFinalRound(r) && (
+                                                    <Badge variant="subtle" colorPalette={isGroupRound(r) ? "brand" : "gray"} size="sm">
+                                                        {tr(isGroupRound(r) ? "tournament.groups.stage" : "tournament.groups.knockout")}
                                                     </Badge>
                                                 )}
                                             </HStack>
@@ -921,6 +1013,18 @@ export default function BracketSection(props: BracketSectionProps) {
                                                         {tr("tournament.pairs.searchNoResults")}
                                                     </Text>
                                                 )}
+                                                {/* A group round lists its tables in blocks,
+                                                    one per group (2026-12-12, owner). */}
+                                                {matchSections(roundMatches, pairById, isGroupRound(r)).map((section) => (
+                                                <Box key={section.groupNo ?? "all"} mt={section.groupNo != null ? "3" : undefined} _first={{ mt: "0" }}>
+                                                {section.groupNo != null && (
+                                                    <HStack gap="2" mb="2" align="center">
+                                                        <Badge variant="solid" colorPalette="brand" size="md">
+                                                            {tr("tournament.groups.groupName", { name: groupLabel(section.groupNo) })}
+                                                        </Badge>
+                                                        <Box flex="1" h="1px" bg="border.subtle" />
+                                                    </HStack>
+                                                )}
                                                 <VStack
                                                     align="stretch"
                                                     gap="2"
@@ -936,13 +1040,14 @@ export default function BracketSection(props: BracketSectionProps) {
                                                         },
                                                     }}
                                                 >
-                                                    {roundMatches.map((m) => (
+                                                    {section.matches.map((m) => (
                                                         <MatchRow
                                                             key={m.id}
                                                             roundId={r.id}
                                                             roundCompleted={completed}
                                                             m={m}
                                                             pairById={pairById}
+                                                            hideKind={section.groupNo != null}
                                                             tournamentRef={tournamentRef}
                                                             tournamentFinished={tournamentFinished}
                                                             canEdit={canEditTournament}
@@ -963,6 +1068,8 @@ export default function BracketSection(props: BracketSectionProps) {
                                                         />
                                                     ))}
                                                 </VStack>
+                                                </Box>
+                                                ))}
                                                 </>
                                             )}
                                         </Card.Body>

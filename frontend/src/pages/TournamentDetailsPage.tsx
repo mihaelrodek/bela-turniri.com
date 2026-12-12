@@ -39,6 +39,7 @@ import { useTranslation } from "../i18n"
 import lazyWithReload from "../utils/lazyWithReload"
 import { livesOf, maxLivesOf } from "../utils/pairLives"
 import { norm, scoreEntryOf } from "../utils/tournamentMatch"
+import { formatOf } from "../utils/groupStage"
 import { type SectionKey, sectionFromSlug, sectionPath } from "../utils/tournamentSection"
 import { invalidateTournamentLists } from "./tournament/cache"
 import { TournamentSideNav, TournamentTopBar } from "./tournament/TournamentChrome"
@@ -407,13 +408,15 @@ export default function TournamentDetailsPage() {
         && p.id > 0
         // A pair that left comes back through "Vrati u turnir", not a life.
         && !p.withdrawnAt
+        // "Po grupama" sells no lives (the server refuses: NO_LIVES_IN_GROUPS).
+        && formatOf(t) !== "GROUPS"
         // A life answers the loss that knocked the pair out: the first
         // after one loss, the second (if the tournament sells one) after two.
         && livesOf(p) < maxLives
         && p.losses === livesOf(p) + 1
         && !nextRoundAlreadyStarted(p.id)
         && stageAllowsLife(repassageUntil, p.id, rounds, activeIds),
-    [nextRoundAlreadyStarted, repassageUntil, rounds, activeIds, maxLives])
+    [nextRoundAlreadyStarted, repassageUntil, rounds, activeIds, maxLives, t])
 
     /** Pairs the organiser can sell a life to right now — the Ždrijeb tab
      *  points at the Parovi tab while there are any (2026-12-12, owner). */
@@ -461,6 +464,8 @@ export default function TournamentDetailsPage() {
         t?.status !== "FINISHED" &&
         !!t && canEditTournament &&
         canCreateRound &&
+        // "Po grupama" draws every round from the tables or the bracket.
+        formatOf(t) !== "GROUPS" &&
         activeCount > 1 &&
         activeCount <= 4
 
@@ -734,6 +739,7 @@ export default function TournamentDetailsPage() {
                             onTogglePaid={pairsEd.onTogglePaid}
                             onStagePaid={pairsEd.stageTempPairPaid}
                             isLifeEligible={isLifeEligible}
+                            groupsFormat={formatOf(t) === "GROUPS"}
                             canReinstatePair={canReinstatePair}
                             withdrawingPairId={pairsEd.withdrawingPairId}
                             onSetPairWithdrawn={pairsEd.setPairWithdrawn}
@@ -834,6 +840,7 @@ export default function TournamentDetailsPage() {
                             collapsedRounds={collapsedRounds}
                             sortedMatchesByRound={roundsCtl.sortedMatchesByRound}
                             pairById={pairById}
+                            pairs={pairs}
                             lifeEligiblePairs={lifeEligiblePairs}
                             onOpenPairs={() => setTab("pairs")}
                             canEditTournament={canEditTournament}
@@ -861,6 +868,8 @@ export default function TournamentDetailsPage() {
                             canCreateRound={canCreateRound}
                             creatingRound={roundsCtl.creatingRound}
                             onCreateRound={() => void roundsCtl.onCreateRound()}
+                            onConfirmGroups={(a) => void roundsCtl.onConfirmGroups(a)}
+                            onStartKnockout={(seats) => void roundsCtl.onCreateRound(undefined, seats)}
                             showManualRoundButton={showManualRoundButton}
                             onClickManualRound={roundsCtl.onClickManualRound}
                             finishingRoundId={roundsCtl.finishingRoundId}
@@ -922,11 +931,12 @@ export default function TournamentDetailsPage() {
             <ScoreEntryDialog
                 kind={roundsCtl.scoreEntryDialog}
                 current={scoreEntryOf(t)}
+                pairCount={pairs.filter((p) => p.paid && !p.pendingApproval).length}
                 busy={roundsCtl.scoreEntryDialog === "start" ? roundsCtl.startingTournament : roundsCtl.savingScoreEntry}
                 onCancel={() => roundsCtl.setScoreEntryDialog(null)}
-                onConfirm={(mode) => void (roundsCtl.scoreEntryDialog === "start"
-                    ? roundsCtl.onStartTournament(mode)
-                    : roundsCtl.onChangeScoreEntry(mode))}
+                onConfirm={(choice) => void (roundsCtl.scoreEntryDialog === "start"
+                    ? roundsCtl.onStartTournament(choice)
+                    : roundsCtl.onChangeScoreEntry(choice.scoreEntry))}
             />
             <ThreePairsDialog
                 open={roundsCtl.threePairsOpen}

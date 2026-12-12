@@ -76,6 +76,7 @@ public interface TournamentMapper {
             // Never null on the wire: the column is NOT NULL, the fallback only
             // covers an entity built in memory without the default.
             @Mapping(target = "scoreEntry", expression = "java(t.getScoreEntry() == null ? \"WINNER\" : t.getScoreEntry().name())"),
+            @Mapping(target = "format", expression = "java(t.getFormat() == null ? \"ROUNDS\" : t.getFormat().name())"),
     })
     TournamentDetailsResponse toDetails(Tournaments t, @Context Long registeredPairs);
 

@@ -466,7 +466,11 @@ public class TournamentController {
         // the stored result-entry mode — the pre-existing body-less call.
         ScoreEntryMode mode = (req == null || req.scoreEntry() == null)
                 ? null : ScoreEntryMode.valueOf(req.scoreEntry());
-        Tournaments t = lifecycleService.start(access.loadForEdit(uuid), mode);
+        // Likewise the format (2026-12-12): absent = the stored one.
+        var format = (req == null || req.format() == null)
+                ? null : hr.mrodek.apps.bela_turniri.enums.TournamentFormat.valueOf(req.format());
+        Tournaments t = lifecycleService.start(access.loadForEdit(uuid), mode, format,
+                req == null ? null : req.groupCount(), req == null ? null : req.advancePerGroup());
         return Response.ok(tournamentMapper.toDetails(t)).build();
     }
 

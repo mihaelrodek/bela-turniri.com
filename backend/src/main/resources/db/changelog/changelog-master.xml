@@ -250,4 +250,7 @@
     <!-- 2026-12-12: pairs.withdrawn_at / withdrawn_round / eliminated_at ("Izbaci par"). Append-only. -->
     <include file="db/changelog/pairs_withdrawn.xml" relativeToChangelogFile="false"/>
 
+    <!-- 2026-12-12: tournaments.format / group_count / advance_per_group, pairs.group_no / group_out ("po grupama"). Append-only. -->
+    <include file="db/changelog/tournaments_format_groups.xml" relativeToChangelogFile="false"/>
+
 </databaseChangeLog>

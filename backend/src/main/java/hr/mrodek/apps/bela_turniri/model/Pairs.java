@@ -50,12 +50,28 @@ public class Pairs {
 
     /**
      * The elimination rule: out once the losses exceed the lives bought — and
-     * always while the pair is withdrawn ({@link #withdrawnAt}), whatever its
-     * record, so no recomputation can put a pair that left back into play.
+     * always while the pair is withdrawn ({@link #withdrawnAt}) or did not go
+     * through from its group ({@link #groupOut}), whatever its record, so no
+     * recomputation can put such a pair back into play.
      */
     public boolean outWith(int lossCount) {
-        return withdrawnAt != null || lossCount > extraLives;
+        return withdrawnAt != null || groupOut || lossCount > extraLives;
     }
+
+    /**
+     * "Po grupama" (2026-12-12): the pair's group, 0-based (A = 0). Null in
+     * the other format and until the groups are drawn (at start).
+     */
+    @Column(name = "group_no")
+    private Integer groupNo;
+
+    /**
+     * "Po grupama": the pair did not go through from its group. Set when the
+     * knockout is drawn, cleared when that draw is undone (the first knockout
+     * round reset, or the tournament reset). See {@link #outWith}.
+     */
+    @Column(name = "group_out", nullable = false)
+    private boolean groupOut = false;
 
     /**
      * When the pair went out (2026-12-12) — the "Eliminirani" list is ordered

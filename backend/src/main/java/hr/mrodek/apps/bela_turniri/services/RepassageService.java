@@ -68,6 +68,12 @@ public class RepassageService {
             throw hr.mrodek.apps.bela_turniri.errors.ApiCodes.conflict("PAIR_WITHDRAWN");
         }
 
+        // "Po grupama" has no lives: a group match is not a loss, and a pair
+        // bought back into the knockout would have no place in the bracket.
+        if (t.getFormat() == hr.mrodek.apps.bela_turniri.enums.TournamentFormat.GROUPS) {
+            throw hr.mrodek.apps.bela_turniri.errors.ApiCodes.conflict("NO_LIVES_IN_GROUPS");
+        }
+
         // One life always; a second only when the organiser priced one
         // ("Drugi repasaž" filled in on the tournament form).
         int lives = p.getExtraLives();

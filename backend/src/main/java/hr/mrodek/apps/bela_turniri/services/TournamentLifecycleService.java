@@ -2,6 +2,7 @@ package hr.mrodek.apps.bela_turniri.services;
 
 import hr.mrodek.apps.bela_turniri.dtos.PodiumRequest;
 import hr.mrodek.apps.bela_turniri.enums.ScoreEntryMode;
+import hr.mrodek.apps.bela_turniri.enums.TournamentFormat;
 import hr.mrodek.apps.bela_turniri.enums.TournamentStatus;
 import hr.mrodek.apps.bela_turniri.errors.ApiCodes;
 import hr.mrodek.apps.bela_turniri.model.Tournaments;
@@ -37,6 +38,7 @@ public class TournamentLifecycleService {
     @Inject PairsRepository pairRepo;
     @Inject RoundsRepository roundsRepo;
     @Inject MatchesRepository matchesRepo;
+    @Inject RoundService roundService;
     @Inject hr.mrodek.apps.bela_turniri.repository.RepassagePurchaseRepository repassageRepo;
 
     @Inject hr.mrodek.apps.bela_turniri.realtime.LiveBroadcaster live;
@@ -72,6 +74,25 @@ public class TournamentLifecycleService {
      * nothing. Also applied on the idempotent STARTED → STARTED call.
      */
     public Tournaments start(Tournaments t, ScoreEntryMode scoreEntry) {
+        return start(t, scoreEntry, null, null, null);
+    }
+
+    /**
+     * … and of the format (2026-12-12): {@code format} null keeps the stored
+     * one. It is applied only on the move into STARTED and while no round
+     * exists; otherwise the argument is ignored. With {@code GROUPS} the pairs are put into
+     * {@code groupCount} groups right here, at random, so the groups are on
+     * the page before the first round is drawn. Refusals (bare codes, see
+     * {@link ApiCodes}): 400 {@code GROUPS_INVALID}, 409
+     * {@code GROUPS_TOO_FEW_PAIRS} (a group needs two pairs), 409
+     * {@code GROUPS_ADVANCE_TOO_MANY} (more go through than the smallest
+     * group holds).
+     */
+    public Tournaments start(Tournaments t, ScoreEntryMode scoreEntry, TournamentFormat format,
+                             Integer groupCount, Integer advancePerGroup) {
+        // The same row lock as a round draw: two starts, or a start and a
+        // "Potvrdi grupe", are served one after the other.
+        pairRepo.getEntityManager().lock(t, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         if (t.getStatus() == TournamentStatus.FINISHED) {
             throw ApiCodes.conflict("ALREADY_FINISHED");
         }
@@ -86,6 +107,14 @@ public class TournamentLifecycleService {
         // Block if at least one approved pair hasn't paid
         if (pairRepo.existsByTournament_IdAndPaidFalse(t.getId())) {
             throw ApiCodes.conflict("UNPAID_REQUIRED");
+        }
+
+        // Only on the move INTO started: a second start of a running
+        // tournament (a stale dialog in another tab) must not redraw the
+        // groups or switch the format behind the organiser's back.
+        if (format != null && t.getStatus() != TournamentStatus.STARTED
+                && roundsRepo.findByTournament_Id(t.getId()).isEmpty()) {
+            applyFormat(t, format, groupCount, advancePerGroup, paidApprovedCount);
         }
 
         boolean modeChanged = scoreEntry != null && scoreEntry != t.getScoreEntry();
@@ -103,6 +132,11 @@ public class TournamentLifecycleService {
             audit.log(t, TournamentAuditActions.TOURNAMENT_STARTED, d -> {
                 TournamentAuditService.putValue(d, "previousStatus", previousStatus);
                 TournamentAuditService.putValue(d, "scoreEntry", t.getScoreEntry());
+                TournamentAuditService.putValue(d, "format", t.getFormat());
+                if (t.getFormat() == TournamentFormat.GROUPS) {
+                    d.put("groupCount", t.getGroupCount());
+                    d.put("advancePerGroup", t.getAdvancePerGroup());
+                }
                 if (modeChanged) TournamentAuditService.putValue(d, "previousScoreEntry", previousMode);
                 d.put("pairsPaidApproved", paidApprovedCount);
             });
@@ -147,6 +181,9 @@ public class TournamentLifecycleService {
         if (t.getStatus() == TournamentStatus.FINISHED) {
             return t;
         }
+        // "Po grupama": a pair added after the bracket was drawn has no place
+        // in it and must not count as still in play.
+        roundService.sweepKnockoutStrays(t);
 
         var allPairs = pairRepo.findByTournament_Id(t.getId());
         var active = allPairs.stream().filter(p -> !p.isEliminated()).toList();
@@ -291,6 +328,33 @@ public class TournamentLifecycleService {
      * with the flag, so the repasaž takings start from zero as well. The
      * podium is cleared for the same reason the winner is.
      */
+    /** See {@link #start(Tournaments, ScoreEntryMode, TournamentFormat, Integer, Integer)}. */
+    private void applyFormat(Tournaments t, TournamentFormat format, Integer groupCount,
+                             Integer advancePerGroup, long pairCount) {
+        var pairs = pairRepo.findByTournament_Id(t.getId());
+        if (format == TournamentFormat.GROUPS) {
+            int groups = groupCount == null ? 2 : groupCount;
+            int advance = advancePerGroup == null ? 2 : advancePerGroup;
+            if (groups < 2 || advance < 1 || (long) groups * advance > GroupStage.MAX_QUALIFIERS) {
+                throw ApiCodes.badRequest("GROUPS_INVALID");
+            }
+            if (pairCount < 2L * groups) throw ApiCodes.conflict("GROUPS_TOO_FEW_PAIRS");
+            if (advance > pairCount / groups) throw ApiCodes.conflict("GROUPS_ADVANCE_TOO_MANY");
+            t.setGroupCount(groups);
+            t.setAdvancePerGroup(advance);
+        } else {
+            t.setGroupCount(null);
+            t.setAdvancePerGroup(null);
+        }
+        t.setFormat(format);
+        // A fresh draw every time the format is (re)applied.
+        for (var p : pairs) {
+            p.setGroupNo(null);
+            p.setGroupOut(false);
+        }
+        if (format == TournamentFormat.GROUPS) roundService.assignGroups(t, pairs);
+    }
+
     public Tournaments reset(Tournaments t) {
         // Keep a full copy of what is about to be deleted (2026-12-06).
         var snapshot = snapshots.capture(t, TournamentSnapshotService.TOURNAMENT_RESET, null);
@@ -310,6 +374,9 @@ public class TournamentLifecycleService {
             // Withdrawals go with the bracket: nothing is left to have left.
             p.setWithdrawnAt(null);
             p.setWithdrawnRound(null);
+            // … and so do the groups: the next start draws them again.
+            p.setGroupNo(null);
+            p.setGroupOut(false);
             p.setEliminated(false);
             p.changeExtraLives(0);
         }

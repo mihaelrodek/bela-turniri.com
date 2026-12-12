@@ -741,6 +741,10 @@ export function useTournamentData(uuid: string | undefined) {
                         mergePolledPairs(prev, list), pendingPairPaidRef.current,
                     )))
                     .catch((e) => console.warn("Osvježavanje parova nakon rezultata nije uspjelo", e))
+                // "Po grupama": the last result of a matchday makes the server
+                // draw the next one. The socket ping usually brings it; forced
+                // here so a page on the polling fallback does not wait for it.
+                if (saved.kind === "GROUP" && saved.status === "FINISHED") void refreshLiveRef.current(true)
                 return
             }
             if (op.kind === "pairPaid") {

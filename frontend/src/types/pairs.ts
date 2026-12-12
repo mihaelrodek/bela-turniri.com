@@ -41,6 +41,10 @@ export type PairShort = {
     withdrawnAt?: string | null;
     /** Newest round's number at withdrawal — "Vrati u turnir" only while no newer round exists. */
     withdrawnRound?: number | null;
+    /** "Po grupama" (2026-12-12): 0-based group (A = 0); null outside the format. */
+    groupNo?: number | null;
+    /** "Po grupama": the pair did not go through from its group. */
+    groupOut?: boolean | null;
 };
 
 // Local-only helper for brand-new rows before the server assigns an id.
