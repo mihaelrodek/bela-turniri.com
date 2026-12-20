@@ -42,6 +42,7 @@ export const game: GameDict = {
     "onboarding.emailSignUp": "Registruj se imejlom",
     "onboarding.haveAccountPrompt": "Već imaš nalog?",
     "onboarding.signIn": "Prijavi se",
+    "onboarding.signInTitle": "Prijavi se na svoj nalog",
     "onboarding.guest": "Igraj kao gost",
     "onboarding.guestConfirmTitle": "Igrati kao gost?",
     "onboarding.guestConfirmText": "Kao gost tvoja statistika ostaje samo na ovom uređaju. Ako ga promeniš ili obrišeš aplikaciju, gubiš je. Prijavom se sve čuva na tvom nalogu.",

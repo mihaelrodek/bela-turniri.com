@@ -42,6 +42,7 @@ export const game: GameDict = {
     "onboarding.emailSignUp": "Sign up with email",
     "onboarding.haveAccountPrompt": "Already have an account?",
     "onboarding.signIn": "Sign in",
+    "onboarding.signInTitle": "Sign in to your account",
     "onboarding.guest": "Play as guest",
     "onboarding.guestConfirmTitle": "Play as a guest?",
     "onboarding.guestConfirmText": "As a guest, your stats stay on this device only. If you switch devices or delete the app, they are gone. Signing in saves everything to your account.",

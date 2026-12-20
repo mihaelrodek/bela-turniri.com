@@ -8,7 +8,7 @@ import { LIMITS, validatePlayerName } from "@bela/protocol"
 import { LOCALE_LABELS, LOCALES, setLocale, useLocale, useTranslation } from "../../i18n"
 import { useColorMode, type ColorModePreference } from "../../color-mode-hooks"
 import { useAuth } from "../../auth/authContextValue"
-import { signUpErrorMessage, socialAuthErrorMessage } from "../../auth/authErrors"
+import { signInErrorMessage, signUpErrorMessage, socialAuthErrorMessage } from "../../auth/authErrors"
 import { normalizeEmail, validateEmail, validatePassword } from "../../auth/validation"
 import { SocialAuthButtons } from "../../components/auth/SocialAuthButtons"
 import { ConsentNotice } from "../../components/auth/ConsentGate"
@@ -206,9 +206,12 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
     const [avatar, setAvatar] = useState<AvatarId>(randomAvatar)
     const nameRef = useRef<HTMLInputElement>(null)
     const [learn, setLearn] = useState<LearnAnswer | null>(null)
-    const { signInWithGoogle, signInWithApple, signUp } = useAuth()
+    const { signInWithGoogle, signInWithApple, signUp, signIn } = useAuth()
     // Step 4 shows the sign-in choices, or, after "e-mail", the short form.
     const [emailMode, setEmailMode] = useState(false)
+    // "Već imaš račun? Prijavi se" (2026-12-20, owner): signing in happens in
+    // this same sheet instead of leaving for /prijava.
+    const [signInMode, setSignInMode] = useState(false)
     const [email, setEmail] = useState("")
     const [password, setPassword] = useState("")
     const [showPassword, setShowPassword] = useState(false)
@@ -294,9 +297,28 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
         }
     }
 
+    const signInWithEmail = async () => {
+        setAuthError(null)
+        setEmailTouched(true)
+        if (!emailResult.ok || password.length === 0) return
+        park()
+        setSigningIn(true)
+        try {
+            await signIn(normalizeEmail(email), password)
+            // As with `social`: the gate takes over once the user appears.
+        } catch (e: unknown) {
+            const message = signInErrorMessage(e)
+            if (message) setAuthError(message)
+        } finally {
+            setSigningIn(false)
+        }
+    }
+
     const back = () => {
         setAuthError(null)
-        if (step === 4 && emailMode) setEmailMode(false)
+        setEmailTouched(false)
+        if (step === 4 && signInMode) setSignInMode(false)
+        else if (step === 4 && emailMode) setEmailMode(false)
         else go((step - 1) as Step)
     }
 
@@ -317,7 +339,7 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
     }
 
     // The e-mail form brings up the keyboard: give the sheet the room.
-    const compactHero = step === 4 && emailMode
+    const compactHero = step === 4 && (emailMode || signInMode)
     // Tablet (native only): the bigger face below; the rest is CSS (`onTablet`).
     const isTablet = useTablet()
     const isFoldWide = useFoldWide()
@@ -439,8 +461,13 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                 css={{
                     ...onTablet({ flex: "0 0 auto", minH: "auto", mt: "auto", pb: "var(--onb-gap)" }),
                     ...onShortWeb({ minH: "auto", py: "2" }),
-                    // The long steps (avatar grid, sign-in) need the room.
-                    ...onPhoneWeb(step >= 2 ? { flex: "0 0 auto", minH: "auto", py: "2" } : { minH: "auto", py: "2" }),
+                    // The long steps (avatar grid, sign-in) need the room, so
+                    // from step 2 on the felt never holds more than its own
+                    // content when the sheet is long — but it still takes
+                    // the spare room when the sheet is short (2026-12-20,
+                    // owner: step 3 left a band of felt UNDER the sheet).
+                    // The sheet always ends at the bottom of the card.
+                    ...onPhoneWeb(step >= 2 ? { flex: "1 0 auto", minH: "auto", py: "2" } : { minH: "auto", py: "2" }),
                 }}
             >
                 {step === 0 ? (
@@ -487,7 +514,7 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                             borderColor="whiteAlpha.900"
                             bg="bg.panel"
                             shadow="0 12px 28px rgba(0,0,0,0.35)"
-                            css={{ animation: reducedMotion ? undefined : `${FADE_IN} 180ms ease-out both`, ...onShortWeb({ zoom: step === 4 ? "0.6" : "0.85" }), ...onPhoneWeb(step >= 2 ? { zoom: "0.6" } : {}) }}
+                            css={{ animation: reducedMotion ? undefined : `${FADE_IN} 180ms ease-out both`, ...onShortWeb({ zoom: step === 4 ? "0.6" : "0.85" }), ...onPhoneWeb(step === 2 || step === 4 ? { zoom: "0.6" } : {}) }}
                         >
                             <BelaAvatar id={avatar} size={compactHero ? "64px" : tablet ? "144px" : "112px"} />
                         </Box>
@@ -566,7 +593,7 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                         <form onSubmit={(e) => { e.preventDefault(); if (validation.ok) go(2) }}>
                             <VStack align="stretch" gap="4">
                                 <VStack align="stretch" gap="1.5">
-                                    <Text fontSize="xs" fontWeight="semibold" letterSpacing="0.08em" textTransform="uppercase" color="fg.muted">
+                                    <Text fontSize="xs" fontWeight="semibold" color="fg.muted" fontVariantNumeric="tabular-nums">
                                         {t("game.onboarding.progress", { n: 1, total: STEPS })}
                                     </Text>
                                     <Heading size="2xl" lineHeight="1.15">{t("game.onboarding.nameTitle")}</Heading>
@@ -595,7 +622,7 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                     {step === 2 && (
                         <VStack align="stretch" gap="4">
                             <VStack align="stretch" gap="1.5">
-                                <Text fontSize="xs" fontWeight="semibold" letterSpacing="0.08em" textTransform="uppercase" color="fg.muted">
+                                <Text fontSize="xs" fontWeight="semibold" color="fg.muted" fontVariantNumeric="tabular-nums">
                                     {t("game.onboarding.progress", { n: 2, total: STEPS })}
                                 </Text>
                                 <Heading size="2xl" lineHeight="1.15">{t("game.onboarding.avatarTitle")}</Heading>
@@ -604,17 +631,40 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                             <Box maxH="34vh" overflowY="auto" mx="-1" px="1" py="1" css={onPhoneWeb({ maxH: "none", overflowY: "visible" })}>
                                 <AvatarPicker value={avatar} onChange={setAvatar} size="52px" label={t("game.guest.avatar")} />
                             </Box>
-                            <Button colorPalette="brand" size="xl" disabled={!validation.ok} onClick={() => go(3)}>
-                                {t("game.onboarding.next")}
-                            </Button>
-                            <Text fontSize="xs" color="fg.muted" textAlign="center">{t("game.onboarding.guestNote")}</Text>
+                            {/* Phone web (2026-12-20, owner: "Dalje" was only
+                                reachable after scrolling past every face): the
+                                grid runs its full length there, so the action
+                                stays pinned to the bottom of the card and the
+                                faces scroll under it. */}
+                            <VStack
+                                align="stretch"
+                                gap="2"
+                                css={onPhoneWeb({
+                                    position: "sticky",
+                                    bottom: "0",
+                                    zIndex: 1,
+                                    bg: "bg.panel",
+                                    mx: "-5",
+                                    px: "5",
+                                    pt: "3",
+                                    pb: "4",
+                                    mb: "-4",
+                                    borderTopWidth: "1px",
+                                    borderColor: "border.subtle",
+                                })}
+                            >
+                                <Button colorPalette="brand" size="xl" disabled={!validation.ok} onClick={() => go(3)}>
+                                    {t("game.onboarding.next")}
+                                </Button>
+                                <Text fontSize="xs" color="fg.muted" textAlign="center">{t("game.onboarding.guestNote")}</Text>
+                            </VStack>
                         </VStack>
                     )}
 
                     {step === 3 && (
                         <VStack align="stretch" gap="4">
                             <VStack align="stretch" gap="1.5">
-                                <Text fontSize="xs" fontWeight="semibold" letterSpacing="0.08em" textTransform="uppercase" color="fg.muted">
+                                <Text fontSize="xs" fontWeight="semibold" color="fg.muted" fontVariantNumeric="tabular-nums">
                                     {t("game.onboarding.progress", { n: 3, total: STEPS })}
                                 </Text>
                                 <Heading size="2xl" lineHeight="1.15">{t("game.learn.prompt.title")}</Heading>
@@ -632,10 +682,10 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                         </VStack>
                     )}
 
-                    {step === 4 && !emailMode && (
+                    {step === 4 && !emailMode && !signInMode && (
                         <VStack align="stretch" gap="3.5" css={onShortWeb({ gap: "2.5" })}>
                             <VStack align="stretch" gap="1.5">
-                                <Text fontSize="xs" fontWeight="semibold" letterSpacing="0.08em" textTransform="uppercase" color="fg.muted">
+                                <Text fontSize="xs" fontWeight="semibold" color="fg.muted" fontVariantNumeric="tabular-nums">
                                     {t("game.onboarding.progress", { n: 4, total: STEPS })}
                                 </Text>
                                 <Heading size="2xl" lineHeight="1.15">{t("game.onboarding.accountTitle")}</Heading>
@@ -655,9 +705,20 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                             <ConsentNotice />
                             <Text fontSize="sm" color="fg.muted" textAlign="center">
                                 {t("game.onboarding.haveAccountPrompt")}{" "}
-                                <Link to="/prijava" state={{ from: location }} onClick={park} style={{ textDecoration: "underline" }}>
+                                <Button
+                                    variant="plain"
+                                    size="sm"
+                                    h="auto"
+                                    minW="0"
+                                    p="0"
+                                    verticalAlign="baseline"
+                                    textDecoration="underline"
+                                    color="fg"
+                                    disabled={signingIn}
+                                    onClick={() => { setAuthError(null); setEmailTouched(false); setPassword(""); setSignInMode(true) }}
+                                >
                                     {t("game.onboarding.signIn")}
-                                </Link>
+                                </Button>
                             </Text>
                             {/* Guest play: an outlined box, below everything and
                                 quieter than every sign-in option (2026-10-28,
@@ -676,7 +737,92 @@ export default function GuestOnboarding({ onDone }: { onDone: (guest: GuestIdent
                         </VStack>
                     )}
 
-                    {step === 4 && emailMode && (
+                    {step === 4 && signInMode && (
+                        <form noValidate onSubmit={(e) => { e.preventDefault(); void signInWithEmail() }}>
+                            <VStack align="stretch" gap="3">
+                                <Heading size="xl" lineHeight="1.2">{t("game.onboarding.signInTitle")}</Heading>
+                                <SocialAuthButtons
+                                    googleLabel={t("forms.login.googleButton")}
+                                    appleLabel={t("forms.login.appleButton")}
+                                    onGoogle={() => void social(signInWithGoogle)}
+                                    onApple={() => void social(signInWithApple)}
+                                    disabled={signingIn}
+                                />
+                                <Field.Root invalid={emailTouched && !emailResult.ok}>
+                                    <Input
+                                        size="lg"
+                                        type="email"
+                                        inputMode="email"
+                                        autoCapitalize="none"
+                                        autoComplete="email"
+                                        spellCheck={false}
+                                        enterKeyHint="next"
+                                        aria-label={t("forms.auth.email")}
+                                        placeholder={t("forms.auth.email")}
+                                        value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                    />
+                                    {emailTouched && !emailResult.ok && <Field.ErrorText>{t(emailResult.key)}</Field.ErrorText>}
+                                </Field.Root>
+                                <Field.Root invalid={emailTouched && password.length === 0}>
+                                    <InputGroup
+                                        endElement={
+                                            <IconButton
+                                                type="button"
+                                                aria-label={showPassword ? t("forms.auth.password.hide") : t("forms.auth.password.show")}
+                                                aria-pressed={showPassword}
+                                                variant="ghost"
+                                                size="sm"
+                                                onClick={() => setShowPassword((v) => !v)}
+                                            >
+                                                {showPassword ? <FiEyeOff /> : <FiEye />}
+                                            </IconButton>
+                                        }
+                                        endElementProps={{ pointerEvents: "auto" }}
+                                    >
+                                        <Input
+                                            size="lg"
+                                            type={showPassword ? "text" : "password"}
+                                            autoComplete="current-password"
+                                            enterKeyHint="go"
+                                            aria-label={t("forms.auth.password")}
+                                            placeholder={t("forms.auth.password")}
+                                            value={password}
+                                            onChange={(e) => setPassword(e.target.value)}
+                                        />
+                                    </InputGroup>
+                                </Field.Root>
+                                {authError && <Text fontSize="sm" color="fg.error" role="alert">{authError}</Text>}
+                                <Button type="submit" colorPalette="brand" size="xl" loading={signingIn}>
+                                    {t("forms.login.submit")}
+                                </Button>
+                                <HStack justify="space-between" gap="3" wrap="wrap" fontSize="sm" color="fg.muted">
+                                    <Link to="/zaboravljena-lozinka" state={{ email }} onClick={park} style={{ textDecoration: "underline" }}>
+                                        {t("forms.login.forgotPassword")}
+                                    </Link>
+                                    <Text>
+                                        {t("forms.login.noAccount")}{" "}
+                                        <Button
+                                            variant="plain"
+                                            size="sm"
+                                            h="auto"
+                                            minW="0"
+                                            p="0"
+                                            verticalAlign="baseline"
+                                            textDecoration="underline"
+                                            color="fg"
+                                            disabled={signingIn}
+                                            onClick={back}
+                                        >
+                                            {t("forms.login.registerLink")}
+                                        </Button>
+                                    </Text>
+                                </HStack>
+                            </VStack>
+                        </form>
+                    )}
+
+                    {step === 4 && emailMode && !signInMode && (
                         <form noValidate onSubmit={(e) => { e.preventDefault(); void signUpWithEmail() }}>
                             <VStack align="stretch" gap="3">
                                 <VStack align="stretch" gap="1">

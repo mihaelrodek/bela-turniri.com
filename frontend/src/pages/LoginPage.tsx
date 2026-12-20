@@ -16,38 +16,15 @@ import {
 } from "@chakra-ui/react"
 import { FiEye, FiEyeOff } from "react-icons/fi"
 import { useAuth } from "../auth/authContextValue"
-import { firebaseErrorCode, socialAuthErrorMessage } from "../auth/authErrors"
+import { signInErrorMessage as authErrorMessage } from "../auth/authErrors"
 import { normalizeEmail, validateEmail } from "../auth/validation"
 import { ConsentNotice } from "../components/auth/ConsentGate"
 import { SocialAuthButtons } from "../components/auth/SocialAuthButtons"
 import { nextFromState, pickSafeNext } from "../utils/safeNextPath"
-import { t, useTranslation } from "../i18n"
+import { useTranslation } from "../i18n"
 import { TABLET } from "../utils/tablet"
 import { homePath, siteName } from "../site"
 import BrandMark from "../components/BrandMark"
-
-/** Translate Firebase auth error codes into user-friendly messages. */
-function authErrorMessage(err: unknown): string {
-    // Cancellations and the Google/Apple-specific codes are the same on both
-    // auth pages, so they live in one place; "" means "handled, stay silent".
-    const social = socialAuthErrorMessage(err)
-    if (social !== null) return social
-    const code = firebaseErrorCode(err)
-    switch (code) {
-        case "auth/invalid-credential":
-        case "auth/wrong-password":
-        case "auth/user-not-found":
-            return t("forms.login.error.invalidCredential")
-        case "auth/invalid-email":
-            return t("forms.auth.invalidEmail")
-        case "auth/user-disabled":
-            return t("forms.login.error.userDisabled")
-        case "auth/too-many-requests":
-            return t("forms.login.error.tooManyRequests")
-        default:
-            return err instanceof Error ? err.message : t("forms.login.error.generic")
-    }
-}
 
 /* Desktop card in a short window (2026-10-30, owner: "Već imam račun" from
    the game's welcome card landed on a page that scrolled): the site header

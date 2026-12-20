@@ -44,6 +44,7 @@ export const game = {
     "onboarding.emailSignUp": "Registriraj se e-mailom",
     "onboarding.haveAccountPrompt": "Već imaš račun?",
     "onboarding.signIn": "Prijavi se",
+    "onboarding.signInTitle": "Prijavi se u svoj račun",
     "onboarding.guest": "Igraj kao gost",
     "onboarding.guestConfirmTitle": "Igrati kao gost?",
     "onboarding.guestConfirmText": "Kao gost tvoja statistika ostaje samo na ovom uređaju. Ako ga promijeniš ili obrišeš aplikaciju, gubiš je. Prijavom se sve sprema na tvoj račun.",

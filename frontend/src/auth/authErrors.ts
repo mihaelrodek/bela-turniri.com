@@ -89,3 +89,27 @@ export function signUpErrorMessage(err: unknown): string {
             return err instanceof Error ? err.message : t("forms.register.error.generic")
     }
 }
+
+/**
+ * E-mail + password sign-in failures as a sentence. `""` means "handled,
+ * stay silent" (a cancelled pop-up), like {@link socialAuthErrorMessage}.
+ * Shared by /prijava and the game onboarding's sign-in sheet.
+ */
+export function signInErrorMessage(err: unknown): string {
+    const social = socialAuthErrorMessage(err)
+    if (social !== null) return social
+    switch (firebaseErrorCode(err)) {
+        case "auth/invalid-credential":
+        case "auth/wrong-password":
+        case "auth/user-not-found":
+            return t("forms.login.error.invalidCredential")
+        case "auth/invalid-email":
+            return t("forms.auth.invalidEmail")
+        case "auth/user-disabled":
+            return t("forms.login.error.userDisabled")
+        case "auth/too-many-requests":
+            return t("forms.login.error.tooManyRequests")
+        default:
+            return err instanceof Error ? err.message : t("forms.login.error.generic")
+    }
+}
