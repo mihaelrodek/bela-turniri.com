@@ -278,6 +278,8 @@ export default function MobileTabBar() {
     const hidden =
         pathname.startsWith("/prijava") ||
         pathname.startsWith("/registracija") ||
+        pathname.startsWith("/zaboravljena-lozinka") ||
+        pathname.startsWith("/racun/akcija") ||
         pathname.startsWith("/turniri/novi") ||
         pathname.startsWith("/igra/soba") ||
         // "Nauči kartati belu" (2026-09-29, owner report): its practice game

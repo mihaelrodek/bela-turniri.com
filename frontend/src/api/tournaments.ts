@@ -279,6 +279,15 @@ export async function reinstatePair(uuid: string, pairId: number): Promise<PairS
     return data
 }
 
+/** The top three a finish would store right now; null = place not decided. */
+export type FinishPreview = { first: string | null; second: string | null; third: string | null }
+
+/** Organiser only. Silent: the dialog shows its own note when this fails. */
+export async function getFinishPreview(uuid: string): Promise<FinishPreview> {
+    const { data } = await http.get<FinishPreview>(`/tournaments/${uuid}/finish-preview`, { silent: true })
+    return data
+}
+
 export async function finishTournament(uuid: string): Promise<TournamentDetails> {
     // 409 means the backend refused on a business rule (a round still open,
     // more than one pair still active, the tournament already finished). The
@@ -309,7 +318,7 @@ export async function startTournament(
         choice
             ? choice.format === "GROUPS"
                 ? choice
-                : { scoreEntry: choice.scoreEntry, format: choice.format }
+                : { scoreEntry: choice.scoreEntry, format: choice.format, allowUnpaid: choice.allowUnpaid }
             : undefined,
         {
             successMessage: t("common.toast.tournamentStarted"),

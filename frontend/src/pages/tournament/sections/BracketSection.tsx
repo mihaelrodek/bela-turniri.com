@@ -47,9 +47,13 @@ import MatchRow from "../bracket/MatchRow"
 import FullscreenRoundBoard from "../bracket/FullscreenRoundBoard"
 import { FS_SIZE_STORAGE_KEY, type FsSize, readStoredFsSize } from "../bracket/fullscreenSize"
 import { usePlural, useTranslation } from "../../../i18n"
+import { keyframes } from "@emotion/react"
 import { canFinish, type MatchLocal, type RoundLocal } from "../../../utils/tournamentMatch"
 import { isFinalRound } from "../../../utils/bracketStage"
-import { formatOf, groupLabel, groupStagePlayedOut, isGroupRound } from "../../../utils/groupStage"
+import {
+    formatOf, groupLabel, groupStagePlayedOut, isGroupRound, KNOCKOUT_STAGE_KEY, knockoutStageOf,
+} from "../../../utils/groupStage"
+import GroupsJourney from "../bracket/GroupsJourney"
 import GroupTables from "../bracket/GroupTables"
 import GroupDrawBoard, { type GroupAssignment } from "../bracket/GroupDrawBoard"
 import KnockoutDrawBoard from "../bracket/KnockoutDrawBoard"
@@ -63,6 +67,20 @@ import { TABLET_DIALOG } from "../tabletCss"
 
 /** A round shows its pair search from this many tables up. */
 const ROUND_SEARCH_MIN_MATCHES = 4
+
+/** "Četvrtfinale", "Polufinale" …; a round of an unusual size is just "Eliminacija". */
+function knockoutStageKey(r: RoundLocal): string {
+    const stage = knockoutStageOf(r)
+    return stage ? KNOCKOUT_STAGE_KEY[stage] : "tournament.groups.knockout"
+}
+
+/* A round drawn while the page is open (the next group matchday draws itself
+   after the last result) arrives with one short rise, so it is noticed —
+   rounds already there on load do not move. Module scope, one iteration. */
+const ROUND_IN = keyframes({
+    from: { opacity: 0, transform: "translate3d(0, 12px, 0)" },
+    to: { opacity: 1, transform: "translate3d(0, 0, 0)" },
+})
 
 /** The rows of a round as blocks: one per group (A first) in a group round —
  *  rows whose group is unknown come last, unlabelled — otherwise one block. */
@@ -114,6 +132,8 @@ export type BracketSectionProps = {
     tournamentStarted: boolean
     canStart: boolean
     startBlockedReason: string | null
+    /** Pairs whose entry fee is not marked, when THAT is what blocks the start; empty otherwise. */
+    unpaidPairNames: readonly string[]
     startingTournament: boolean
     /** Asks how results are entered, then starts (the page owns the dialog). */
     onStartTournament: () => void
@@ -130,7 +150,8 @@ export type BracketSectionProps = {
     /** "Po grupama": the organiser's groups from the draw board; draws the first matchday. */
     onConfirmGroups: (assignments: GroupAssignment[]) => void
     /** "Po grupama": the organiser's round one of the knockout, from the bracket board. */
-    onStartKnockout: (seats: KnockoutSeat[]) => void
+    /** Resolves true when the bracket board can close (drawn, or the stage is open again). */
+    onStartKnockout: (seats: KnockoutSeat[]) => Promise<boolean>
     showManualRoundButton: boolean
     onClickManualRound: () => void
     finishingRoundId: number | null
@@ -168,6 +189,9 @@ export type BracketSectionProps = {
     onConfirmRevokeBlokLink: () => void
 }
 
+/** Names listed in the "entry fee not paid" warning before it says "and N more". */
+const UNPAID_NAMES_SHOWN = 4
+
 /**
  * "Ždrijeb" — the toolbar, the round list and the two overlays that belong to
  * it (the venue-display fullscreen board and the UNPAID_REQUIRED modal).
@@ -198,6 +222,7 @@ export default function BracketSection(props: BracketSectionProps) {
         tournamentStarted,
         canStart,
         startBlockedReason,
+        unpaidPairNames,
         startingTournament,
         onStartTournament,
         canFinishTournament,
@@ -249,6 +274,26 @@ export default function BracketSection(props: BracketSectionProps) {
     const [fullscreenRound, setFullscreenRound] = useState<number | null>(null)
     /* "Po grupama": "Započni eliminaciju" opens the bracket board first; the draw is its confirm. */
     const [knockoutBoardOpen, setKnockoutBoardOpen] = useState(false)
+    /* Rounds that appeared after the first list was shown: see ROUND_IN. */
+    const knownRoundIds = useRef<Set<number> | null>(null)
+    const [freshRoundIds, setFreshRoundIds] = useState<ReadonlySet<number>>(new Set())
+    const roundIdsKey = rounds.map((r) => r.id).join(",")
+    useEffect(() => {
+        const ids = rounds.map((r) => r.id)
+        if (knownRoundIds.current == null) {
+            knownRoundIds.current = new Set(ids)
+            return
+        }
+        const known = knownRoundIds.current
+        const added = ids.filter((id) => !known.has(id))
+        if (added.length === 0) return
+        // One round joining a list that was already there is a draw; a whole
+        // list arriving (the first fetch) is just the page loading.
+        const drawn = known.size > 0 && added.length === 1
+        added.forEach((id) => known.add(id))
+        if (drawn) setFreshRoundIds((prev) => new Set([...prev, ...added]))
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- roundIdsKey stands for rounds
+    }, [roundIdsKey])
     /** Per-round "Traži par" text, by round id. */
     const [roundQuery, setRoundQuery] = useState<Record<number, string>>({})
     /** Per-round "Pokaži u igri" / "Pokaži završene"; absent = all tables. */
@@ -376,7 +421,7 @@ export default function BracketSection(props: BracketSectionProps) {
                     </Text>
                     {organiserStart && (
                         <VStack gap="2" mt="4" w="full" maxW="sm">
-                            {startBlockedReason && (
+                            {(startBlockedReason || unpaidPairNames.length > 0) && (
                                 <HStack
                                     gap="2"
                                     align="start"
@@ -389,7 +434,28 @@ export default function BracketSection(props: BracketSectionProps) {
                                     fontSize="sm"
                                 >
                                     <Box pt="0.5" flexShrink="0"><FiAlertTriangle /></Box>
-                                    <Text>{startBlockedReason}</Text>
+                                    {unpaidPairNames.length === 0 ? (
+                                        <Text>{startBlockedReason}</Text>
+                                    ) : (
+                                        /* Who, by name, and the way out
+                                           (2026-12-19, owner: a bare count
+                                           sent the organiser hunting through
+                                           the list). */
+                                        <VStack align="start" gap="1.5" textAlign="start">
+                                            <Text fontWeight="medium">
+                                                {unpaidPairNames.length > UNPAID_NAMES_SHOWN
+                                                    ? tr("tournament.start.unpaidNamesMore", {
+                                                        names: unpaidPairNames.slice(0, UNPAID_NAMES_SHOWN).join(", "),
+                                                        n: unpaidPairNames.length - UNPAID_NAMES_SHOWN,
+                                                    })
+                                                    : tr("tournament.start.unpaidNames", { names: unpaidPairNames.join(", ") })}
+                                            </Text>
+                                            <Text>{tr("tournament.start.unpaidHow")}</Text>
+                                            <Button size="xs" variant="outline" colorPalette="orange" onClick={onOpenPairs}>
+                                                {tr("tournament.start.goToPairs")}
+                                            </Button>
+                                        </VStack>
+                                    )}
                                 </HStack>
                             )}
                             <Button
@@ -439,7 +505,9 @@ export default function BracketSection(props: BracketSectionProps) {
        missing matchday — the server's draw is the same one. */
     const matchdayMissing = inGroupStage && rounds.length > 0
         && rounds.every((r) => r.status === "COMPLETED") && !knockoutDue
-    const showGenerate = !groupsFormat || !inGroupStage || knockoutDue || matchdayMissing
+    /* The step into the knockout is offered by the journey rail (its one
+       button), not here — one action, one place. */
+    const showGenerate = !groupsFormat || !inGroupStage || matchdayMissing
     const showKnockoutBoard = knockoutDue && knockoutBoardOpen && canEditTournament && !tournamentFinished
     const showRepeatsSetting = ownerToolbar && !groupsFormat
     const toolbarTwoColumn = showRepeatsSetting
@@ -531,17 +599,15 @@ export default function BracketSection(props: BracketSectionProps) {
                         size="xs"
                         variant="solid"
                         colorPalette="blue"
-                        onClick={() => (knockoutDue ? setKnockoutBoardOpen(true) : onCreateRound())}
+                        onClick={() => onCreateRound()}
                         loading={creatingRound}
-                        disabled={!canCreateRound || creatingRound || showKnockoutBoard}
+                        disabled={!canCreateRound || creatingRound}
                         title={canCreateRound ? tr("tournament.round.generateNextTitle") : tr("tournament.round.generateBlockedTitle")}
                     >
                         <Icon as={FiShuffle} />{" "}
-                        {knockoutDue
-                            ? tr("tournament.groups.startKnockout")
-                            : rounds.length === 0
-                                ? tr("tournament.round.generateFirst")
-                                : tr("tournament.round.generate")}
+                        {rounds.length === 0
+                            ? tr("tournament.round.generateFirst")
+                            : tr("tournament.round.generate")}
                     </Button>
                 )}
                 {canFinishTournament && (
@@ -759,7 +825,19 @@ export default function BracketSection(props: BracketSectionProps) {
                 {/* Before the first matchday the organiser sees the draw board
                     instead; everyone else sees nothing yet — the groups are
                     not final until confirmed. */}
-                {groupsFormat && rounds.length > 0 && (
+                {groupsFormat && (
+                    <GroupsJourney
+                        pairs={pairs}
+                        rounds={rounds}
+                        finished={tournamentFinished}
+                        canEdit={canEditTournament}
+                        knockoutDue={knockoutDue && !tournamentFinished}
+                        stalled={matchdayMissing && canEditTournament && !tournamentFinished}
+                        busy={creatingRound || showKnockoutBoard}
+                        onStartKnockout={() => setKnockoutBoardOpen(true)}
+                    />
+                )}
+                {groupsFormat && rounds.length > 0 && !showKnockoutBoard && (
                     <GroupTables pairs={pairs} rounds={rounds} advance={t.advancePerGroup ?? 2} />
                 )}
                 {groupsToConfirm && canEditTournament && (
@@ -777,7 +855,14 @@ export default function BracketSection(props: BracketSectionProps) {
                         tournamentRef={tournamentRef}
                         busy={creatingRound}
                         onCancel={() => setKnockoutBoardOpen(false)}
-                        onConfirm={onStartKnockout}
+                        // Closed for good once the draw went through (or the
+                        // stage turned out to be still open): left "open", the
+                        // board would come back by itself the next time the
+                        // knockout is due — after an extra matchday, or a
+                        // reset of the first knockout round.
+                        onConfirm={async (seats) => {
+                            if (await onStartKnockout(seats)) setKnockoutBoardOpen(false)
+                        }}
                     />
                 )}
 
@@ -835,13 +920,28 @@ export default function BracketSection(props: BracketSectionProps) {
                                     // "proširi / fullscreen" step has a
                                     // concrete element to point at.
                                     data-tour={rIdx === 0 ? "detail-first-round" : undefined}
+                                    css={{
+                                        ...(freshRoundIds.has(r.id) ? {
+                                            animation: `${ROUND_IN} 280ms cubic-bezier(0.2, 0.8, 0.2, 1)`,
+                                            "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+                                        } : {}),
+                                        /* The active round's bar is painted
+                                           INSIDE the card, not as a thicker
+                                           left border (2026-12-19, owner:
+                                           "Runda 2" read bigger than "Runda
+                                           1"). The 4px border pushed the
+                                           active header 3px to the right of
+                                           the others, and the finished cards
+                                           were dimmed to 92%, so the same
+                                           type looked like two sizes. Every
+                                           round header is now the same box. */
+                                        boxShadow: isActive
+                                            ? "inset 4px 0 0 0 var(--chakra-colors-blue-solid), var(--chakra-shadows-sm)"
+                                            : "var(--chakra-shadows-sm)",
+                                    }}
                                     variant="outline"
                                     rounded="l3" /* was xl */
                                     borderColor={isActive ? "blue.muted" : "border.emphasized"}
-                                    borderLeftWidth={isActive ? "4px" : "1px"}
-                                    borderLeftColor={isActive ? "blue.solid" : "border.emphasized"}
-                                    opacity={completed ? 0.92 : 1}
-                                    shadow="sm"
                                 >
                                     {/* Header */}
                                     <Card.Header py="3" px={{ base: "3", md: "4" }}>
@@ -885,7 +985,11 @@ export default function BracketSection(props: BracketSectionProps) {
                                                 {/* "Po grupama": which stage the round belongs to. */}
                                                 {formatOf(t) === "GROUPS" && !isFinalRound(r) && (
                                                     <Badge variant="subtle" colorPalette={isGroupRound(r) ? "brand" : "gray"} size="sm">
-                                                        {tr(isGroupRound(r) ? "tournament.groups.stage" : "tournament.groups.knockout")}
+                                                        {isGroupRound(r)
+                                                            ? tr("tournament.groups.matchdayBadge", {
+                                                                n: rounds.slice(0, rIdx + 1).filter(isGroupRound).length,
+                                                            })
+                                                            : tr(knockoutStageKey(r))}
                                                     </Badge>
                                                 )}
                                             </HStack>

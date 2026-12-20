@@ -37,6 +37,7 @@ export default function WhatsNewFab() {
     // on the submit button, and news means little before there is an account.
     const hidden = NATIVE_TAB_BAR || isGameRoute(pathname) || pathname.startsWith("/blok")
         || pathname.startsWith("/prijava") || pathname.startsWith("/registracija")
+        || pathname.startsWith("/zaboravljena-lozinka") || pathname.startsWith("/racun/akcija")
     if (hidden) return null
 
     const label = t("whatsNew.fab.ariaLabel")

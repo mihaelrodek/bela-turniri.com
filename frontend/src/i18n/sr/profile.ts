@@ -367,6 +367,17 @@ export const profile: ProfileDict = {
     "blocks.unblocked": "Blokada je uklonjena",
 
     // --- Brisanje naloga -------------------------------------------------------------
+    // "Lozinka" card on Postavke (2026-12-19), only for accounts with an email password.
+    "changePassword.heading": "Lozinka",
+    "changePassword.intro": "Lozinka kojom se prijavljuješ emailom.",
+    "changePassword.button": "Promeni lozinku",
+    "changePassword.current": "Trenutna lozinka",
+    "changePassword.new": "Nova lozinka",
+    "changePassword.save": "Sačuvaj lozinku",
+    "changePassword.done": "Lozinka je promenjena",
+    "changePassword.error.wrongCurrent": "Trenutna lozinka nije tačna.",
+    "changePassword.error.same": "Nova lozinka mora biti drugačija od trenutne.",
+    "changePassword.error.generic": "Lozinka nije promenjena. Pokušaj ponovo.",
     "deleteAccount.confirmWord": "OBRIŠI",
     "deleteAccount.heading": "Brisanje naloga",
     "deleteAccount.what":

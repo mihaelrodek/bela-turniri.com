@@ -206,7 +206,7 @@ function goToMaintenancePage() {
 }
 
 /** Routes where bouncing to the login page would be a no-op or a loop. */
-const AUTH_ROUTES = new Set(["/prijava", "/registracija"])
+const AUTH_ROUTES = new Set(["/prijava", "/registracija", "/zaboravljena-lozinka", "/racun/akcija"])
 
 /**
  * Hard-navigate to the login page carrying a `?next=` back-link, at most once

@@ -880,6 +880,10 @@ export default function PairsSection(props: PairsSectionProps) {
         // approved pair, and only for whoever can edit the roster — the same
         // gate the panel's "Plati" sits behind.
         const canPayInRow = canEdit && !tournamentLocked && !tournamentAlready && !isPending
+        // A tournament started with unpaid pairs (allowUnpaid): the fee is
+        // marked from the board row. Only towards "paid" — nothing to undo
+        // a stray tap there, and an unpaid mark mid-tournament has no use.
+        const canPayOnBoard = board && canEdit && !tournamentLocked && !isPending && hasServerId && !paid
         // Approve / reject, right in the pending row — same gate as the two
         // buttons in the panel ("Odobri" is canEdit + pending; "Ukloni" is
         // canEdit + not-yet-started), so nothing becomes reachable here that
@@ -1108,6 +1112,33 @@ export default function PairsSection(props: PairsSectionProps) {
                                         {tr("tournament.pairs.eliminated")}
                                     </Badge>
                                 ))}
+                                {/* Started with the entry fee still owed
+                                    (2026-12-19, review): the start dialog
+                                    promises it can be marked later, so the
+                                    row says so and carries the button. Gone
+                                    once paid — a paid pair shows nothing. */}
+                                {!paid && !isPending && (
+                                    <Badge size="sm" variant="subtle" colorPalette="red">
+                                        <FiX size={10} /> {tr("tournament.pairs.unpaid")}
+                                    </Badge>
+                                )}
+                                {canPayOnBoard && (
+                                    <Button
+                                        size="xs"
+                                        h="6"
+                                        px="2"
+                                        variant="solid"
+                                        colorPalette="red"
+                                        loading={pendingPairPaid.has(p.id)}
+                                        title={tr("tournament.pairs.markPaidTitle")}
+                                        onClick={(e) => {
+                                            e.stopPropagation()
+                                            onTogglePaid(p.id, true)
+                                        }}
+                                    >
+                                        <FiDollarSign /> {tr("tournament.pairs.markPaid")}
+                                    </Button>
+                                )}
                                 {lifeBuyable && (
                                     <Button
                                         size="xs"

@@ -470,7 +470,8 @@ public class TournamentController {
         var format = (req == null || req.format() == null)
                 ? null : hr.mrodek.apps.bela_turniri.enums.TournamentFormat.valueOf(req.format());
         Tournaments t = lifecycleService.start(access.loadForEdit(uuid), mode, format,
-                req == null ? null : req.groupCount(), req == null ? null : req.advancePerGroup());
+                req == null ? null : req.groupCount(), req == null ? null : req.advancePerGroup(),
+                req != null && Boolean.TRUE.equals(req.allowUnpaid()));
         return Response.ok(tournamentMapper.toDetails(t)).build();
     }
 
@@ -481,6 +482,15 @@ public class TournamentController {
     public Response finishTournament(@PathParam("uuid") String uuid) {
         Tournaments t = lifecycleService.finish(access.loadForEdit(uuid));
         return Response.ok(tournamentMapper.toDetails(t)).build();
+    }
+
+    /** The top three a finish would store, for the organiser's confirm dialog. Reads only. */
+    @GET
+    @Path("/{uuid}/finish-preview")
+    @Authenticated
+    @Transactional
+    public Response finishPreview(@PathParam("uuid") String uuid) {
+        return Response.ok(lifecycleService.finishPreview(access.loadForEdit(uuid))).build();
     }
 
     /**

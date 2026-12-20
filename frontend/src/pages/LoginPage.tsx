@@ -15,7 +15,6 @@ import {
     type SystemStyleObject,
 } from "@chakra-ui/react"
 import { FiEye, FiEyeOff } from "react-icons/fi"
-import { loadFirebaseAuth } from "../firebase"
 import { useAuth } from "../auth/authContextValue"
 import { firebaseErrorCode, socialAuthErrorMessage } from "../auth/authErrors"
 import { normalizeEmail, validateEmail } from "../auth/validation"
@@ -70,7 +69,6 @@ export default function LoginPage() {
     const [showPassword, setShowPassword] = useState(false)
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
-    const [resetMsg, setResetMsg] = useState<string | null>(null)
     // Set once the user has tried to submit; from then on the two fields show
     // their own inline error instead of the old combined banner message —
     // same pattern as ContactPage.tsx.
@@ -105,7 +103,6 @@ export default function LoginPage() {
     async function onSubmit(e: React.FormEvent) {
         e.preventDefault()
         setError(null)
-        setResetMsg(null)
         setTouched(true)
         if (!emailResult.ok || passwordMissing) return
         try {
@@ -123,30 +120,12 @@ export default function LoginPage() {
     /** Both social buttons share one flow — only the provider call differs. */
     async function onSocial(run: () => Promise<void>) {
         setError(null)
-        setResetMsg(null)
         try {
             await run()
             navigate(redirectTo, { replace: true })
         } catch (e: unknown) {
             const msg = authErrorMessage(e)
             if (msg) setError(msg)
-        }
-    }
-
-    async function onResetPassword() {
-        setError(null)
-        setResetMsg(null)
-        const trimmed = normalizeEmail(email)
-        if (!trimmed) {
-            setError(t("forms.login.validation.emailForReset"))
-            return
-        }
-        try {
-            const fb = await loadFirebaseAuth()
-            await fb.sendPasswordResetEmail(fb.auth, trimmed)
-            setResetMsg(t("forms.login.resetSent"))
-        } catch (e: unknown) {
-            setError(authErrorMessage(e))
         }
     }
 
@@ -245,12 +224,6 @@ export default function LoginPage() {
                                 <Text fontSize="sm" color="red.fg">{error}</Text>
                             </Box>
                         )}
-                        {resetMsg && (
-                            <Box borderWidth="1px" borderColor="green.muted" bg="green.subtle" rounded="md" p="2">
-                                <Text fontSize="sm" color="green.fg">{resetMsg}</Text>
-                            </Box>
-                        )}
-
                         <Button
                             type="submit"
                             size="lg"
@@ -274,13 +247,10 @@ export default function LoginPage() {
                     align="center"
                     gap="2"
                 >
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        onClick={onResetPassword}
-                    >
-                        {t("forms.login.forgotPassword")}
+                    <Button asChild variant="ghost" size="xs">
+                        <RouterLink to="/zaboravljena-lozinka" state={{ email }}>
+                            {t("forms.login.forgotPassword")}
+                        </RouterLink>
                     </Button>
                     <Text fontSize="sm" color="fg.muted" textAlign="center">
                         {t("forms.login.noAccount")}{" "}

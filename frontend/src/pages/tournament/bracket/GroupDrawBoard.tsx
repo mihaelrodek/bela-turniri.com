@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Box, Button, chakra, HStack, SimpleGrid, Text, VStack } from "@chakra-ui/react"
-import { FiCheck, FiGrid, FiShuffle } from "react-icons/fi"
+import { FiCheck, FiShuffle } from "react-icons/fi"
 import { keyframes } from "@emotion/react"
 
 import { useTranslation } from "../../../i18n"
@@ -65,6 +65,8 @@ export default function GroupDrawBoard({ pairs, groupCount, advance, busy, onCon
     const [groupOf, setGroupOf] = useState<Map<number, number>>(new Map())
     const [selected, setSelected] = useState<number | null>(null)
     const [dragOver, setDragOver] = useState<number | null>(null)
+    /** The pair last moved by hand: its chip settles into the new group. */
+    const [moved, setMoved] = useState<number | null>(null)
     /** A draw being shown: `order` = the pairs in the order they come out, `shown` = how many are out. */
     const [draw, setDraw] = useState<{ order: number[]; shown: number } | null>(null)
     const reducedMotion = usePrefersReducedMotion()
@@ -122,19 +124,31 @@ export default function GroupDrawBoard({ pairs, groupCount, advance, busy, onCon
     const move = (pairId: number, groupNo: number) => {
         setGroupOf((prev) => new Map(prev).set(pairId, groupNo))
         setSelected(null)
+        setMoved(pairId)
     }
 
     const selectedPair = selected == null ? null : inPlay.find((p) => p.id === selected) ?? null
     const locked = busy || drawing
     const lastOutPair = lastOut == null ? null : inPlay.find((p) => p.id === lastOut) ?? null
 
+    const chipMotion = (id: number) => {
+        // The draw's chips drop in; a chip moved by hand only settles (≤ 160 ms).
+        if (drawing) return `${CHIP_IN} 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2)`
+        if (moved === id) return `${CHIP_IN} 160ms ease-out`
+        return undefined
+    }
+
     return (
-        <Box borderWidth="1px" borderColor="border.emphasized" rounded="l3" bg="bg.panel" p={{ base: "3", md: "4" }} aria-busy={drawing}>
-            <HStack gap="2" mb="1" color="fg.muted">
-                <FiGrid size={16} aria-hidden="true" />
-                <Text fontWeight="semibold" color="fg.ink">{tr("tournament.groups.draw.title")}</Text>
+        <Box as="section" aria-busy={drawing}>
+            <HStack gap="3" mb="3" align="flex-start" justify="space-between" wrap="wrap">
+                <Box minW="0" flex="1 1 16rem">
+                    <Text textStyle="heading" fontSize="lg">{tr("tournament.groups.draw.title")}</Text>
+                    <Text fontSize="sm" color="fg.muted">{tr("tournament.groups.draw.hint")}</Text>
+                </Box>
+                <Button size="sm" variant="outline" disabled={locked} onClick={startDraw}>
+                    <FiShuffle /> {tr("tournament.groups.draw.shuffle")}
+                </Button>
             </HStack>
-            <Text fontSize="sm" color="fg.muted" mb="3">{tr("tournament.groups.draw.hint")}</Text>
 
             {/* The drum: who just came out, and how far the draw is. A tap skips to the end. */}
             {draw && (
@@ -155,21 +169,22 @@ export default function GroupDrawBoard({ pairs, groupCount, advance, busy, onCon
                     color="brand.fg"
                     cursor="pointer"
                 >
-                    <HStack gap="2" minW="0">
-                        <FiShuffle aria-hidden="true" />
-                        <Text
-                            key={lastOut ?? "start"}
-                            fontWeight="bold"
-                            truncate
-                            css={{ animation: `${DRUM_IN} 160ms ease-out` }}
-                        >
-                            {lastOutPair && lastOut != null
-                                ? `${lastOutPair.name} → ${tr("tournament.groups.groupName", { name: groupLabel(groupOf.get(lastOut) ?? 0) })}`
-                                : tr("tournament.groups.draw.drawing")}
-                        </Text>
-                    </HStack>
+                    <Text
+                        key={lastOut ?? "start"}
+                        fontWeight="bold"
+                        truncate
+                        minW="0"
+                        css={{ animation: `${DRUM_IN} 160ms ease-out`, "@media (prefers-reduced-motion: reduce)": { animation: "none" } }}
+                    >
+                        {lastOutPair && lastOut != null
+                            ? tr("tournament.groups.draw.drawnInto", {
+                                pair: lastOutPair.name,
+                                group: tr("tournament.groups.groupName", { name: groupLabel(groupOf.get(lastOut) ?? 0) }),
+                            })
+                            : tr("tournament.groups.draw.drawing")}
+                    </Text>
                     <Text fontFamily="mono" fontVariantNumeric="tabular-nums" flexShrink={0}>
-                        {draw.shown} / {draw.order.length}
+                        {draw.shown}/{draw.order.length}
                     </Text>
                 </chakra.button>
             )}
@@ -178,15 +193,17 @@ export default function GroupDrawBoard({ pairs, groupCount, advance, busy, onCon
                 {groups.map((members, g) => {
                     const isTarget = selectedPair != null && groupOf.get(selectedPair.id) !== g
                     const short = !drawing && members.length < minSize
+                    const over = dragOver === g
                     return (
                         <Box
                             key={g}
-                            borderWidth="2px"
-                            borderStyle={dragOver === g || isTarget ? "dashed" : "solid"}
-                            borderColor={dragOver === g ? "brand.solid" : short ? "border.error" : "border.subtle"}
-                            rounded="l2"
-                            bg={dragOver === g ? "brand.subtle" : "bg.muted"}
-                            p="2"
+                            borderWidth="1px"
+                            borderStyle={over || isTarget ? "dashed" : "solid"}
+                            borderColor={over || isTarget ? "brand.solid" : short ? "border.error" : "border.subtle"}
+                            rounded="l3"
+                            bg={over ? "brand.subtle" : "bg.panel"}
+                            p="2.5"
+                            transition="background-color 120ms ease-out, border-color 120ms ease-out"
                             onDragOver={(e) => { e.preventDefault(); setDragOver(g) }}
                             onDragLeave={() => setDragOver((cur) => (cur === g ? null : cur))}
                             onDrop={(e) => {
@@ -196,11 +213,11 @@ export default function GroupDrawBoard({ pairs, groupCount, advance, busy, onCon
                                 if (Number.isFinite(id) && id > 0) move(id, g)
                             }}
                         >
-                            <HStack justify="space-between" px="1" mb="2">
-                                <Text fontWeight="semibold" color="fg.ink">
+                            <HStack justify="space-between" align="baseline" px="1" mb="2">
+                                <Text textStyle="heading" fontSize="md">
                                     {tr("tournament.groups.groupName", { name: groupLabel(g) })}
                                 </Text>
-                                <Text fontFamily="mono" fontSize="sm" color={short ? "fg.error" : "fg.muted"}>
+                                <Text fontFamily="mono" fontVariantNumeric="tabular-nums" fontSize="sm" color={short ? "fg.error" : "fg.muted"}>
                                     {members.length}
                                 </Text>
                             </HStack>
@@ -213,26 +230,32 @@ export default function GroupDrawBoard({ pairs, groupCount, advance, busy, onCon
                                             type="button"
                                             draggable={!locked}
                                             disabled={locked}
-                                            // Mounted as it comes out of the drum, so this plays once per pair.
-                                            css={drawing ? { animation: `${CHIP_IN} 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2)` } : undefined}
                                             aria-pressed={on}
                                             onClick={() => setSelected(on ? null : p.id)}
                                             onDragStart={(e) => {
                                                 e.dataTransfer.setData("text/plain", String(p.id))
                                                 e.dataTransfer.effectAllowed = "move"
                                             }}
+                                            // Mounted as it comes out of the drum (or lands in its
+                                            // new group), so the animation plays once per arrival.
+                                            css={{
+                                                animation: chipMotion(p.id),
+                                                "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+                                            }}
                                             textAlign="left"
-                                            px="2.5"
-                                            minH="40px"
+                                            px="3"
+                                            minH="44px"
                                             rounded="l2"
-                                            borderWidth="2px"
-                                            borderColor={on ? "brand.solid" : "border.subtle"}
-                                            bg={on ? "brand.subtle" : "bg.panel"}
-                                            color="fg.ink"
+                                            bg={on ? "brand.subtle" : "bg.muted"}
+                                            color={on ? "brand.fg" : "fg.ink"}
                                             fontWeight={on ? "semibold" : "normal"}
+                                            outline={on ? "2px solid" : "none"}
+                                            outlineColor="brand.solid"
+                                            outlineOffset="-2px"
                                             cursor={locked ? "default" : "grab"}
+                                            transition="background-color 120ms ease-out"
+                                            _hover={{ bg: on ? "brand.subtle" : "bg.emphasized" }}
                                             _disabled={{ opacity: 1 }}
-                                            _hover={{ borderColor: on ? "brand.solid" : "border.emphasized" }}
                                         >
                                             <Text truncate>{p.name}</Text>
                                         </chakra.button>
@@ -257,25 +280,16 @@ export default function GroupDrawBoard({ pairs, groupCount, advance, busy, onCon
                 })}
             </SimpleGrid>
 
-            <Text fontSize="sm" mt="3" color={tooSmall ? "fg.error" : "fg.muted"} aria-live="polite">
-                {selectedPair
-                    ? tr("tournament.groups.draw.selected", { pair: selectedPair.name })
-                    : tooSmall
-                        ? tr("tournament.groups.draw.tooSmall", { n: minSize })
-                        : tr("tournament.groups.draw.autoNote")}
-            </Text>
-
-            <HStack mt="3" gap="2" wrap="wrap" justify="flex-end">
+            <HStack mt="3" gap="3" align="center" justify="space-between" wrap="wrap">
+                <Text flex="1 1 16rem" minW="0" fontSize="sm" color={tooSmall ? "fg.error" : "fg.muted"} aria-live="polite">
+                    {selectedPair
+                        ? tr("tournament.groups.draw.selected", { pair: selectedPair.name })
+                        : tooSmall
+                            ? tr("tournament.groups.draw.tooSmall", { n: minSize })
+                            : tr("tournament.groups.draw.autoNote")}
+                </Text>
                 <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={locked}
-                    onClick={startDraw}
-                >
-                    <FiShuffle /> {tr("tournament.groups.draw.shuffle")}
-                </Button>
-                <Button
-                    size="sm"
+                    size="md"
                     colorPalette="brand"
                     loading={busy}
                     disabled={locked || tooSmall || unplaced}

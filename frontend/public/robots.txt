@@ -16,6 +16,8 @@ User-agent: *
 # only the Croatian paths is sufficient.
 Disallow: /prijava
 Disallow: /registracija
+Disallow: /zaboravljena-lozinka
+Disallow: /racun/akcija
 Disallow: /turniri/novi
 Disallow: /pronadi-para
 Disallow: /api/

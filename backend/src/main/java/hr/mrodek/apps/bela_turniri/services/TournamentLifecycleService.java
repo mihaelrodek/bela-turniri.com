@@ -90,6 +90,20 @@ public class TournamentLifecycleService {
      */
     public Tournaments start(Tournaments t, ScoreEntryMode scoreEntry, TournamentFormat format,
                              Integer groupCount, Integer advancePerGroup) {
+        return start(t, scoreEntry, format, groupCount, advancePerGroup, false);
+    }
+
+    /**
+     * {@code allowUnpaid} (2026-12-19, owner): the organiser confirmed twice
+     * that the tournament starts although some pairs have no entry fee
+     * marked. Those pairs play like everyone else and the fee can be marked
+     * later. Two paid, approved pairs are still the minimum, and a pair
+     * still waiting for approval still blocks the start (409
+     * {@code PENDING_PAIRS}) — unpaid is the organiser's call, an unanswered
+     * registration is not a pair yet.
+     */
+    public Tournaments start(Tournaments t, ScoreEntryMode scoreEntry, TournamentFormat format,
+                             Integer groupCount, Integer advancePerGroup, boolean allowUnpaid) {
         // The same row lock as a round draw: two starts, or a start and a
         // "Potvrdi grupe", are served one after the other.
         pairRepo.getEntityManager().lock(t, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
@@ -97,15 +111,20 @@ public class TournamentLifecycleService {
             throw ApiCodes.conflict("ALREADY_FINISHED");
         }
 
-        long paidApprovedCount = pairRepo.findByTournament_Id(t.getId()).stream()
+        var roster = pairRepo.findByTournament_Id(t.getId());
+        long paidApprovedCount = roster.stream()
                 .filter(p -> p.isPaid() && !p.isPendingApproval())
                 .count();
         if (paidApprovedCount < 2) {
             throw ApiCodes.conflict("INSUFFICIENT_PAIRS");
         }
 
-        // Block if at least one approved pair hasn't paid
-        if (pairRepo.existsByTournament_IdAndPaidFalse(t.getId())) {
+        if (allowUnpaid) {
+            if (roster.stream().anyMatch(p -> p.isPendingApproval())) {
+                throw ApiCodes.conflict("PENDING_PAIRS");
+            }
+        } else if (pairRepo.existsByTournament_IdAndPaidFalse(t.getId())) {
+            // Block if at least one pair hasn't paid
             throw ApiCodes.conflict("UNPAID_REQUIRED");
         }
 
@@ -114,7 +133,13 @@ public class TournamentLifecycleService {
         // groups or switch the format behind the organiser's back.
         if (format != null && t.getStatus() != TournamentStatus.STARTED
                 && roundsRepo.findByTournament_Id(t.getId()).isEmpty()) {
-            applyFormat(t, format, groupCount, advancePerGroup, paidApprovedCount);
+            // The group limits follow the pairs that will be seated: with
+            // allowUnpaid that is every approved pair (none is pending by
+            // then), otherwise all of them are paid anyway.
+            long seated = allowUnpaid
+                    ? roster.stream().filter(p -> !p.isPendingApproval()).count()
+                    : paidApprovedCount;
+            applyFormat(t, format, groupCount, advancePerGroup, seated);
         }
 
         boolean modeChanged = scoreEntry != null && scoreEntry != t.getScoreEntry();
@@ -226,6 +251,18 @@ public class TournamentLifecycleService {
      * both in the podium editor as before.
      */
     private void autoFillPodium(Tournaments t, Long championId, java.util.List<hr.mrodek.apps.bela_turniri.model.Pairs> allPairs) {
+        String[] names = podiumNames(t, championId, t.getWinnerName(), allPairs);
+        t.setSecondPlaceName(names[0]);
+        t.setThirdPlaceName(names[1]);
+    }
+
+    /**
+     * 2nd and 3rd as a finish would leave them: a name already stored stays,
+     * an empty slot takes {@link BracketStage#podium}'s answer. Reads only —
+     * shared by the finish itself and by {@link #finishPreview}.
+     */
+    private String[] podiumNames(Tournaments t, Long championId, String winnerName,
+                                 java.util.List<hr.mrodek.apps.bela_turniri.model.Pairs> allPairs) {
         var rows = matchesRepo.findByTournament_Id(t.getId()).stream()
                 .map(RoundService::toM)
                 .toList();
@@ -237,18 +274,44 @@ public class TournamentLifecycleService {
         java.util.Map<Long, String> names = new java.util.HashMap<>();
         for (var p : allPairs) names.put(p.getId(), p.getName());
 
-        if (isBlank(t.getSecondPlaceName()) && podium.second() != null) {
+        String second = t.getSecondPlaceName();
+        String third = t.getThirdPlaceName();
+        if (isBlank(second) && podium.second() != null) {
             String n = names.get(podium.second());
-            if (!isBlank(n) && !sameName(n, t.getWinnerName()) && !sameName(n, t.getThirdPlaceName())) {
-                t.setSecondPlaceName(n.trim());
+            if (!isBlank(n) && !sameName(n, winnerName) && !sameName(n, third)) {
+                second = n.trim();
             }
         }
-        if (isBlank(t.getThirdPlaceName()) && podium.third() != null) {
+        if (isBlank(third) && podium.third() != null) {
             String n = names.get(podium.third());
-            if (!isBlank(n) && !sameName(n, t.getWinnerName()) && !sameName(n, t.getSecondPlaceName())) {
-                t.setThirdPlaceName(n.trim());
+            if (!isBlank(n) && !sameName(n, winnerName) && !sameName(n, second)) {
+                third = n.trim();
             }
         }
+        return new String[] { second, third };
+    }
+
+    /**
+     * The podium "Završi turnir" would store, for the confirm dialog
+     * (2026-12-20, owner: the organiser checks the top three before closing).
+     * Changes nothing. {@code first} is null while the tournament cannot be
+     * finished (not exactly one pair in play); on a FINISHED tournament the
+     * stored podium is returned.
+     */
+    public hr.mrodek.apps.bela_turniri.dtos.FinishPreviewResponse finishPreview(Tournaments t) {
+        if (t.getStatus() == TournamentStatus.FINISHED) {
+            return new hr.mrodek.apps.bela_turniri.dtos.FinishPreviewResponse(
+                    t.getWinnerName(), t.getSecondPlaceName(), t.getThirdPlaceName());
+        }
+        var allPairs = pairRepo.findByTournament_Id(t.getId());
+        var active = allPairs.stream().filter(p -> !p.isEliminated()).toList();
+        if (active.size() != 1) {
+            return new hr.mrodek.apps.bela_turniri.dtos.FinishPreviewResponse(
+                    null, t.getSecondPlaceName(), t.getThirdPlaceName());
+        }
+        var winner = active.get(0);
+        String[] names = podiumNames(t, winner.getId(), winner.getName(), allPairs);
+        return new hr.mrodek.apps.bela_turniri.dtos.FinishPreviewResponse(winner.getName(), names[0], names[1]);
     }
 
     private static boolean isBlank(String s) {

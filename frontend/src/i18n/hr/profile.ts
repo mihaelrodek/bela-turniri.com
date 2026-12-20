@@ -445,6 +445,17 @@ export const profile = {
     /* Riječ koju korisnik mora upisati. VELIKIM SLOVIMA i bez dijakritike u
        usporedbi — tipkovnica na mobitelu sama piše veliko slovo, pa se
        uspoređuje neosjetljivo na velika/mala slova. */
+    // "Lozinka" card on Postavke (2026-12-19), only for accounts with an email password.
+    "changePassword.heading": "Lozinka",
+    "changePassword.intro": "Lozinka kojom se prijavljuješ emailom.",
+    "changePassword.button": "Promijeni lozinku",
+    "changePassword.current": "Trenutna lozinka",
+    "changePassword.new": "Nova lozinka",
+    "changePassword.save": "Spremi lozinku",
+    "changePassword.done": "Lozinka je promijenjena",
+    "changePassword.error.wrongCurrent": "Trenutna lozinka nije točna.",
+    "changePassword.error.same": "Nova lozinka mora biti drugačija od trenutne.",
+    "changePassword.error.generic": "Lozinka nije promijenjena. Pokušaj ponovno.",
     "deleteAccount.confirmWord": "OBRIŠI",
     "deleteAccount.heading": "Brisanje računa",
     "deleteAccount.what":

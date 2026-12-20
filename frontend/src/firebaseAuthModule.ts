@@ -2,14 +2,17 @@ import { initializeApp, type FirebaseOptions } from "firebase/app"
 import {
     browserLocalPersistence,
     browserSessionPersistence,
+    confirmPasswordReset,
     createUserWithEmailAndPassword,
     deleteUser,
+    EmailAuthProvider,
     getAuth,
     indexedDBLocalPersistence,
     initializeAuth,
     GoogleAuthProvider,
     OAuthProvider,
     onAuthStateChanged,
+    reauthenticateWithCredential,
     reauthenticateWithPopup,
     revokeAccessToken,
     sendPasswordResetEmail,
@@ -17,7 +20,9 @@ import {
     signInWithEmailAndPassword,
     signInWithPopup,
     signOut,
+    updatePassword,
     updateProfile,
+    verifyPasswordResetCode,
 } from "firebase/auth"
 
 /**
@@ -93,6 +98,10 @@ export function createFirebaseAuth(config: FirebaseOptions, opts?: { native?: bo
         signInWithEmailAndPassword,
         createUserWithEmailAndPassword,
         sendPasswordResetEmail,
+        // The password-reset landing page (`pages/AuthActionPage.tsx`):
+        // check the e-mailed code, then set the new password with it.
+        verifyPasswordResetCode,
+        confirmPasswordReset,
         signInWithPopup,
         signInWithCredential,
         signOut,
@@ -104,6 +113,11 @@ export function createFirebaseAuth(config: FirebaseOptions, opts?: { native?: bo
         // `src/auth/appleRevocation.ts`.
         reauthenticateWithPopup,
         revokeAccessToken,
+        // "Promijeni lozinku" on Postavke: the current password is checked
+        // by re-authenticating, then the new one is set.
+        reauthenticateWithCredential,
+        updatePassword,
+        EmailAuthProvider,
         GoogleAuthProvider,
         OAuthProvider,
     }

@@ -38,6 +38,7 @@ import { pairKey } from "./profile/pairKey"
 import { TournamentRow } from "./profile/TournamentRow"
 import { MyDataCard } from "./profile/MyDataCard"
 import { BlockedUsersCard } from "./profile/BlockedUsersCard"
+import { ChangePasswordCard } from "./profile/ChangePasswordCard"
 import { DeleteAccountCard } from "./profile/DeleteAccountCard"
 import { FollowedTournamentsCard } from "./profile/FollowedTournamentsCard"
 import { MyPairsCard } from "./profile/MyPairsCard"
@@ -493,6 +494,7 @@ export default function PublicProfilePage() {
                         <MyDataCard profile={profile} onProfileChanged={refreshProfile} />
                         <SettingsCard />
                         <BlockedUsersCard />
+                        <ChangePasswordCard />
                         {/* Last card on the page, deliberately: the only
                             irreversible thing here, with nothing under it. */}
                         <DeleteAccountCard />

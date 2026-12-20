@@ -387,7 +387,14 @@
             ad_personalization: "denied",
         });
         gtag("js", new Date());
-        gtag("config", GA_ID);
+        // /racun/akcija carries a one-time password-reset code in its
+        // query (?oobCode=…). The page view must not take it along, so
+        // that one route reports its bare address (2026-12-19, review).
+        if (location.pathname.indexOf("/racun/akcija") === 0) {
+          gtag("config", GA_ID, { page_location: location.origin + location.pathname });
+        } else {
+          gtag("config", GA_ID);
+        }
       })();
     </script>
 

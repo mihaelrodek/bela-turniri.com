@@ -1,20 +1,57 @@
-import { useMemo } from "react"
+import { useLayoutEffect, useMemo, useRef } from "react"
 import { Box, HStack, SimpleGrid, Text } from "@chakra-ui/react"
-import { FiGrid } from "react-icons/fi"
 
 import { usePlural, useTranslation } from "../../../i18n"
+import { usePrefersReducedMotion } from "../../../game/hooks/usePrefersReducedMotion"
 import type { PairShort } from "../../../types/pairs"
 import type { RoundLocal } from "../../../utils/tournamentMatch"
-import { groupLabel, groupTables } from "../../../utils/groupStage"
+import { groupLabel, groupProgress, groupTables, withdrawnIds } from "../../../utils/groupStage"
 
 /* The group tables of a "po grupama" tournament (2026-12-12), above the
-   rounds. One card per group, best pair first; the places that go through
-   are marked — by the place while the groups are played, and by what the
-   server decided (`groupOut`) once the knockout is drawn, so a pair that
-   left and gave its place to the next one reads correctly. Read-only: the
-   table follows the results entered in the rounds below. */
+   rounds. One panel per group, best pair first. Read-only: a table follows
+   the results entered in the rounds below.
+
+   Who goes through is marked by a felt bar on the row and a dashed cut under
+   the last such place — by the place while the groups are played, and by
+   what the server decided (`groupOut`) once the knockout is drawn, so a pair
+   that left and gave its place to the next one reads correctly.
+
+   One moment, one animation (DESIGN-PRINCIPLES §6): a result that changes
+   the order makes the rows slide to their new places (FLIP, once, ~320 ms).
+   The header's bar is the group's progress, in the progress colour. */
 
 const COL = "34px"
+
+/**
+ * Rows that slide to their new place when the order changes. Returns the ref
+ * to put on each row; `order` is the rows' identity in display order.
+ */
+function useSlideOnReorder(order: string, enabled: boolean) {
+    const nodes = useRef(new Map<number, HTMLElement>())
+    const tops = useRef(new Map<number, number>())
+
+    useLayoutEffect(() => {
+        const next = new Map<number, number>()
+        nodes.current.forEach((el, id) => next.set(id, el.offsetTop))
+        if (enabled) {
+            nodes.current.forEach((el, id) => {
+                const before = tops.current.get(id)
+                const now = next.get(id)
+                if (before == null || now == null || before === now || typeof el.animate !== "function") return
+                el.animate(
+                    [{ transform: `translateY(${before - now}px)` }, { transform: "translateY(0)" }],
+                    { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+                )
+            })
+        }
+        tops.current = next
+    }, [order, enabled])
+
+    return (id: number) => (el: HTMLElement | null) => {
+        if (el) nodes.current.set(id, el)
+        else nodes.current.delete(id)
+    }
+}
 
 export default function GroupTables({ pairs, rounds, advance }: {
     pairs: PairShort[]
@@ -24,6 +61,7 @@ export default function GroupTables({ pairs, rounds, advance }: {
 }) {
     const { t: tr } = useTranslation()
     const plural = usePlural()
+    const reducedMotion = usePrefersReducedMotion()
 
     const withId = useMemo(
         () => pairs.filter((p): p is PairShort & { id: number } => typeof p.id === "number" && p.id > 0),
@@ -31,6 +69,7 @@ export default function GroupTables({ pairs, rounds, advance }: {
     )
     const tables = useMemo(() => groupTables(withId, rounds), [withId, rounds])
     const byId = useMemo(() => new Map(withId.map((p) => [p.id, p])), [withId])
+    const left = useMemo(() => withdrawnIds(withId), [withId])
     // A hidden roster leaves visitors without the pair list; the matches
     // still carry the names (and the groups — see `groupTables`).
     const nameFromMatches = useMemo(() => {
@@ -46,57 +85,94 @@ export default function GroupTables({ pairs, rounds, advance }: {
     const knockoutDrawn = withId.some((p) => p.groupOut)
     const anyScores = tables.some((g) => g.rows.some((r) => r.scored > 0 || r.conceded > 0))
 
+    const rowRef = useSlideOnReorder(
+        tables.map((g) => g.rows.map((r) => r.pairId).join(",")).join("|"),
+        !reducedMotion,
+    )
+
     if (tables.length === 0) return null
 
     return (
-        <Box>
-            <HStack gap="2" mb="2" color="fg.muted">
-                <FiGrid size={16} aria-hidden="true" />
-                <Text fontWeight="semibold" color="fg.ink">{tr("tournament.groups.title")}</Text>
-                <Text fontSize="sm">· {plural("tournament.groups.advanceNote", advance, { n: advance })}</Text>
+        <Box as="section">
+            <HStack gap="2" mb="2.5" align="baseline" wrap="wrap">
+                <Text textStyle="heading" fontSize="lg">{tr("tournament.groups.title")}</Text>
+                <Text fontSize="sm" color="fg.muted">{plural("tournament.groups.advanceNote", advance, { n: advance })}</Text>
             </HStack>
             <SimpleGrid columns={{ base: 1, md: 2, xl: 3 }} gap="3">
-                {tables.map((g) => (
-                    <Box
-                        key={g.groupNo}
-                        role="table"
-                        aria-label={tr("tournament.groups.groupName", { name: groupLabel(g.groupNo) })}
-                        borderWidth="1px"
-                        borderColor="border.subtle"
-                        rounded="l3"
-                        bg="bg.panel"
-                        overflow="hidden"
-                    >
-                        <HStack role="row" px="3" py="2" gap="2" bg="bg.muted" fontSize="xs" color="fg.muted" fontWeight="semibold">
-                            <Text role="columnheader" flex="1" minW="0" color="fg.ink" fontSize="sm">
-                                {tr("tournament.groups.groupName", { name: groupLabel(g.groupNo) })}
-                            </Text>
-                            <Text role="columnheader" w={COL} textAlign="center">{tr("tournament.groups.col.wins")}</Text>
-                            <Text role="columnheader" w={COL} textAlign="center">{tr("tournament.groups.col.losses")}</Text>
-                            {anyScores && (
-                                <Text role="columnheader" w="48px" textAlign="center">{tr("tournament.groups.col.diff")}</Text>
-                            )}
-                        </HStack>
-                        {(() => {
-                            // Places among the pairs still in the tournament.
-                            let place = 0
-                            return g.rows.map((r, idx) => {
-                                const p = byId.get(r.pairId)
-                                const left = !!p?.withdrawnAt
-                                if (!left) place++
-                                const through = knockoutDrawn ? !!p && !p.groupOut && !left : !left && place <= advance
+                {tables.map((g) => {
+                    const { played, total } = groupProgress(g, rounds, left)
+                    // Places among the pairs still in the tournament.
+                    let place = 0
+                    const rows = g.rows.map((r) => {
+                        const p = byId.get(r.pairId)
+                        const left = !!p?.withdrawnAt
+                        if (!left) place++
+                        const through = knockoutDrawn ? !!p && !p.groupOut && !left : !left && place <= advance
+                        return { r, p, left, through }
+                    })
+                    const lastThrough = rows.reduce((last, row, i) => (row.through ? i : last), -1)
+                    return (
+                        <Box
+                            key={g.groupNo}
+                            role="table"
+                            aria-label={tr("tournament.groups.groupName", { name: groupLabel(g.groupNo) })}
+                            position="relative"
+                            borderWidth="1px"
+                            borderColor="border.subtle"
+                            rounded="l3"
+                            bg="bg.panel"
+                            overflow="hidden"
+                        >
+                            <HStack px="3" pt="2.5" pb="2" justify="space-between" align="baseline">
+                                <Text textStyle="heading" fontSize="md">
+                                    {tr("tournament.groups.groupName", { name: groupLabel(g.groupNo) })}
+                                </Text>
+                                <Text
+                                    fontFamily="mono"
+                                    fontSize="xs"
+                                    fontVariantNumeric="tabular-nums"
+                                    color="fg.muted"
+                                    aria-label={tr("tournament.groups.playedOf", { played, total })}
+                                >
+                                    {played}/{total}
+                                </Text>
+                            </HStack>
+                            <Box h="2px" bg="bg.muted" aria-hidden="true">
+                                <Box
+                                    h="100%"
+                                    bg="brand.solid"
+                                    w={total > 0 ? `${Math.round((played / total) * 100)}%` : "0%"}
+                                    transition="width 400ms ease-out"
+                                />
+                            </Box>
+                            <HStack role="row" px="3" py="1.5" gap="2" fontSize="xs" color="fg.muted">
+                                <Box w="5" flexShrink={0} />
+                                <Box flex="1" minW="0" />
+                                <Text role="columnheader" w={COL} textAlign="center">{tr("tournament.groups.col.wins")}</Text>
+                                <Text role="columnheader" w={COL} textAlign="center">{tr("tournament.groups.col.losses")}</Text>
+                                {anyScores && (
+                                    <Text role="columnheader" w="48px" textAlign="center">{tr("tournament.groups.col.diff")}</Text>
+                                )}
+                            </HStack>
+                            {rows.map(({ r, p, left, through }, idx) => {
                                 const diff = r.scored - r.conceded
+                                // The cut: under the last place that goes through, when someone is below it.
+                                const cutBelow = idx === lastThrough && idx < rows.length - 1
                                 return (
                                     <HStack
                                         key={r.pairId}
+                                        ref={rowRef(r.pairId)}
                                         role="row"
                                         px="3"
                                         py="2"
                                         gap="2"
-                                        borderTopWidth="1px"
-                                        borderColor="border.subtle"
-                                        bg={through ? "brand.subtle" : undefined}
-                                        opacity={left ? 0.55 : 1}
+                                        bg="bg.panel"
+                                        borderTopWidth={idx === 0 ? "1px" : "0"}
+                                        borderBottomWidth={idx === rows.length - 1 ? "0" : "1px"}
+                                        borderBottomStyle={cutBelow ? "dashed" : "solid"}
+                                        borderColor={cutBelow ? "border.emphasized" : "border.subtle"}
+                                        borderTopColor="border.subtle"
+                                        boxShadow={through ? "inset 3px 0 0 var(--chakra-colors-brand-solid)" : undefined}
                                     >
                                         <Text
                                             role="cell"
@@ -104,22 +180,24 @@ export default function GroupTables({ pairs, rounds, advance }: {
                                             flexShrink={0}
                                             fontFamily="mono"
                                             fontSize="sm"
+                                            fontVariantNumeric="tabular-nums"
                                             color={through ? "brand.fg" : "fg.muted"}
                                             fontWeight={through ? "bold" : "normal"}
                                         >
-                                            {idx + 1}.
+                                            {idx + 1}
                                         </Text>
                                         <Text
                                             role="cell"
                                             flex="1"
                                             minW="0"
                                             truncate
+                                            color={left ? "fg.muted" : "fg.ink"}
                                             fontWeight={through ? "semibold" : "normal"}
                                             textDecoration={left ? "line-through" : undefined}
                                         >
                                             {p?.name ?? nameFromMatches.get(r.pairId) ?? "—"}
                                         </Text>
-                                        <Text role="cell" w={COL} textAlign="center" fontFamily="mono" fontVariantNumeric="tabular-nums" fontWeight="semibold">
+                                        <Text role="cell" w={COL} textAlign="center" fontFamily="mono" fontVariantNumeric="tabular-nums" fontWeight="semibold" color={left ? "fg.muted" : "fg.ink"}>
                                             {r.wins}
                                         </Text>
                                         <Text role="cell" w={COL} textAlign="center" fontFamily="mono" fontVariantNumeric="tabular-nums" color="fg.muted">
@@ -132,10 +210,10 @@ export default function GroupTables({ pairs, rounds, advance }: {
                                         )}
                                     </HStack>
                                 )
-                            })
-                        })()}
-                    </Box>
-                ))}
+                            })}
+                        </Box>
+                    )
+                })}
             </SimpleGrid>
         </Box>
     )

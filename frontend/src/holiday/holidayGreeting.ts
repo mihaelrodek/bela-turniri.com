@@ -145,6 +145,8 @@ export function isGreetingRoute(pathname: string): boolean {
     return !pathname.startsWith("/igra/soba/")
         && !pathname.startsWith("/prijava")
         && !pathname.startsWith("/registracija")
+        && !pathname.startsWith("/zaboravljena-lozinka")
+        && !pathname.startsWith("/racun/akcija")
 }
 
 /** Any open Chakra dialog, drawer or sheet (they all run the dialog machine):

@@ -338,18 +338,23 @@ public class RoundService {
         boolean knockoutRunning = history.stream().anyMatch(m -> m.getKind() != MatchKind.GROUP);
 
         if (!knockoutRunning) {
+            // A bracket was sent but the groups are not done (a pair added
+            // since the board was opened): say so, rather than answer the
+            // organiser's bracket with a group matchday.
+            if (manual != null && !manual.isEmpty() && groupMatchdayDue(t, everyone, history)) {
+                throw ApiCodes.conflict("GROUP_STAGE_NOT_COMPLETE");
+            }
             RoundDto matchday = drawGroupMatchday(t, nextNumber, everyone, history);
             if (matchday != null) return matchday;
 
             // The groups are played out: who goes through.
-            int advance = t.getAdvancePerGroup() == null ? 2 : t.getAdvancePerGroup();
             List<GroupStage.Qualifier> through = groupQualifiers(t, everyone, history);
             if (through.size() < 2) {
                 throw new IllegalStateException(messages.t("round.draw.notEnoughPairs"));
             }
             // The organiser's own bracket ("A1 – D2 …"), or the system's.
             List<Long[]> roundOne = manual == null || manual.isEmpty()
-                    ? GroupStage.knockoutRoundOne(through, advance)
+                    ? systemRoundOne(t, through)
                     : manualRoundOne(through, manual);
 
             Set<Long> throughIds = through.stream().map(GroupStage.Qualifier::pairId).collect(Collectors.toSet());
@@ -434,8 +439,12 @@ public class RoundService {
     public RoundDto confirmGroups(String uuid, GroupDrawRequest req) {
         Tournaments t = requireTournament(uuid);
         if (t.getFormat() != TournamentFormat.GROUPS) throw ApiCodes.conflict("NOT_GROUPS_FORMAT");
-        lockAndAssertDrawable(t);
+        // Lock first, then the bare code BEFORE the drawable check: right
+        // after a confirm matchday 1 is open, and a second confirm (another
+        // device) must hear GROUPS_ALREADY_DRAWN, not "round in progress".
+        tournamentsRepo.getEntityManager().lock(t, LockModeType.PESSIMISTIC_WRITE);
         if (!roundsRepo.findByTournament_Id(t.getId()).isEmpty()) throw ApiCodes.conflict("GROUPS_ALREADY_DRAWN");
+        lockAndAssertDrawable(t);
 
         int groupCount = t.getGroupCount() == null ? 2 : t.getGroupCount();
         int advance = t.getAdvancePerGroup() == null ? 2 : t.getAdvancePerGroup();
@@ -478,6 +487,22 @@ public class RoundService {
      * matchday is created (and announced like any drawn round). The step
      * into the knockout stays the organiser's click: it puts pairs out.
      */
+    /**
+     * "Po grupama": takes the tournament row lock BEFORE a method writes any
+     * match, round or pair row (2026-12-19, review). The draws lock the
+     * tournament first and write those rows after; a result save that
+     * flushed its match row and only then asked for this lock was the
+     * opposite order and could deadlock against a draw, "Završi rundu" or a
+     * round reset on another device. Every method that writes results in
+     * this format therefore starts here. Re-locking later in the same
+     * transaction is a no-op.
+     */
+    private void lockGroupsTournament(Tournaments t) {
+        if (t.getFormat() == TournamentFormat.GROUPS) {
+            tournamentsRepo.getEntityManager().lock(t, LockModeType.PESSIMISTIC_WRITE);
+        }
+    }
+
     private void autoNextGroupMatchday(Tournaments t, Rounds completed) {
         if (t.getFormat() != TournamentFormat.GROUPS || t.getStatus() != TournamentStatus.STARTED) return;
         // Same lock as a draw: two last results saved at once make one round.
@@ -517,7 +542,47 @@ public class RoundService {
                     .filter(r -> byId.get(r.pairId()).getWithdrawnAt() == null)
                     .toList());
         }
-        return GroupStage.qualifiers(tables, t.getAdvancePerGroup() == null ? 2 : t.getAdvancePerGroup());
+        int advance = t.getAdvancePerGroup() == null ? 2 : t.getAdvancePerGroup();
+        List<GroupStage.Qualifier> through = GroupStage.qualifiers(tables, advance);
+        // Fewer than two by the rule means every group but one has left the
+        // tournament. Group matches eliminate nobody, so without a knockout
+        // the tournament could never finish: the next best of what is left
+        // go through until there are two.
+        int largest = tables.values().stream().mapToInt(List::size).max().orElse(0);
+        while (through.size() < 2 && advance < largest) {
+            through = GroupStage.qualifiers(tables, ++advance);
+        }
+        return through;
+    }
+
+    /** The system's round one; two qualifiers are simply the final (they may share a group). */
+    private static List<Long[]> systemRoundOne(Tournaments t, List<GroupStage.Qualifier> through) {
+        if (through.size() == 2) {
+            return List.<Long[]>of(new Long[]{through.get(0).pairId(), through.get(1).pairId()});
+        }
+        return GroupStage.knockoutRoundOne(through, t.getAdvancePerGroup() == null ? 2 : t.getAdvancePerGroup());
+    }
+
+    /**
+     * True while the group stage still owes a matchday: a pair in play has no
+     * group yet (added after the draw — the next matchday gives it one), or
+     * two pairs of a group have not met.
+     */
+    private static boolean groupMatchdayDue(Tournaments t, List<Pairs> everyone, List<Matches> history) {
+        int groupCount = t.getGroupCount() == null ? 2 : t.getGroupCount();
+        Map<Integer, List<Long>> members = new TreeMap<>();
+        for (Pairs p : everyone) {
+            if (p.isEliminated()) continue;
+            if (p.getGroupNo() == null || p.getGroupNo() >= groupCount) return true;
+            members.computeIfAbsent(p.getGroupNo(), g -> new ArrayList<>()).add(p.getId());
+        }
+        Set<String> played = new HashSet<>();
+        for (Matches m : history) {
+            if (m.getPair1() != null && m.getPair2() != null) {
+                played.add(GroupStage.key(m.getPair1().getId(), m.getPair2().getId()));
+            }
+        }
+        return !GroupStage.nextMatchday(members, played).isEmpty();
     }
 
     /**
@@ -561,23 +626,10 @@ public class RoundService {
         List<Pairs> everyone = pairsRepo.findByTournament_Id(t.getId());
         boolean open = roundsRepo.findByTournament_Id(t.getId()).stream()
                 .anyMatch(r -> r.getStatus() != RoundStatus.COMPLETED);
-        Map<Integer, List<Long>> members = new TreeMap<>();
-        for (Pairs p : everyone) {
-            if (!p.isEliminated() && p.getGroupNo() != null) {
-                members.computeIfAbsent(p.getGroupNo(), g -> new ArrayList<>()).add(p.getId());
-            }
-        }
-        Set<String> played = new HashSet<>();
-        for (Matches m : history) {
-            if (m.getPair1() != null && m.getPair2() != null) {
-                played.add(GroupStage.key(m.getPair1().getId(), m.getPair2().getId()));
-            }
-        }
         if (open || history.isEmpty() || history.stream().anyMatch(m -> m.getKind() != MatchKind.GROUP)
-                || !GroupStage.nextMatchday(members, played).isEmpty()) {
+                || groupMatchdayDue(t, everyone, history)) {
             throw ApiCodes.conflict("GROUP_STAGE_NOT_COMPLETE");
         }
-        int advance = t.getAdvancePerGroup() == null ? 2 : t.getAdvancePerGroup();
         List<GroupStage.Qualifier> through = groupQualifiers(t, everyone, history);
         if (through.size() < 2) throw new IllegalStateException(messages.t("round.draw.notEnoughPairs"));
         Map<Long, String> names = everyone.stream().collect(Collectors.toMap(Pairs::getId, Pairs::getName));
@@ -585,7 +637,7 @@ public class RoundService {
                 through.stream()
                         .map(q -> new KnockoutPreviewDto.Qualifier(q.pairId(), names.get(q.pairId()), q.group(), q.place()))
                         .toList(),
-                GroupStage.knockoutRoundOne(through, advance).stream()
+                systemRoundOne(t, through).stream()
                         .map(ab -> new DrawRoundRequest.KnockoutSeat(ab[0], ab[1]))
                         .toList());
     }
@@ -649,6 +701,15 @@ public class RoundService {
         }
         if (unassigned.isEmpty()) return;
         Collections.sort(unassigned);
+        // A pair added while the groups are being played never goes into a
+        // group nobody is left in (every pair of it withdrew): alone there it
+        // would owe no match, the draw that was asked for a matchday would
+        // find none and step into the knockout on its own, past the
+        // organiser's bracket board (2026-12-19, review). Such a group is
+        // made to look full, so the smallest LIVE group takes the pair.
+        if (!sizes.isEmpty()) {
+            for (int g = 0; g < groupCount; g++) sizes.putIfAbsent(g, Integer.MAX_VALUE / 2);
+        }
         GroupStage.assign(unassigned, sizes, groupCount, new Random())
                 .forEach((id, g) -> byId.get(id).setGroupNo(g));
         pairsRepo.saveAll(new ArrayList<>(byId.values()));
@@ -881,6 +942,7 @@ public class RoundService {
     @Transactional
     public MatchDto updateMatchScore(String uuid, Long roundId, Long matchId, UpdateMatchRequest req) {
         Tournaments t = requireTournament(uuid);
+        lockGroupsTournament(t);
 
         Rounds r = roundsRepo.findByIdOptional(roundId)
                 .filter(x -> Objects.equals(x.getTournament().getId(), t.getId()))
@@ -917,8 +979,26 @@ public class RoundService {
         }
 
         // If every match finished -> mark round completed
-        boolean allFinished = matchesRepo.findByRound(r).stream()
-                .allMatch(x -> x.getStatus() == MatchStatus.FINISHED);
+        boolean allFinished;
+        if (t.getFormat() == TournamentFormat.GROUPS) {
+            // "Po grupama": the next matchday hangs on this round completing.
+            // Two last results saved at the same moment would each see the
+            // other's table as still open and nobody would complete the
+            // round — so they are served one after the other on the
+            // tournament row (locked at the top of this method), and the
+            // open tables are counted in the database (rows already in this
+            // context could be stale).
+            var em = tournamentsRepo.getEntityManager();
+            em.flush();
+            allFinished = em.createQuery(
+                            "select count(x) from Matches x where x.round = :round and x.status <> :done", Long.class)
+                    .setParameter("round", r)
+                    .setParameter("done", MatchStatus.FINISHED)
+                    .getSingleResult() == 0;
+        } else {
+            allFinished = matchesRepo.findByRound(r).stream()
+                    .allMatch(x -> x.getStatus() == MatchStatus.FINISHED);
+        }
         if (allFinished) {
             boolean justCompleted = r.getStatus() != RoundStatus.COMPLETED;
             r.setStatus(RoundStatus.COMPLETED);
@@ -952,6 +1032,7 @@ public class RoundService {
     public void hardResetRound(String uuid, Long roundId) {
         // 0) Load + verify
         Tournaments t = requireTournament(uuid);
+        lockGroupsTournament(t);
 
         Rounds r = roundsRepo.findByIdOptional(roundId)
                 .filter(x -> Objects.equals(x.getTournament().getId(), t.getId()))
@@ -1030,6 +1111,7 @@ public class RoundService {
     @Transactional
     public RoundDto finishRound(String uuid, Long roundId) {
         Tournaments t = requireTournament(uuid);
+        lockGroupsTournament(t);
 
         Rounds r = roundsRepo.findByIdOptional(roundId)
                 .filter(x -> Objects.equals(x.getTournament().getId(), t.getId()))
@@ -1133,6 +1215,7 @@ public class RoundService {
     @Transactional
     public RoundDto overrideMatchScore(String uuid, Long roundId, Long matchId, UpdateMatchRequest req) {
         var tournament = requireTournament(uuid);
+        lockGroupsTournament(tournament);
 
         var round = roundsRepo.findByIdOptional(roundId)
                 .orElseThrow(() -> new NoSuchElementException(messages.t("round.notFound")));

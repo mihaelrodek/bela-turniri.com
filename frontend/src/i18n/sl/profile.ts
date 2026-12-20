@@ -388,6 +388,28 @@ export const profile: ProfileDict = {
     "blocks.unblock": "Odblokiraj",
     "blocks.unblocked": "Blokada je odstranjena",
 
+    // "Lozinka" card on Postavke (2026-12-19), only for accounts with an email password.
+
+    "changePassword.heading": "Geslo",
+
+    "changePassword.intro": "Geslo, s katerim se prijavljaš z e-pošto.",
+
+    "changePassword.button": "Spremeni geslo",
+
+    "changePassword.current": "Trenutno geslo",
+
+    "changePassword.new": "Novo geslo",
+
+    "changePassword.save": "Shrani geslo",
+
+    "changePassword.done": "Geslo je spremenjeno",
+
+    "changePassword.error.wrongCurrent": "Trenutno geslo ni pravilno.",
+
+    "changePassword.error.same": "Novo geslo mora biti drugačno od trenutnega.",
+
+    "changePassword.error.generic": "Geslo ni spremenjeno. Poskusi znova.",
+
     "deleteAccount.confirmWord": "IZBRIŠI",
     "deleteAccount.heading": "Izbris računa",
     "deleteAccount.what":

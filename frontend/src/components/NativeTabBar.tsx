@@ -65,7 +65,7 @@ export default function NativeTabBar() {
             label: t("common.nav.profil"),
             icon: <PiUserCircle size={ICON} />,
             activeIcon: <PiUserCircleFill size={ICON} />,
-            match: (p) => p.startsWith("/profil") || p.startsWith("/prijava") || p.startsWith("/registracija"),
+            match: (p) => p.startsWith("/profil") || p.startsWith("/prijava") || p.startsWith("/registracija") || p.startsWith("/zaboravljena-lozinka") || p.startsWith("/racun/akcija"),
         },
     ]
 

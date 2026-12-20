@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useMemo, useState } from "react"
-import { Box, Button, chakra, HStack, SimpleGrid, Spinner, Text, VStack } from "@chakra-ui/react"
-import { FiCheck, FiGitMerge, FiRotateCcw, FiShuffle } from "react-icons/fi"
+import { useEffect, useMemo, useState } from "react"
+import { Box, Button, chakra, HStack, SimpleGrid, Spinner, Text } from "@chakra-ui/react"
+import { FiCheck, FiRotateCcw, FiShuffle } from "react-icons/fi"
+import { keyframes } from "@emotion/react"
 
 import { useTranslation } from "../../../i18n"
 import { fetchKnockoutPreview } from "../../../api/round"
@@ -21,6 +22,14 @@ import { randomKnockout, seedLabel, swapKnockoutSlots, type SeatSlot } from "../
    bracket against the tables as they are THEN (400 `KNOCKOUT_INVALID`), so a
    board left open over a corrected result cannot draw a stale bracket. */
 
+/* A new draw is dealt onto the board: the places fill one after another,
+   top to bottom (one moment, one animation; nothing with reduced motion). */
+const SLOT_IN = keyframes({
+    from: { opacity: 0, transform: "translate3d(0, -8px, 0) scale(0.94)" },
+    to: { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+})
+const SLOT_STAGGER_MS = 45
+
 export default function KnockoutDrawBoard({ tournamentRef, busy, onCancel, onConfirm }: {
     tournamentRef: string
     busy: boolean
@@ -33,6 +42,8 @@ export default function KnockoutDrawBoard({ tournamentRef, busy, onCancel, onCon
     const [seats, setSeats] = useState<KnockoutSeat[]>([])
     const [selected, setSelected] = useState<SeatSlot | null>(null)
     const [dragOver, setDragOver] = useState<string | null>(null)
+    /** Counts the draws dealt on the board; 0 = nothing to animate yet. */
+    const [deal, setDeal] = useState(0)
 
     useEffect(() => {
         let alive = true
@@ -64,7 +75,7 @@ export default function KnockoutDrawBoard({ tournamentRef, busy, onCancel, onCon
 
     if (failed) {
         return (
-            <Box borderWidth="1px" borderColor="border.emphasized" rounded="l3" bg="bg.panel" p="4">
+            <Box borderWidth="1px" borderColor="border.subtle" rounded="l3" bg="bg.panel" p="4">
                 <Text color="fg.error" mb="3">{tr("tournament.knockout.loadFailed")}</Text>
                 <Button size="sm" variant="outline" onClick={onCancel}>{tr("common.cancel")}</Button>
             </Box>
@@ -72,7 +83,7 @@ export default function KnockoutDrawBoard({ tournamentRef, busy, onCancel, onCon
     }
     if (!preview) {
         return (
-            <HStack borderWidth="1px" borderColor="border.emphasized" rounded="l3" bg="bg.panel" p="4" gap="3">
+            <HStack borderWidth="1px" borderColor="border.subtle" rounded="l3" bg="bg.panel" p="4" gap="3">
                 <Spinner size="sm" />
                 <Text color="fg.muted">{tr("tournament.knockout.loading")}</Text>
             </HStack>
@@ -90,6 +101,13 @@ export default function KnockoutDrawBoard({ tournamentRef, busy, onCancel, onCon
         const over = dragOver === key
         return (
             <chakra.button
+                // Remounted by a new draw, so the deal-in plays once per draw.
+                key={`${deal}:${key}`}
+                css={deal > 0 ? {
+                    animation: `${SLOT_IN} 220ms cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards`,
+                    animationDelay: `${(s.table * 2 + s.side - 1) * SLOT_STAGGER_MS}ms`,
+                    "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+                } : undefined}
                 type="button"
                 disabled={busy}
                 draggable={!busy && q != null}
@@ -123,13 +141,17 @@ export default function KnockoutDrawBoard({ tournamentRef, busy, onCancel, onCon
                 px="2.5"
                 textAlign="left"
                 rounded="l2"
-                borderWidth="2px"
-                borderStyle={q == null || over ? "dashed" : "solid"}
-                borderColor={on || over ? "brand.solid" : "border.subtle"}
-                bg={on || over ? "brand.subtle" : q == null ? "transparent" : "bg.panel"}
+                borderWidth={q == null ? "1px" : "0"}
+                borderStyle="dashed"
+                borderColor={over ? "brand.solid" : "border.emphasized"}
+                bg={on || over ? "brand.subtle" : q == null ? "transparent" : "bg.muted"}
                 color={q == null ? "fg.muted" : "fg.ink"}
+                outline={on || over ? "2px solid" : "none"}
+                outlineColor="brand.solid"
+                outlineOffset="-2px"
                 cursor={busy ? "default" : q == null ? "pointer" : "grab"}
-                _hover={{ borderColor: on ? "brand.solid" : "border.emphasized" }}
+                transition="background-color 120ms ease-out"
+                _hover={{ bg: on || over ? "brand.subtle" : q == null ? "bg.muted" : "bg.emphasized" }}
                 _disabled={{ opacity: 1 }}
             >
                 {q ? (
@@ -142,7 +164,7 @@ export default function KnockoutDrawBoard({ tournamentRef, busy, onCancel, onCon
                             px="1.5"
                             py="0.5"
                             rounded="l1"
-                            bg="brand.subtle"
+                            bg="bg.panel"
                             color="brand.fg"
                         >
                             {seedLabel(q)}
@@ -157,83 +179,96 @@ export default function KnockoutDrawBoard({ tournamentRef, busy, onCancel, onCon
     }
 
     return (
-        <Box borderWidth="1px" borderColor="border.emphasized" rounded="l3" bg="bg.panel" p={{ base: "3", md: "4" }}>
-            <HStack gap="2" mb="1" color="fg.muted">
-                <FiGitMerge size={16} aria-hidden="true" />
-                <Text fontWeight="semibold" color="fg.ink">{tr("tournament.knockout.title")}</Text>
+        <Box as="section">
+            <HStack gap="3" mb="3" align="flex-start" justify="space-between" wrap="wrap">
+                <Box minW="0" flex="1 1 16rem">
+                    <Text textStyle="heading" fontSize="lg">{tr("tournament.knockout.title")}</Text>
+                    <Text fontSize="sm" color="fg.muted">{tr("tournament.knockout.hint")}</Text>
+                </Box>
+                <HStack gap="2" wrap="wrap">
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={busy}
+                        onClick={() => { setSeats(preview.pairs); setSelected(null); setDeal((n) => n + 1) }}
+                    >
+                        <FiRotateCcw /> {tr("tournament.knockout.proposed")}
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => { setSeats(randomKnockout(preview.qualifiers)); setSelected(null); setDeal((n) => n + 1) }}
+                    >
+                        <FiShuffle /> {tr("tournament.groups.draw.shuffle")}
+                    </Button>
+                </HStack>
             </HStack>
-            <Text fontSize="sm" color="fg.muted" mb="3">{tr("tournament.knockout.hint")}</Text>
 
-            <SimpleGrid columns={{ base: 1, md: seats.length > 1 ? 2 : 1 }} gap="3">
+            <SimpleGrid columns={{ base: 1, lg: seats.length > 2 ? 2 : 1 }} gap="3">
                 {seats.map((_, i) => (i % 2 === 0 ? (
-                    /* Two tables whose winners meet next: one box. */
-                    <VStack key={i} align="stretch" gap="2" p="2" rounded="l2" bg="bg.muted">
-                        {[i, i + 1].filter((table) => table < seats.length).map((table) => (
-                            <Fragment key={table}>
-                                <HStack gap="2" align="center">
-                                    <Text
-                                        flexShrink={0}
-                                        w="14"
-                                        fontSize="xs"
-                                        fontWeight="semibold"
-                                        color="fg.muted"
-                                        textTransform="uppercase"
-                                    >
-                                        {tr("tournament.table", { n: table + 1 })}
-                                    </Text>
-                                    <Box
-                                        flex="1"
-                                        minW="0"
-                                        display="grid"
-                                        gridTemplateColumns={{ base: "1fr", sm: "1fr auto 1fr" }}
-                                        gap="1.5"
-                                        alignItems="center"
-                                    >
-                                        {slot({ table, side: 1 })}
-                                        <Text display={{ base: "none", sm: "block" }} fontSize="xs" color="fg.muted">vs</Text>
-                                        {slot({ table, side: 2 })}
-                                    </Box>
-                                </HStack>
-                            </Fragment>
+                    /* Two tables whose winners meet next: one panel, one hairline between them. */
+                    <Box key={i} borderWidth="1px" borderColor="border.subtle" rounded="l3" bg="bg.panel" overflow="hidden">
+                        {[i, i + 1].filter((table) => table < seats.length).map((table, row) => (
+                            <HStack
+                                key={table}
+                                gap="2.5"
+                                align="center"
+                                px="2.5"
+                                py="2.5"
+                                borderTopWidth={row === 0 ? "0" : "1px"}
+                                borderColor="border.subtle"
+                            >
+                                <Text
+                                    flexShrink={0}
+                                    w="6"
+                                    textAlign="center"
+                                    fontFamily="mono"
+                                    fontVariantNumeric="tabular-nums"
+                                    fontSize="sm"
+                                    fontWeight="bold"
+                                    color="fg.muted"
+                                    aria-label={tr("tournament.table", { n: table + 1 })}
+                                >
+                                    {table + 1}
+                                </Text>
+                                <Box
+                                    flex="1"
+                                    minW="0"
+                                    display="grid"
+                                    gridTemplateColumns={{ base: "1fr", sm: "minmax(0, 1fr) auto minmax(0, 1fr)" }}
+                                    gap="1.5"
+                                    alignItems="center"
+                                >
+                                    {slot({ table, side: 1 })}
+                                    <Text display={{ base: "none", sm: "block" }} fontSize="xs" color="fg.muted">vs</Text>
+                                    {slot({ table, side: 2 })}
+                                </Box>
+                            </HStack>
                         ))}
-                    </VStack>
+                    </Box>
                 ) : null))}
             </SimpleGrid>
 
-            <Text fontSize="sm" mt="3" color="fg.muted" aria-live="polite" minH="1.5em">
-                {selectedPair ? tr("tournament.knockout.selected", { pair: selectedPair.name }) : tr("tournament.knockout.nextNote")}
-            </Text>
-
-            <HStack mt="3" gap="2" wrap="wrap" justify="flex-end">
-                <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
-                    {tr("common.cancel")}
-                </Button>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => { setSeats(preview.pairs); setSelected(null) }}
-                >
-                    <FiRotateCcw /> {tr("tournament.knockout.proposed")}
-                </Button>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => { setSeats(randomKnockout(preview.qualifiers)); setSelected(null) }}
-                >
-                    <FiShuffle /> {tr("tournament.groups.draw.shuffle")}
-                </Button>
-                <Button
-                    size="sm"
-                    colorPalette="brand"
-                    loading={busy}
-                    disabled={busy || seats.length === 0}
-                    onClick={() => onConfirm(seats.map((s) =>
-                        (s.pair1Id != null ? s : { pair1Id: s.pair2Id, pair2Id: null })))}
-                >
-                    <FiCheck /> {tr("tournament.groups.startKnockout")}
-                </Button>
+            <HStack mt="3" gap="3" align="center" justify="space-between" wrap="wrap">
+                <Text flex="1 1 16rem" minW="0" fontSize="sm" color="fg.muted" aria-live="polite">
+                    {selectedPair ? tr("tournament.knockout.selected", { pair: selectedPair.name }) : tr("tournament.knockout.nextNote")}
+                </Text>
+                <HStack gap="2">
+                    <Button size="md" variant="ghost" disabled={busy} onClick={onCancel}>
+                        {tr("common.cancel")}
+                    </Button>
+                    <Button
+                        size="md"
+                        colorPalette="brand"
+                        loading={busy}
+                        disabled={busy || seats.length === 0}
+                        onClick={() => onConfirm(seats.map((s) =>
+                            (s.pair1Id != null ? s : { pair1Id: s.pair2Id, pair2Id: null })))}
+                    >
+                        <FiCheck /> {tr("tournament.groups.startKnockout")}
+                    </Button>
+                </HStack>
             </HStack>
         </Box>
     )

@@ -86,6 +86,8 @@ const FindPairPage = lazyWithReload(() => import('./pages/FindPairPage'))
 const ClaimPairPage = lazyWithReload(() => import('./pages/ClaimPairPage'))
 const ClaimNamePage = lazyWithReload(() => import('./pages/ClaimNamePage'))
 const ContactPage = lazyWithReload(() => import('./pages/ContactPage'))
+const ForgotPasswordPage = lazyWithReload(() => import('./pages/ForgotPasswordPage'))
+const AuthActionPage = lazyWithReload(() => import('./pages/AuthActionPage'))
 const PrivacyPage = lazyRoute(() => import('./pages/PrivacyPage'), 'legal')
 const TermsPage = lazyRoute(() => import('./pages/TermsPage'), 'legal')
 /* "Pravila bele" — the unified tournament rulebook; its text lives in the
@@ -427,6 +429,8 @@ function AppShell() {
                     {/* Croatian (canonical) routes. */}
                     <Route path="/prijava" element={<LoginPage />} />
                     <Route path="/registracija" element={<RegisterPage />} />
+                    <Route path="/zaboravljena-lozinka" element={<ForgotPasswordPage />} />
+                    <Route path="/racun/akcija" element={<AuthActionPage />} />
                     <Route path="/turniri" element={<HomeRedirect />} />
                     <Route
                         path="/turniri/novi"

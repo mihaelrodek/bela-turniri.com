@@ -15,6 +15,7 @@ import { deleteTournament } from "../api/tournaments"
 import { useAuth } from "../auth/authContextValue"
 import CjenikTab from "../components/CjenikTab"
 import ConfirmDialog from "../components/ConfirmDialog"
+import FinishPodiumPreview from "./tournament/dialogs/FinishPodiumPreview"
 import RacuniSection from "../components/RacuniSection"
 import TournamentDetailsSkeleton from "../components/TournamentDetailsSkeleton"
 import OrganiserDemo from "../components/OrganiserDemo"
@@ -76,6 +77,9 @@ const TournamentQrDialog = lazyWithReload(() => import("../components/Tournament
 /* react-joyride is only pulled in when the user actually replays the guided
    tour, so the detail page's own chunk stays free of it. */
 const PageTour = lazy(() => import("../components/PageTour"))
+
+/** Stable empty list: "who has not paid" is not the reason the start is blocked. */
+const NO_NAMES: readonly string[] = []
 
 export default function TournamentDetailsPage() {
     // /turniri/:uuid/:section? — `section` is optional and purely
@@ -456,6 +460,37 @@ export default function TournamentDetailsPage() {
             || r.matches.some((m) => m.kind === "FINAL" && m.status === "FINISHED"))
     }, [canEditTournament, t?.status, activeCount, rounds])
 
+    /*
+     * "Završiti turnir?" (2026-12-20, owner): the finish is always confirmed
+     * in a dialog that shows the top three, and the dialog opens by itself
+     * the moment the last result goes in — the final, and the third-place
+     * match when there is one. "By itself" only for a change seen on this
+     * page: `finishArmed` is set once the page has shown the tournament with
+     * rounds and NOT yet ready, so opening a tournament that was already
+     * waiting for its finish does not throw a dialog at the organiser, and
+     * "Ne još" keeps it closed until a result changes again.
+     */
+    const thirdPlaceOpen = useMemo(() => rounds.some((r) => r.matches.some((m) =>
+        m.kind === "THIRD_PLACE" && !!m.pair1Id && !!m.pair2Id
+        && !(m.status === "FINISHED" && !!m.winnerPairId))), [rounds])
+    const readyToFinish = canFinishTournament && !thirdPlaceOpen
+    const [finishOpen, setFinishOpen] = useState(false)
+    const finishArmed = useRef(false)
+    useEffect(() => {
+        if (readyToFinish) {
+            if (finishArmed.current) {
+                finishArmed.current = false
+                setFinishOpen(true)
+            }
+        } else if (canEditTournament && t?.status === "STARTED" && rounds.length > 0) {
+            finishArmed.current = true
+        }
+    }, [readyToFinish, canEditTournament, t?.status, rounds.length])
+    // Finished elsewhere (another device, an admin): nothing left to confirm.
+    useEffect(() => {
+        if (t?.status === "FINISHED") setFinishOpen(false)
+    }, [t?.status])
+
     /** Show the manual-round button when few active pairs remain (≤ 4 —
      *  typical when the bracket is reaching its end and the random auto-draw
      *  would produce awkward pairings). */
@@ -486,15 +521,35 @@ export default function TournamentDetailsPage() {
        the minimum, but every live pair must also have its entry fee marked.
        Keeping this client guard identical prevents an avoidable 409 after the
        organiser presses an apparently enabled button. */
-    const unpaidPairCount = useMemo(
-        () => pairs.filter((p) => !p.paid).length,
+    const unpaidPairNames = useMemo(
+        () => pairs.filter((p) => !p.paid).map((p) => p.name),
         [pairs],
     )
+    const unpaidPairCount = unpaidPairNames.length
+    /* Unpaid entry fees no longer block the start (2026-12-19, owner): the
+       organiser is told who, and may start anyway after two confirmations
+       (`unpaidStep`). A registration still waiting for an answer does block
+       — the server refuses it too (PENDING_PAIRS). */
+    const hasPendingPairs = useMemo(() => pairs.some((p) => !!p.pendingApproval), [pairs])
     const startBlockedReason = paidApprovedCount < 2
         ? tr("tournament.start.needTwoPaid")
-        : unpaidPairCount > 0
-            ? tr("tournament.start.unpaidPairs", { count: unpaidPairCount })
+        : hasPendingPairs
+            ? tr("tournament.start.pendingPairs")
             : null
+    const startNeedsUnpaidConfirm = startBlockedReason == null && unpaidPairCount > 0
+    /** 0 = closed, 1 = "start without every fee?", 2 = "are you sure?". */
+    const [unpaidStep, setUnpaidStep] = useState<0 | 1 | 2>(0)
+    const askStart = () => {
+        if (startNeedsUnpaidConfirm) setUnpaidStep(1)
+        else roundsCtl.onAskStartTournament()
+    }
+    const unpaidShown = 4
+    const unpaidConfirmBody = unpaidPairNames.length > unpaidShown
+        ? tr("tournament.start.unpaidConfirm1.bodyMore", {
+            names: unpaidPairNames.slice(0, unpaidShown).join(", "),
+            n: unpaidPairNames.length - unpaidShown,
+        })
+        : tr("tournament.start.unpaidConfirm1.body", { names: unpaidPairNames.join(", ") })
     const canStart =
         canEditTournament &&
         t?.status !== "FINISHED" &&
@@ -854,14 +909,15 @@ export default function TournamentDetailsPage() {
                             tournamentStarted={roundsCtl.tournamentStarted}
                             canStart={canStart}
                             startBlockedReason={startBlockedReason}
+                            unpaidPairNames={startNeedsUnpaidConfirm ? unpaidPairNames : NO_NAMES}
                             startingTournament={roundsCtl.startingTournament}
                             onStartTournament={() => {
                                 if (demoOfferPending()) setDemoOffer("start")
-                                else roundsCtl.onAskStartTournament()
+                                else askStart()
                             }}
                             canFinishTournament={canFinishTournament}
                             finishingTournament={roundsCtl.finishingTournament}
-                            onFinishTournament={roundsCtl.onFinishTournament}
+                            onFinishTournament={() => setFinishOpen(true)}
                             showResetTournament={roundsCtl.showResetTournament}
                             resettingTournament={roundsCtl.resettingTournament}
                             onOpenResetTournament={() => roundsCtl.setResetTournamentOpen(true)}
@@ -869,7 +925,7 @@ export default function TournamentDetailsPage() {
                             creatingRound={roundsCtl.creatingRound}
                             onCreateRound={() => void roundsCtl.onCreateRound()}
                             onConfirmGroups={(a) => void roundsCtl.onConfirmGroups(a)}
-                            onStartKnockout={(seats) => void roundsCtl.onCreateRound(undefined, seats)}
+                            onStartKnockout={(seats) => roundsCtl.onCreateRound(undefined, seats)}
                             showManualRoundButton={showManualRoundButton}
                             onClickManualRound={roundsCtl.onClickManualRound}
                             finishingRoundId={roundsCtl.finishingRoundId}
@@ -931,7 +987,7 @@ export default function TournamentDetailsPage() {
             <ScoreEntryDialog
                 kind={roundsCtl.scoreEntryDialog}
                 current={scoreEntryOf(t)}
-                pairCount={pairs.filter((p) => p.paid && !p.pendingApproval).length}
+                pairCount={pairs.filter((p) => !p.pendingApproval).length}
                 busy={roundsCtl.scoreEntryDialog === "start" ? roundsCtl.startingTournament : roundsCtl.savingScoreEntry}
                 onCancel={() => roundsCtl.setScoreEntryDialog(null)}
                 onConfirm={(choice) => void (roundsCtl.scoreEntryDialog === "start"
@@ -1009,6 +1065,42 @@ export default function TournamentDetailsPage() {
                 </Suspense>
             )}
 
+            {/* Start with unpaid entry fees: two separate confirmations, then
+                the usual "how do you enter results" dialog. */}
+            <ConfirmDialog
+                open={unpaidStep === 1}
+                title={tr("tournament.start.unpaidConfirm1.title")}
+                description={unpaidConfirmBody}
+                confirmLabel={tr("tournament.start.unpaidConfirm1.confirm")}
+                onConfirm={() => setUnpaidStep(2)}
+                onCancel={() => setUnpaidStep(0)}
+            />
+            <ConfirmDialog
+                open={unpaidStep === 2}
+                title={tr("tournament.start.unpaidConfirm2.title")}
+                description={tr("tournament.start.unpaidConfirm2.body")}
+                confirmLabel={tr("tournament.start.unpaidConfirm2.confirm")}
+                onConfirm={() => {
+                    setUnpaidStep(0)
+                    roundsCtl.onAskStartTournament({ allowUnpaid: true })
+                }}
+                onCancel={() => setUnpaidStep(0)}
+            />
+            <ConfirmDialog
+                open={finishOpen}
+                wide
+                title={tr("tournament.finish.confirm.title")}
+                description={finishOpen && uuid
+                    ? <FinishPodiumPreview uuid={uuid} thirdPlaceOpen={thirdPlaceOpen} />
+                    : null}
+                confirmLabel={tr("tournament.finish.button")}
+                cancelLabel={tr("tournament.finish.confirm.cancel")}
+                busy={roundsCtl.finishingTournament}
+                onConfirm={() => {
+                    void roundsCtl.onFinishTournament().finally(() => setFinishOpen(false))
+                }}
+                onCancel={() => setFinishOpen(false)}
+            />
             <ConfirmDialog
                 open={demoOffer != null}
                 title={tr("tournament.demoOffer.title")}
@@ -1024,7 +1116,7 @@ export default function TournamentDetailsPage() {
                     const from = demoOffer
                     markDemoOfferDone()
                     setDemoOffer(null)
-                    if (from === "start") roundsCtl.onAskStartTournament()
+                    if (from === "start") askStart()
                 }}
             />
             {/* Detail-page tour. Runs in exactly two situations:

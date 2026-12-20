@@ -186,8 +186,8 @@ export function shuffleIntoGroups(
 
 /**
  * True once every two pairs of a group that are still in play have a group
- * match — nothing is left for the next matchday, so the organiser's next
- * step is the knockout. The server decides the same way
+ * match and nobody in play is without a group — nothing is left for the
+ * next matchday, so the organiser's next step is the knockout. The server decides the same way
  * (`GroupStage.nextMatchday` returns nothing).
  */
 export function groupStagePlayedOut(
@@ -203,10 +203,18 @@ export function groupStagePlayedOut(
     }
     const members = new Map<number, number[]>()
     for (const p of pairs) {
-        if (p.groupNo == null || p.isEliminated) continue
+        if (p.isEliminated) continue
+        // In play but in no group yet (added after the draw): the next
+        // matchday gives it one, so the stage is not over.
+        if (p.groupNo == null) return false
         const list = members.get(p.groupNo)
         if (list) list.push(p.id)
         else members.set(p.groupNo, [p.id])
+    }
+    // No pair list (a visitor of a hidden roster): the groups stamped on the
+    // matches say who is in which.
+    if (pairs.length === 0) {
+        for (const g of groupTables([], rounds)) members.set(g.groupNo, g.rows.map((r) => r.pairId))
     }
     for (const ids of members.values()) {
         for (let i = 0; i < ids.length; i++) {
@@ -292,4 +300,114 @@ export function swapKnockoutSlots(seats: Seat[], a: SeatSlot, b: SeatSlot): Seat
     write(b, va)
     if (out.some((s) => s.pair1Id == null && s.pair2Id == null)) return null
     return out
+}
+
+/* ───────────────────── where a "po grupama" tournament is ───────────────────── */
+
+/** The four stations of the format, plus "done". */
+export type GroupsPhase = "draw" | "groups" | "knockout" | "final" | "done"
+
+/** A knockout round by its size; "final" also covers the round with the third-place match. */
+export type KnockoutStage = "r32" | "r16" | "qf" | "sf" | "final"
+
+/** i18n key of a knockout round's name ("Četvrtfinale" …). */
+export const KNOCKOUT_STAGE_KEY: Record<KnockoutStage, string> = {
+    r32: "tournament.knockout.stage.r32",
+    r16: "tournament.knockout.stage.r16",
+    qf: "tournament.knockout.stage.qf",
+    sf: "tournament.knockout.stage.sf",
+    final: "tournament.bracket.finalRoundTitle",
+}
+
+/** What a knockout round is, read from its tables (the bracket is a power of two, BYEs included). */
+export function knockoutStageOf(r: { matches: Pick<MatchDto, "kind">[] }): KnockoutStage | null {
+    if (r.matches.length === 0 || isGroupRound(r)) return null
+    if (r.matches.some((m) => m.kind === "FINAL")) return "final"
+    switch (r.matches.length) {
+        case 1: return "final"
+        case 2: return "sf"
+        case 4: return "qf"
+        case 8: return "r16"
+        case 16: return "r32"
+        default: return null
+    }
+}
+
+/** Which station the tournament stands at. */
+export function groupsPhaseOf(
+    rounds: { matches: Pick<MatchDto, "kind">[] }[],
+    finished: boolean,
+): GroupsPhase {
+    if (finished) return "done"
+    if (rounds.length === 0) return "draw"
+    if (rounds.every(isGroupRound)) return "groups"
+    return knockoutStageOf(rounds[rounds.length - 1]) === "final" ? "final" : "knockout"
+}
+
+const NOBODY: ReadonlySet<number> = new Set()
+
+/** Ids of the pairs that left the tournament ("Izbaci par"): they owe no more matches. */
+export function withdrawnIds(pairs: { id?: number | null; withdrawnAt?: string | null }[]): Set<number> {
+    const out = new Set<number>()
+    for (const p of pairs) if (p.withdrawnAt && typeof p.id === "number") out.add(p.id)
+    return out
+}
+
+/** Matchdays the group stage takes: the biggest group decides (n − 1, or n when n is odd), counting the pairs still in play. */
+export function groupMatchdayTotal(tables: GroupTable[], out: ReadonlySet<number> = NOBODY): number {
+    let total = 0
+    for (const g of tables) {
+        const n = g.rows.filter((r) => !out.has(r.pairId)).length
+        if (n >= 2) total = Math.max(total, n % 2 === 0 ? n - 1 : n)
+    }
+    return total
+}
+
+/**
+ * One group's matches decided / to play in all. A pair that left keeps the
+ * matches it played but owes no more, so `total` is what was decided plus
+ * what the pairs still in play owe each other — it reaches `played` exactly
+ * when the group is played out.
+ */
+export function groupProgress(
+    table: GroupTable,
+    rounds: { matches: GroupMatch[] }[],
+    out: ReadonlySet<number> = NOBODY,
+): { played: number; total: number } {
+    const ids = table.rows.map((r) => r.pairId)
+    const inGroup = new Set(ids)
+    const decided = new Set<string>()
+    for (const r of rounds) {
+        for (const m of r.matches) {
+            if (!isDecidedGroupMatch(m)) continue
+            const a = m.pair1Id as number, b = m.pair2Id as number
+            if (!inGroup.has(a) || !inGroup.has(b)) continue
+            decided.add(a < b ? `${a}:${b}` : `${b}:${a}`)
+        }
+    }
+    const active = ids.filter((id) => !out.has(id))
+    let owed = 0
+    for (let i = 0; i < active.length; i++) {
+        for (let j = i + 1; j < active.length; j++) {
+            const a = Math.min(active[i], active[j]), b = Math.max(active[i], active[j])
+            if (!decided.has(`${a}:${b}`)) owed++
+        }
+    }
+    return { played: decided.size, total: decided.size + owed }
+}
+
+/** The whole group stage: the sum of `groupProgress` over the groups. */
+export function groupStageProgress(
+    tables: GroupTable[],
+    rounds: { matches: GroupMatch[] }[],
+    out: ReadonlySet<number> = NOBODY,
+): { played: number; total: number } {
+    let played = 0
+    let total = 0
+    for (const g of tables) {
+        const p = groupProgress(g, rounds, out)
+        played += p.played
+        total += p.total
+    }
+    return { played, total }
 }

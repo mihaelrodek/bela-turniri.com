@@ -158,6 +158,8 @@ describe("isGreetingRoute", () => {
         expect(isGreetingRoute("/igra/soba/abc123")).toBe(false)
         expect(isGreetingRoute("/prijava")).toBe(false)
         expect(isGreetingRoute("/registracija")).toBe(false)
+        expect(isGreetingRoute("/zaboravljena-lozinka")).toBe(false)
+        expect(isGreetingRoute("/racun/akcija")).toBe(false)
     })
 
     it("allows the home page, the lobby and tournament pages", () => {

@@ -53,6 +53,8 @@ export type StartChoice = {
     /** GROUPS only. */
     groupCount?: number
     advancePerGroup?: number
+    /** The organiser confirmed twice: start although some entry fees are not marked. */
+    allowUnpaid?: boolean
 }
 
 export type TournamentDetails = {

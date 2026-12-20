@@ -71,6 +71,7 @@ export default function SiteFooter(props: BoxProps) {
     // so the 100px this footer reserves for it on a phone was dead space
     // under the form — and the only reason a form that fits could be scrolled.
     const noTabBar = pathname.startsWith("/prijava") || pathname.startsWith("/registracija")
+        || pathname.startsWith("/zaboravljena-lozinka") || pathname.startsWith("/racun/akcija")
 
     return (
         <Box

@@ -30,5 +30,15 @@ public record StartTournamentRequest(
         Integer groupCount,
         @Min(value = 1, message = "validation.format.invalid")
         @Max(value = 8, message = "validation.format.invalid")
-        Integer advancePerGroup
-) {}
+        Integer advancePerGroup,
+
+        // 2026-12-19: the organiser confirmed (twice, on the page) that the
+        // tournament starts although some pairs have no entry fee marked.
+        // Absent / false = the old rule, 409 UNPAID_REQUIRED.
+        Boolean allowUnpaid
+) {
+    /** The shape before {@code allowUnpaid} existed. */
+    public StartTournamentRequest(String scoreEntry, String format, Integer groupCount, Integer advancePerGroup) {
+        this(scoreEntry, format, groupCount, advancePerGroup, null);
+    }
+}

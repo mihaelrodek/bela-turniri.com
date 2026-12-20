@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import type { Dispatch, SetStateAction } from "react"
 
 import {
@@ -122,6 +122,7 @@ export function useTournamentRounds({
     const [savingScoreEntry, setSavingScoreEntry] = useState(false)
     const [pendingHardResetRound, setPendingHardResetRound] = useState<number | null>(null)
     const [unpaidOpen, setUnpaidOpen] = useState(false)
+    const allowUnpaidRef = useRef(false)
     // Manual round generation — for the late-bracket stage.
     const [manualRoundOpen, setManualRoundOpen] = useState(false)
     const [manualConfirmOpen, setManualConfirmOpen] = useState(false)
@@ -465,11 +466,15 @@ export function useTournamentRounds({
         setRounds((rs) => [...rs, toRoundLocal(created)])
     }
 
-    async function onCreateRound(choice?: ThreePairsChoice, knockout?: KnockoutSeat[]) {
-        if (!uuid) return
-        if (creatingRound) return
+    /**
+     * Resolves true when whoever asked can put its own UI away: the round was
+     * drawn, or (bracket board) the group stage turned out to be still open.
+     */
+    async function onCreateRound(choice?: ThreePairsChoice, knockout?: KnockoutSeat[]): Promise<boolean> {
+        if (!uuid) return false
+        if (creatingRound) return false
         // Structural: the draw decides who plays whom. Never queued.
-        if (!requireOnlineFor(tr("tournament.round.notGeneratedTitle"))) return
+        if (!requireOnlineFor(tr("tournament.round.notGeneratedTitle"))) return false
         setCreatingRound(true)
         try {
             const created = await drawRound(uuid, choice, knockout) // persisted on server
@@ -478,6 +483,7 @@ export function useTournamentRounds({
             // Show the draw happening (dialogs/DrawRevealDialog) — the round
             // itself is already stored and listed.
             setDrawReveal(created)
+            return true
         } catch (e) {
             // Nothing was appended locally, so state is already consistent
             // with the server. drawRound silences 409s for us: three pairs
@@ -485,18 +491,32 @@ export function useTournamentRounds({
             const res = (e as { response?: { status?: number; data?: unknown } })?.response
             if (res?.status === 409 && res?.data === "THREE_PAIRS_CHOICE_REQUIRED") {
                 setThreePairsOpen(true)
-                return
+                return false
             }
-            if (res?.status === 400 && knockout) {
+            if (knockout && res?.data === "GROUP_STAGE_NOT_COMPLETE") {
+                // A pair joined while the bracket board was open: the stage
+                // owes a matchday again. Say so, bring the page up to date
+                // (pairs and rounds) and let the board close — the same
+                // bracket would only be refused again.
+                showError(tr("tournament.round.notGeneratedTitle"), tr("tournament.knockout.stageOpen"))
+                try {
+                    await refreshAll()
+                } catch (refreshError) {
+                    console.warn("Osvježavanje nakon odbijenog ždrijeba nije uspjelo", refreshError)
+                }
+                return true
+            }
+            if (knockout && res?.status === 400) {
                 // The group tables moved since the bracket board was opened.
                 showError(tr("tournament.round.notGeneratedTitle"), tr("tournament.knockout.invalid"))
-                return
+                return false
             }
             if (res?.status === 409) {
                 showError(tr("tournament.round.notGeneratedTitle"), errorMessage(e))
-                return
+                return false
             }
             console.warn("Generiranje runde nije uspjelo", e)
+            return false
         } finally {
             setCreatingRound(false)
         }
@@ -705,7 +725,10 @@ export function useTournamentRounds({
 
     /** Opens the "how do you want to enter results" question; the start itself
      *  runs from its confirm button (`onStartTournament`). */
-    function onAskStartTournament() {
+    function onAskStartTournament(opts?: { allowUnpaid?: boolean }) {
+        // Set by the page after its two "start although not everyone paid"
+        // confirmations; rides along with the choice made in the dialog.
+        allowUnpaidRef.current = !!opts?.allowUnpaid
         setScoreEntryDialog("start")
     }
 
@@ -718,7 +741,7 @@ export function useTournamentRounds({
         }
         setStartingTournament(true)
         try {
-            const updated = await startTournament(uuid, choice)
+            const updated = await startTournament(uuid, { ...choice, allowUnpaid: allowUnpaidRef.current })
             setT(updated)
             setScoreEntryDialog(null)
             invalidateTournamentLists()
@@ -732,6 +755,10 @@ export function useTournamentRounds({
             const res = (err as { response?: { status?: number; data?: unknown } })?.response
             if (res?.status === 409 && res?.data === "UNPAID_REQUIRED") {
                 setUnpaidOpen(true) // open modal
+                return
+            }
+            if (res?.status === 409 && res?.data === "PENDING_PAIRS") {
+                showError(tr("tournament.start.cannotStartTitle"), tr("tournament.start.pendingPairs"))
                 return
             }
             if (res?.status === 409 && res?.data === "INSUFFICIENT_PAIRS") {

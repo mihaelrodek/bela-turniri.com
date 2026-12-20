@@ -418,6 +418,17 @@ export const profile: ProfileDict = {
     /* The word the user has to type. Compared UPPERCASE and diacritic-
        insensitive — a phone keyboard auto-capitalizes anyway, so the
        comparison is case-insensitive. */
+    // "Lozinka" card on Postavke (2026-12-19), only for accounts with an email password.
+    "changePassword.heading": "Password",
+    "changePassword.intro": "The password you sign in with by email.",
+    "changePassword.button": "Change password",
+    "changePassword.current": "Current password",
+    "changePassword.new": "New password",
+    "changePassword.save": "Save password",
+    "changePassword.done": "Password changed",
+    "changePassword.error.wrongCurrent": "The current password is not correct.",
+    "changePassword.error.same": "The new password must differ from the current one.",
+    "changePassword.error.generic": "The password was not changed. Try again.",
     "deleteAccount.confirmWord": "DELETE",
     "deleteAccount.heading": "Delete account",
     "deleteAccount.what":

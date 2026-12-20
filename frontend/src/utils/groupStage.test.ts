@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import {
     formatOf, groupLabel, groupStagePlayedOut, groupStandings, groupTables, isGroupRound, maxAdvance, maxGroupCount,
+    groupMatchdayTotal, groupProgress, groupsPhaseOf, groupStageProgress, knockoutStageOf, withdrawnIds,
     knockoutTableCount, randomKnockout, seedLabel, shuffleIntoGroups, swapKnockoutSlots,
 } from "./groupStage"
 
@@ -82,6 +83,12 @@ describe("groupStage", () => {
         expect(groupStagePlayedOut(pairs, open)).toBe(false)
         const done = [...open, { matches: [won(1, 3, 1)] }, { matches: [won(3, 2, 3)] }]
         expect(groupStagePlayedOut(pairs, done)).toBe(true)
+        // Without a pair list the groups come from the matches.
+        const stamped = (ms: M[], g: number) => ({ matches: ms.map((m) => ({ ...m, groupNo: g })) })
+        expect(groupStagePlayedOut([], [stamped([won(1, 2, 1)], 0), stamped([won(1, 3, 1)], 0)])).toBe(false)
+        expect(groupStagePlayedOut([], [stamped([won(1, 2, 1)], 0), stamped([won(1, 3, 1)], 0), stamped([won(2, 3, 2)], 0)])).toBe(true)
+        // A pair added after the draw has no group yet: one more matchday.
+        expect(groupStagePlayedOut([...pairs, { id: 9, groupNo: null }], done)).toBe(false)
         // A pair that left owes nothing.
         expect(groupStagePlayedOut(pairs.map((p) => (p.id === 3 ? { ...p, isEliminated: true } : p)), open)).toBe(true)
     })
@@ -128,6 +135,55 @@ describe("groupStage", () => {
         const tables = groupTables([], rounds)
         expect(tables.map((g) => g.groupNo)).toEqual([0, 1])
         expect(tables[0].rows.map((r) => r.pairId)).toEqual([1, 2])
+    })
+
+    it("names a knockout round by its size", () => {
+        const round = (n: number, kind: "FINAL" | null = null) =>
+            ({ matches: Array.from({ length: n }, (_, i) => ({ kind: i === 0 ? kind : null })) })
+        expect([16, 8, 4, 2, 1].map((n) => knockoutStageOf(round(n)))).toEqual(["r32", "r16", "qf", "sf", "final"])
+        expect(knockoutStageOf(round(2, "FINAL"))).toBe("final")
+        expect(knockoutStageOf(round(3))).toBeNull()
+        expect(knockoutStageOf({ matches: [{ kind: "GROUP" }] })).toBeNull()
+    })
+
+    it("knows the station the tournament stands at", () => {
+        const group = { matches: [{ kind: "GROUP" as const }] }
+        const semi = { matches: [{ kind: null }, { kind: null }] }
+        const final = { matches: [{ kind: "FINAL" as const }, { kind: "THIRD_PLACE" as const }] }
+        expect(groupsPhaseOf([], false)).toBe("draw")
+        expect(groupsPhaseOf([group, group], false)).toBe("groups")
+        expect(groupsPhaseOf([group, semi], false)).toBe("knockout")
+        expect(groupsPhaseOf([group, semi, final], false)).toBe("final")
+        expect(groupsPhaseOf([group, semi, final], true)).toBe("done")
+    })
+
+    it("counts the matchdays and the progress of the group stage", () => {
+        const pairs = [
+            { id: 1, groupNo: 0 }, { id: 2, groupNo: 0 }, { id: 3, groupNo: 0 },
+            { id: 4, groupNo: 1 }, { id: 5, groupNo: 1 }, { id: 6, groupNo: 1 }, { id: 7, groupNo: 1 },
+        ]
+        const rounds = [{ matches: [won(1, 2, 1), won(4, 5, 4)] }]
+        const tables = groupTables(pairs, rounds)
+        expect(groupMatchdayTotal(tables)).toBe(3)
+        expect(groupStageProgress(tables, rounds)).toEqual({ played: 2, total: 9 })
+    })
+
+    it("stops counting the matches a withdrawn pair will never play", () => {
+        const pairs = [
+            { id: 1, groupNo: 0 }, { id: 2, groupNo: 0 }, { id: 3, groupNo: 0 },
+            { id: 4, groupNo: 0, withdrawnAt: "2026-12-19T10:00:00Z" },
+        ]
+        const out = withdrawnIds(pairs)
+        expect([...out]).toEqual([4])
+        // Matchday 1 with everyone, then pair 4 left.
+        const first = [{ matches: [won(1, 4, 1), won(2, 3, 2)] }]
+        const tables = groupTables(pairs, first)
+        expect(groupProgress(tables[0], first, out)).toEqual({ played: 2, total: 4 })
+        expect(groupProgress(tables[0], first)).toEqual({ played: 2, total: 6 })
+        expect(groupMatchdayTotal(tables, out)).toBe(3)
+        // The three left play each other: the group is played out at 4 of 4.
+        const all = [...first, { matches: [won(1, 2, 1)] }, { matches: [won(1, 3, 3)] }]
+        expect(groupStageProgress(groupTables(pairs, all), all, out)).toEqual({ played: 4, total: 4 })
     })
 
     it("recognises a group round", () => {
